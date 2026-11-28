@@ -57617,6 +57617,7 @@ function sameJob(a, b) {
  */
 function openPersistentSession(root, identity, opts = {}) {
     const now = opts.now ?? Date.now;
+    const rename = opts.rename ?? fs.renameSync;
     fs.mkdirSync(root, { recursive: true });
     fs.accessSync(root, fs.constants.W_OK);
     const stateDir = path.join(root, exports.STATE_DIR);
@@ -57633,6 +57634,7 @@ function openPersistentSession(root, identity, opts = {}) {
     let outcome;
     let detail;
     const quarantined = [];
+    const kept = [];
     if (wasClean) {
         outcome = entries.length === 0 ? "fresh" : "clean";
         detail = previous ? `last closed by ${previous.runner || "?"} run ${previous.runId || "?"}` : "clean marker present";
@@ -57665,11 +57667,25 @@ function openPersistentSession(root, identity, opts = {}) {
         const quarantine = path.join(stateDir, `quarantine-${now()}-${process.pid}`);
         fs.mkdirSync(quarantine, { recursive: true });
         for (const name of entries) {
-            fs.renameSync(path.join(root, name), path.join(quarantine, name));
-            quarantined.push(name);
+            try {
+                rename(path.join(root, name), path.join(quarantine, name));
+                quarantined.push(name);
+            }
+            catch (err) {
+                // A host-managed mount point (gh-runner overlays the toolchain CAS on
+                // <root>/rustup) cannot be renamed. Its content belongs to the host,
+                // which verifies it, so keep it rather than abort the recovery and
+                // leave the stale session wedging every later job.
+                const code = err.code;
+                if (code !== "EBUSY" && code !== "EXDEV")
+                    throw err;
+                kept.push(name);
+            }
         }
         fsyncDir(root);
         fs.rmSync(quarantine, { recursive: true, force: true });
+        if (kept.length > 0)
+            detail += `; kept host mount point(s) ${kept.join(", ")}`;
     }
     // Remove leftovers of quarantines that a crash interrupted.
     try {
@@ -57685,7 +57701,7 @@ function openPersistentSession(root, identity, opts = {}) {
     unlinkDurable(cleanPath);
     unlinkDurable(bootMarkerPath);
     writeFileAtomic(sessionPath, `${JSON.stringify(record)}\n`);
-    return { outcome, detail, quarantined };
+    return kept.length > 0 ? { outcome, detail, quarantined, kept } : { outcome, detail, quarantined };
 }
 /**
  * Close the session after all writers have stopped and setup has completed.
