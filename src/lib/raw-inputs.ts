@@ -98,5 +98,6 @@ export function readRawInputs(env: Record<string, string | undefined>): RawInput
     saveOnFailure: get("save-on-failure"),
     persistentRoot: get("persistent-root"),
     scope: get("scope"),
+    downloadMirror: get("download-mirror"),
   };
 }

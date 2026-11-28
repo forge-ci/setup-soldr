@@ -18,6 +18,7 @@ import type { ResolveResult } from "./types.js";
 import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
 import { fetchToolchainJson } from "./soldr-toolchain-origins.cjs";
+import { withMirror } from "./download-mirror.js";
 
 type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 
@@ -163,10 +164,11 @@ function releaseUrl(repo: string, version: string): string {
  * counted against the anonymous API quota). Returns null when no candidate
  * exists so the caller can fall back to the REST API.
  */
-async function probeReleaseWithoutApi(
+export async function probeReleaseWithoutApi(
   repo: string,
   version: string,
   target: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<Record<string, unknown> | null> {
   if (!version || !target) return null;
   const tag = version.startsWith("v") ? version : `v${version}`;
@@ -174,11 +176,17 @@ async function probeReleaseWithoutApi(
     const name = `soldr-${tag}-${target}.${ext}`;
     const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
     try {
-      const response = await fetch(url, {
-        method: "HEAD",
-        headers: { "User-Agent": "setup-soldr-action" },
+      // #717: probe the mirror (no credentials sent); a 5xx or network error
+      // counts as an outage and retries direct once, a 4xx is "not found".
+      const ok = await withMirror(url, env, async (candidate, viaMirror) => {
+        const response = await fetch(candidate, {
+          method: "HEAD",
+          headers: { "User-Agent": "setup-soldr-action" },
+        });
+        if (viaMirror && response.status >= 500) throw new Error(`HTTP ${response.status}`);
+        return response.ok;
       });
-      if (response.ok) {
+      if (ok) {
         return { tag_name: tag, assets: [{ name, browser_download_url: url }] };
       }
     } catch {
@@ -1093,7 +1101,7 @@ export async function downloadWithHeaders(
 }
 
 /** Download the primary archive, or an exact official wheel after a transient outage. */
-async function downloadReleaseAsset(opts: {
+export async function downloadReleaseAsset(opts: {
   asset: InstallAsset | null;
   version: string;
   target: string;
@@ -1102,15 +1110,27 @@ async function downloadReleaseAsset(opts: {
   githubToken: string;
   log: (message: string) => void;
   retry?: Parameters<typeof downloadWithHeaders>[3];
+  env?: NodeJS.ProcessEnv;
 }): Promise<{ asset: InstallAsset; archivePath: string }> {
   const { version, target, repo, directory, githubToken, log, retry } = opts;
+  const env = opts.env ?? process.env;
   let githubFailure: unknown = new Error(`no release asset found for target ${target} in ${repo}`);
   if (opts.asset) {
     const archivePath = path.join(directory, opts.asset.name);
     try {
       log(`Downloading ${opts.asset.name}`);
-      await downloadWithHeaders(opts.asset.url, archivePath, requestHeaders(githubToken), retry);
-      verifyDownloadedAsset(archivePath, opts.asset.expectedSha256);
+      const asset = opts.asset;
+      // #717: a mirror attempt carries no GitHub token, is not retried (a dead
+      // mirror must not burn the backoff budget) and is digest-verified before
+      // it is accepted; failure falls back to the direct URL once.
+      await withMirror(asset.url, env, async (url, viaMirror) => {
+        if (viaMirror) {
+          await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 });
+        } else {
+          await downloadWithHeaders(url, archivePath, requestHeaders(githubToken), retry);
+        }
+        verifyDownloadedAsset(archivePath, asset.expectedSha256);
+      }, log);
       log("soldr source: github-release");
       return { asset: opts.asset, archivePath };
     } catch (error) {

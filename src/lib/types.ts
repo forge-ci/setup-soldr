@@ -164,6 +164,8 @@ export interface RawInputs {
   persistentRoot: string;
   /** forge-ci/setup-soldr#713: scope id input; "" falls back to SOLDR_SCOPE. */
   scope: string;
+  /** forge-ci/setup-soldr#717: SOLDR_DOWNLOAD_MIRROR input; "" falls back to the env var. */
+  downloadMirror: string;
 }
 
 /**

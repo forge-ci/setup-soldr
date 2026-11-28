@@ -23,7 +23,8 @@
       "__tests__/phase-timing.test.ts",
       "__tests__/run-pipe.test.ts",
       "__tests__/persistent-root.test.ts",
-      "__tests__/scope-lower.test.ts"
+      "__tests__/scope-lower.test.ts",
+      "__tests__/download-mirror.test.ts"
     ],
     "contract": [
       "__tests__/dylint-contract.test.ts",
@@ -152,6 +153,7 @@
         "src/lib/local-profile.ts",
         "src/lib/persistent-root.ts",
         "src/lib/scope-lower.ts",
+        "src/lib/download-mirror.ts",
         "src/lib/cook-local-store.ts",
         "src/lib/cache-ledger.ts",
         "src/lib/failed-job-save.ts",
