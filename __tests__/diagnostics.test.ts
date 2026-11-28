@@ -99,6 +99,7 @@ function fixtureRawInputs(): RawInputs {
     saveOnFailure: "",
     persistentRoot: "",
     scope: "",
+    downloadMirror: "",
   };
 }
 

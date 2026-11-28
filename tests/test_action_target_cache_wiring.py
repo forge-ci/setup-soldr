@@ -109,6 +109,7 @@ EXPECTED_INPUTS = {
     "persistent-cook-peer-root",
     "persistent-root",
     "scope",
+    "download-mirror",
     "target-cache-save-min-compiles",
     "s3-bucket",
     "s3-endpoint",
