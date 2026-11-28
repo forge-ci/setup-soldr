@@ -271,6 +271,32 @@ test("a root whose session never closed is quarantined and rebuilt cold", () => 
   assert.deepEqual(fs.readdirSync(path.join(root, STATE_DIR)).filter((n) => n.startsWith("quarantine-")), []);
 });
 
+test("a host mount point in the root (EBUSY) is kept in place and the root still recovers", () => {
+  // jw22zc3: gh-runner overlays the toolchain CAS onto <root>/rustup. rename()
+  // of a mount point fails EBUSY; that used to abort recovery, leave the stale
+  // session record and wedge the root on the Actions cache for every later job.
+  const root = path.join(mkTmp(), "root");
+  openPersistentSession(root, identity("dell-1", "1"));
+  fs.mkdirSync(path.join(root, "rustup", "toolchains"), { recursive: true });
+  fs.writeFileSync(path.join(root, "rustup", "toolchains", "keep"), "cas");
+  fs.mkdirSync(path.join(root, "cargo"));
+  const rename = (from: string, to: string) => {
+    if (path.basename(from) === "rustup") {
+      throw Object.assign(new Error(`EBUSY: resource busy or locked, rename '${from}'`), { code: "EBUSY" });
+    }
+    fs.renameSync(from, to);
+  };
+  const next = openPersistentSession(root, identity("dell-1", "2"), { rename });
+  assert.equal(next.outcome, "recovered");
+  assert.deepEqual(next.quarantined, ["cargo"]);
+  assert.deepEqual(next.kept, ["rustup"]);
+  assert.equal(fs.readFileSync(path.join(root, "rustup", "toolchains", "keep"), "utf8"), "cas");
+  assert.equal(fs.existsSync(path.join(root, "cargo")), false);
+  // The stale session is replaced, so the following job is not wedged.
+  closePersistentSession(root);
+  assert.equal(openPersistentSession(root, identity("dell-1", "3"), { rename }).outcome, "clean");
+});
+
 test("content with no marker and no session record is untrusted", () => {
   const root = mkTmp();
   fs.writeFileSync(path.join(root, "leftover"), "x");
