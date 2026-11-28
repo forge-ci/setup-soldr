@@ -108,6 +108,7 @@ EXPECTED_INPUTS = {
     "save-on-failure",
     "persistent-cook-peer-root",
     "persistent-root",
+    "scope",
     "target-cache-save-min-compiles",
     "s3-bucket",
     "s3-endpoint",
