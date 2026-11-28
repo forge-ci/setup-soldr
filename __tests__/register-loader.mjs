@@ -32,3 +32,8 @@ process.on("exit", () => {
     // Best effort: a locked file on Windows must not fail the run.
   }
 });
+
+// setup-soldr#720: the extracted-tree cache defaults to <soldr root>/proxy/trees
+// under the home directory. Keep the suite hermetic; tests that exercise the
+// cache set SOLDR_EXTRACT_CACHE_DIR explicitly.
+process.env["SOLDR_EXTRACT_CACHE_DIR"] = "off";
