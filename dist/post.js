@@ -51593,10 +51593,12 @@ const fs = __importStar(__nccwpck_require__(51455));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
 const node_crypto_1 = __nccwpck_require__(77598);
+const core = __importStar(__nccwpck_require__(37484));
 const io = __importStar(__nccwpck_require__(94994));
 const tc = __importStar(__nccwpck_require__(33472));
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const download_mirror_js_1 = __nccwpck_require__(69640);
+const extract_cache_js_1 = __nccwpck_require__(67541);
 const run_pipe_js_1 = __nccwpck_require__(35791);
 const local_profile_js_1 = __nccwpck_require__(29720);
 const soldr_load_shim_js_1 = __nccwpck_require__(18084);
@@ -51685,6 +51687,12 @@ async function resolveCargoRegistryZstd() {
     if (cached)
         return cached;
     await fs.mkdir(root, { recursive: true });
+    // #720: the archive digest is pinned, so an extracted tree needs no download.
+    const treeRequest = { env: process.env, sha256: CARGO_REGISTRY_ZSTD_WIN64_SHA256, extractor: "setup-soldr-zip/1", warn: (m) => core.warning(m) };
+    const treeHit = (0, extract_cache_js_1.lookupTree)(treeRequest);
+    const treeZstd = treeHit ? await findNamedFile(treeHit, "zstd.exe") : null;
+    if (treeZstd)
+        return treeZstd;
     const zipPath = path.join(root, "zstd.zip");
     await (0, download_mirror_js_1.withMirror)(cargoRegistryZstdAsset(), process.env, async (url) => {
         await fs.rm(zipPath, { force: true });
@@ -51694,7 +51702,11 @@ async function resolveCargoRegistryZstd() {
             throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
         }
     });
-    const extracted = await tc.extractZip(zipPath, path.join(root, "extracted"));
+    const tree = await (0, extract_cache_js_1.cachedExtract)({
+        ...treeRequest,
+        extract: async (dest) => { await tc.extractZip(zipPath, dest); },
+    });
+    const extracted = tree ?? await tc.extractZip(zipPath, path.join(root, "extracted"));
     const downloaded = await findNamedFile(extracted, "zstd.exe");
     if (!downloaded)
         throw new Error("downloaded zstd archive did not contain zstd.exe");
@@ -54840,6 +54852,10 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports._internal = exports.DOWNLOAD_RETRY_BUDGET_MS = exports.DOWNLOAD_ATTEMPTS = void 0;
 exports.probeReleaseWithoutApi = probeReleaseWithoutApi;
 exports.installedSoldrReleaseIsUsable = installedSoldrReleaseIsUsable;
+exports.selectReleaseAsset = selectReleaseAsset;
+exports.treeExtractorFor = treeExtractorFor;
+exports.lookupReleaseTree = lookupReleaseTree;
+exports.extractReleaseArchive = extractReleaseArchive;
 exports.extractBinary = extractBinary;
 exports.cargoChefForSourceBuild = cargoChefForSourceBuild;
 exports.isRetryableDownloadError = isRetryableDownloadError;
@@ -54860,6 +54876,7 @@ const github_api_js_1 = __nccwpck_require__(33757);
 const verify_soldr_js_1 = __nccwpck_require__(82947);
 const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(66820);
 const download_mirror_js_1 = __nccwpck_require__(69640);
+const extract_cache_js_1 = __nccwpck_require__(67541);
 const CARGO_CHEF_VERSION_BY_SOLDR = {
     "0.9.0": "0.1.73",
     "0.9.1": "0.1.73",
@@ -55197,14 +55214,18 @@ function selectReleaseAsset(release, target) {
             const url = a["browser_download_url"];
             if (typeof url !== "string")
                 continue;
+            // GitHub publishes `digest: "sha256:<hex>"` for release assets; it is
+            // verified after download and keys the extracted-tree cache (#720).
+            const published = typeof a["digest"] === "string" ? /^sha256:([0-9a-fA-F]{64})$/.exec(a["digest"]) : null;
+            const expectedSha256 = published ? published[1].toLowerCase() : undefined;
             if (exactName && name === exactName) {
-                return { name, url, archiveExt: ext, source: "github-release" };
+                return { name, url, archiveExt: ext, source: "github-release", ...(expectedSha256 ? { expectedSha256 } : {}) };
             }
             if (!fallback)
-                fallback = { name, url };
+                fallback = { name, url, ...(expectedSha256 ? { expectedSha256 } : {}) };
         }
         if (fallback)
-            return { name: fallback.name, url: fallback.url, archiveExt: ext, source: "github-release" };
+            return { name: fallback.name, url: fallback.url, archiveExt: ext, source: "github-release", ...(fallback.expectedSha256 ? { expectedSha256: fallback.expectedSha256 } : {}) };
     }
     return null;
 }
@@ -55331,6 +55352,43 @@ function prepareZipArchivePath(archivePath, archiveExt) {
     const zipPath = `${archivePath}.zip`;
     fs.copyFileSync(archivePath, zipPath);
     return zipPath;
+}
+/** Tree-cache extractor id for an archive format (#720). The whole archive is extracted. */
+function treeExtractorFor(ext) {
+    return ext === "zip" || ext === "whl" ? "setup-soldr-zip/1" : ext === "tar.gz" ? "setup-soldr-tar-gz/1" : "setup-soldr-tar-zst/1";
+}
+/**
+ * #720: a published extracted tree for an asset whose sha256 is known up front
+ * means no download and no decompression. Null on a miss or a disabled cache.
+ */
+function lookupReleaseTree(asset, env = process.env) {
+    if (!asset.expectedSha256)
+        return null;
+    return (0, extract_cache_js_1.lookupTree)({
+        env, sha256: asset.expectedSha256, extractor: treeExtractorFor(asset.archiveExt), warn: (m) => core.warning(m),
+    });
+}
+/**
+ * Extract a digest-verified release archive, through the extracted-tree cache
+ * when its digest is known. Returns the directory holding the extracted
+ * payload and the binary inside it. Without a digest, or with the cache
+ * disabled, this is exactly extractBinary into `outDir`.
+ */
+async function extractReleaseArchive(opts) {
+    const { asset, archivePath, binaryName, outDir } = opts;
+    const tree = asset.expectedSha256
+        ? await (0, extract_cache_js_1.cachedExtract)({
+            env: opts.env ?? process.env,
+            sha256: asset.expectedSha256,
+            extractor: treeExtractorFor(asset.archiveExt),
+            warn: (m) => core.warning(m),
+            extract: async (dest) => { await extractBinary(archivePath, asset.archiveExt, binaryName, dest); },
+        })
+        : null;
+    const binary = tree ? (0, extract_cache_js_1.findInTree)(tree, binaryName) : null;
+    if (tree && binary)
+        return { dir: tree, binary };
+    return { dir: outDir, binary: await extractBinary(archivePath, asset.archiveExt, binaryName, outDir) };
 }
 async function extractBinary(archivePath, archiveExt, binaryName, outDir) {
     fs.mkdirSync(outDir, { recursive: true });
@@ -55580,9 +55638,12 @@ function copyBundledReleasePayload(extractDir, installDir, binaryName) {
             continue;
         const destination = path.join(installDir, name);
         fs.copyFileSync(source, destination);
-        if (name !== "manifest.json" && process.platform !== "win32") {
+        // Sources may come from a read-only shared tree (#720); the installed
+        // copy must stay writable so a later refresh can replace it.
+        if (name === "manifest.json")
+            fs.chmodSync(destination, 0o644);
+        else if (process.platform !== "win32")
             fs.chmodSync(destination, 0o755);
-        }
         copied.push(name);
     }
     return copied;
@@ -56021,21 +56082,34 @@ async function ensureSoldr(opts) {
     let assetName;
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-release-"));
     try {
-        const downloaded = await downloadReleaseAsset({
-            asset: selectReleaseAsset(release, target), version: tagName, target, repo,
-            directory: tmp, githubToken, log: core.info,
-        });
-        asset = downloaded.asset;
+        const selected = selectReleaseAsset(release, target);
+        // #720: with a published digest and an extracted tree, skip download and decompression.
+        const treeDirHit = selected ? lookupReleaseTree(selected) : null;
+        const treeBinaryHit = treeDirHit ? (0, extract_cache_js_1.findInTree)(treeDirHit, binaryName) : null;
+        let extractDir = path.join(tmp, "extract");
+        let sourceBinary;
+        if (selected && treeDirHit && treeBinaryHit) {
+            log(`Reusing extracted soldr tree for ${selected.name}`);
+            asset = selected;
+            extractDir = treeDirHit;
+            sourceBinary = treeBinaryHit;
+        }
+        else {
+            const downloaded = await downloadReleaseAsset({
+                asset: selected, version: tagName, target, repo,
+                directory: tmp, githubToken, log: core.info,
+            });
+            asset = downloaded.asset;
+            const extracted = await extractReleaseArchive({
+                asset, archivePath: downloaded.archivePath, binaryName, outDir: extractDir,
+            });
+            extractDir = extracted.dir;
+            sourceBinary = extracted.binary;
+        }
         assetName = asset.name;
-        const archivePath = downloaded.archivePath;
-        const archiveExt = asset.archiveExt;
-        const extractDir = path.join(tmp, "extract");
-        const sourceBinary = await extractBinary(archivePath, archiveExt, binaryName, extractDir);
         clearBundledReleasePayload(installDir, binaryName);
         fs.copyFileSync(sourceBinary, binaryPath);
-        if (process.platform !== "win32") {
-            fs.chmodSync(binaryPath, 0o755);
-        }
+        fs.chmodSync(binaryPath, 0o755);
         const copied = asset.source === "pypi-wheel"
             ? [ensureMulticallRuntimeAlias(installDir, binaryName)]
             : copyBundledReleasePayload(extractDir, installDir, binaryName);
@@ -56114,6 +56188,336 @@ exports._internal = {
     verifyDownloadedAsset,
     versionAtLeast,
 };
+
+
+/***/ }),
+
+/***/ 67541:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// forge-ci/setup-soldr#720: reuse soldr's content-addressed extracted-tree
+// cache (forge-ci/soldr#4322, on-disk layout `v1`) so a verified archive is
+// decompressed once per host and never again.
+//
+//   <root>/v1/<key>/stamp.json   completion stamp, written last
+//   <root>/v1/<key>/tree/...     uncompressed tree, regular files read-only
+//   <root>/tmp/tree-<random>/    staging (same shape), never read
+//   key = sha256("<archive_sha256>\n<extractor>\n<options>")
+//
+// Root: SOLDR_EXTRACT_CACHE_DIR ("off"/"0" disable), else
+// <soldr root>/proxy/trees where <soldr root> is SOLDR_CACHE_DIR or ~/.soldr.
+// Trees are published only by atomic rename after the completion stamp is
+// written; callers must pass only archives whose sha256 they have verified.
+// Unknown layout directories are ignored.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.LAYOUT = exports.EXTRACT_CACHE_ENV = void 0;
+exports.extractCacheRoot = extractCacheRoot;
+exports.extractCacheReadOnlyPath = extractCacheReadOnlyPath;
+exports.readOnlyPathsWithTrees = readOnlyPathsWithTrees;
+exports.treeKey = treeKey;
+exports.lookupTree = lookupTree;
+exports.cachedExtract = cachedExtract;
+exports.findInTree = findInTree;
+const node_crypto_1 = __nccwpck_require__(77598);
+const fs = __importStar(__nccwpck_require__(73024));
+const os = __importStar(__nccwpck_require__(48161));
+const path = __importStar(__nccwpck_require__(76760));
+exports.EXTRACT_CACHE_ENV = "SOLDR_EXTRACT_CACHE_DIR";
+exports.LAYOUT = "v1";
+const LOCK_WAIT_MS = 10 * 60 * 1000;
+const LOCK_POLL_MS = 100;
+/** Cache root, or null when the cache is disabled. */
+function extractCacheRoot(env) {
+    const explicit = (env[exports.EXTRACT_CACHE_ENV] ?? "").trim();
+    if (explicit === "off" || explicit === "0")
+        return null;
+    if (explicit)
+        return explicit;
+    const soldrRoot = (env["SOLDR_CACHE_DIR"] ?? "").trim()
+        || path.join((env["HOME"] ?? env["USERPROFILE"] ?? "").trim() || os.homedir(), ".soldr");
+    return path.join(soldrRoot, "proxy", "trees");
+}
+/** The root when the node provides it explicitly (shared between jobs); a job-private default is not. */
+function extractCacheReadOnlyPath(env) {
+    const explicit = (env[exports.EXTRACT_CACHE_ENV] ?? "").trim();
+    if (!explicit || explicit === "off" || explicit === "0")
+        return null;
+    return explicit;
+}
+/** SETUP_SOLDR_READONLY_PATHS with the shared tree root appended; null when nothing changes. */
+function readOnlyPathsWithTrees(env) {
+    const shared = extractCacheReadOnlyPath(env);
+    if (!shared)
+        return null;
+    const current = (env["SETUP_SOLDR_READONLY_PATHS"] ?? "").split(path.delimiter).filter((p) => p.trim());
+    if (current.map((p) => path.resolve(p)).includes(path.resolve(shared)))
+        return null;
+    return [...current, shared].join(path.delimiter);
+}
+function treeKey(archiveSha256, extractor, options = "") {
+    return (0, node_crypto_1.createHash)("sha256").update(`${archiveSha256}\n${extractor}\n${options}`, "utf8").digest("hex");
+}
+function entryDir(root, req) {
+    return path.join(root, exports.LAYOUT, treeKey(req.sha256, req.extractor, req.options ?? ""));
+}
+function readValidStamp(entry, req) {
+    const stamp = JSON.parse(fs.readFileSync(path.join(entry, "stamp.json"), "utf8"));
+    if (stamp.archive_sha256 !== req.sha256 ||
+        stamp.extractor !== req.extractor ||
+        stamp.options !== (req.options ?? "") ||
+        !Array.isArray(stamp.manifest)) {
+        throw new Error("stamp does not match the tree key");
+    }
+    const tree = path.join(entry, "tree");
+    if (!fs.statSync(tree).isDirectory())
+        throw new Error("tree directory is missing");
+    for (const item of stamp.manifest) {
+        const [rel, size] = item;
+        if (typeof rel !== "string" || typeof size !== "number" || path.isAbsolute(rel) || rel.split("/").includes("..")) {
+            throw new Error("malformed manifest entry");
+        }
+        const stat = fs.lstatSync(path.join(tree, ...rel.split("/")));
+        if (!stat.isFile() || stat.size !== size)
+            throw new Error(`${rel} is missing or has the wrong size`);
+    }
+    return stamp;
+}
+function quarantine(root, entry) {
+    try {
+        const staging = path.join(root, "tmp");
+        fs.mkdirSync(staging, { recursive: true });
+        const moved = path.join(staging, `quarantine-${(0, node_crypto_1.randomBytes)(6).toString("hex")}`);
+        fs.renameSync(entry, moved);
+        fs.rmSync(moved, { recursive: true, force: true });
+    }
+    catch {
+        // A tree that cannot be moved is still never used.
+    }
+}
+/** The tree directory for a published, valid entry, else null. Corrupt entries are reported and quarantined. */
+function lookupTree(req) {
+    const root = extractCacheRoot(req.env);
+    if (!root)
+        return null;
+    const entry = entryDir(root, req);
+    if (!fs.existsSync(entry))
+        return null;
+    let stamp;
+    try {
+        stamp = readValidStamp(entry, req);
+    }
+    catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        (req.warn ?? (() => { }))(`extract-cache: ignoring corrupt tree ${entry} (${detail}); re-extracting`);
+        quarantine(root, entry);
+        return null;
+    }
+    try {
+        // LRU hint for soldr's gc; best effort, replaced atomically.
+        const next = path.join(entry, `stamp.json.${(0, node_crypto_1.randomBytes)(4).toString("hex")}.tmp`);
+        fs.writeFileSync(next, JSON.stringify({ ...stamp, last_access: Math.floor(Date.now() / 1000) }));
+        fs.renameSync(next, path.join(entry, "stamp.json"));
+    }
+    catch {
+        // read-only cache dir: the hit still stands
+    }
+    return path.join(entry, "tree");
+}
+function listFiles(dir, base = "") {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const rel = base ? `${base}/${entry.name}` : entry.name;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory())
+            out.push(...listFiles(full, rel));
+        else if (entry.isFile())
+            out.push([rel, full]);
+    }
+    return out;
+}
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function pidAlive(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    }
+    catch (error) {
+        return error.code === "EPERM";
+    }
+}
+async function acquireLock(lockPath, ready) {
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    while (Date.now() < deadline) {
+        try {
+            const fd = fs.openSync(lockPath, "wx");
+            fs.writeSync(fd, String(process.pid));
+            fs.closeSync(fd);
+            return () => fs.rmSync(lockPath, { force: true });
+        }
+        catch (error) {
+            if (error.code !== "EEXIST")
+                return null;
+        }
+        if (ready())
+            return null;
+        try {
+            const holder = Number(fs.readFileSync(lockPath, "utf8"));
+            // A lock left by a dead process is recovered.
+            if (holder > 0 && !pidAlive(holder))
+                fs.rmSync(lockPath, { force: true });
+        }
+        catch {
+            // lock vanished or is being written
+        }
+        await sleep(LOCK_POLL_MS);
+    }
+    return null;
+}
+const inFlight = new Map();
+/**
+ * The tree for a verified archive: a published hit, else extract into staging,
+ * stamp, make files read-only and publish by atomic rename. Returns null when
+ * the cache is disabled or unusable (callers then extract as before). The
+ * `extract` callback receives an empty directory and fills it.
+ */
+async function cachedExtract(req) {
+    const root = extractCacheRoot(req.env);
+    if (!root)
+        return null;
+    const entry = entryDir(root, req);
+    const pending = inFlight.get(entry);
+    if (pending)
+        return pending;
+    const run = publishTree(root, entry, req).finally(() => inFlight.delete(entry));
+    inFlight.set(entry, run);
+    return run;
+}
+async function publishTree(root, entry, req) {
+    const warn = req.warn ?? (() => { });
+    const hit = lookupTree(req);
+    if (hit) {
+        req.log?.(`extract-cache: reusing extracted tree ${entry}`);
+        return hit;
+    }
+    let release = null;
+    try {
+        fs.mkdirSync(path.join(root, exports.LAYOUT), { recursive: true });
+        fs.mkdirSync(path.join(root, "tmp"), { recursive: true });
+        fs.mkdirSync(path.join(root, "locks"), { recursive: true });
+        release = await acquireLock(path.join(root, "locks", `${path.basename(entry)}.setup-soldr.lock`), () => lookupTree(req) !== null);
+    }
+    catch (error) {
+        warn(`extract-cache: ${root} is not usable (${error instanceof Error ? error.message : String(error)}); extracting without it`);
+        return null;
+    }
+    const staging = path.join(root, "tmp", `tree-${(0, node_crypto_1.randomBytes)(6).toString("hex")}`);
+    try {
+        // Another process may have published while this one waited for the lock.
+        const raced = lookupTree(req);
+        if (raced)
+            return raced;
+        const tree = path.join(staging, "tree");
+        fs.mkdirSync(tree, { recursive: true });
+        await req.extract(tree);
+        const manifest = [];
+        let bytes = 0;
+        for (const [rel, full] of listFiles(tree)) {
+            const data = fs.readFileSync(full);
+            manifest.push([rel, data.length, (0, node_crypto_1.createHash)("sha256").update(data).digest("hex")]);
+            bytes += data.length;
+            fs.chmodSync(full, fs.statSync(full).mode & 0o555);
+        }
+        const now = Math.floor(Date.now() / 1000);
+        const stamp = {
+            archive_sha256: req.sha256,
+            extractor: req.extractor,
+            options: req.options ?? "",
+            bytes,
+            files: manifest.length,
+            manifest,
+            created_at: now,
+            last_access: now,
+        };
+        fs.writeFileSync(path.join(staging, "stamp.json"), JSON.stringify(stamp));
+        try {
+            fs.renameSync(staging, entry);
+        }
+        catch (error) {
+            const existing = lookupTree(req);
+            if (existing)
+                return existing;
+            warn(`extract-cache: could not publish ${entry} (${error instanceof Error ? error.message : String(error)}); using the staged tree`);
+            return tree;
+        }
+        return path.join(entry, "tree");
+    }
+    catch (error) {
+        fs.rmSync(staging, { recursive: true, force: true });
+        throw error;
+    }
+    finally {
+        release?.();
+    }
+}
+/** First file named `name` anywhere under `root`, or null. */
+function findInTree(root, name) {
+    const stack = [root];
+    while (stack.length > 0) {
+        const dir = stack.pop();
+        let entries;
+        try {
+            entries = fs.readdirSync(dir, { withFileTypes: true });
+        }
+        catch {
+            continue;
+        }
+        for (const e of entries) {
+            const p = path.join(dir, e.name);
+            if (e.isFile() && e.name === name)
+                return p;
+            if (e.isDirectory())
+                stack.push(p);
+        }
+    }
+    return null;
+}
 
 
 /***/ }),
