@@ -332,6 +332,19 @@ inputs:
       SETUP_SOLDR_READONLY_PATHS path list.
     required: false
     default: ""
+  download-mirror:
+    description: >
+      Node-local mirror for GitHub release-asset downloads (soldr, zccache,
+      zstd; forge-ci/setup-soldr#717, same setting as forge-ci/soldr#4315).
+      Defaults to the SOLDR_DOWNLOAD_MIRROR environment variable. A
+      github.com URL is fetched as `<mirror>/github.com/<path>`; plain http is
+      allowed only for private, loopback or link-local hosts. Downloads are
+      still verified against their sha256; a mirror failure (including a
+      digest mismatch) falls back to github.com once unless
+      SOLDR_DOWNLOAD_MIRROR_STRICT=1. The value is exported so soldr inherits
+      it. "" with the variable unset leaves every URL unchanged.
+    required: false
+    default: ""
   target-cache-save-min-compiles:
     description: >
       Delta-aware target-cache save gate (#255). Mirror of

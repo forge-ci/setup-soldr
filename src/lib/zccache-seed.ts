@@ -4,6 +4,7 @@ import * as path from "node:path";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import * as tc from "@actions/tool-cache";
+import { withMirror } from "./download-mirror.js";
 
 const LOCAL_DIR_ENV = "SOLDR_ZCCACHE_LOCAL_DIR";
 const VENDOR_DIR_ENV = "SETUP_SOLDR_ZCCACHE_VENDOR_DIR";
@@ -165,12 +166,17 @@ export async function downloadManagedRelease(
   url: string,
   target: ZccacheHostTarget,
   env: NodeJS.ProcessEnv = process.env,
+  download: (url: string, dest: string) => Promise<string> = (u, d) => tc.downloadTool(u, d),
 ): Promise<string> {
   const runnerTemp = env["RUNNER_TEMP"]?.trim() || os.tmpdir();
   const tempDir = fs.mkdtempSync(path.join(runnerTemp, "setup-soldr-zccache-"));
   const suffix = target.archiveExt === "zip" ? ".zip" : ".tar.gz";
   const archivePath = path.join(tempDir, `zccache-managed${suffix}`);
-  return await tc.downloadTool(url, archivePath);
+  // #717: SOLDR_DOWNLOAD_MIRROR rewrites the github.com URL; direct fallback once.
+  return await withMirror(url, env, async (candidate) => {
+    fs.rmSync(archivePath, { force: true });
+    return download(candidate, archivePath);
+  });
 }
 
 async function runCaptured(

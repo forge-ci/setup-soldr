@@ -51596,6 +51596,7 @@ const node_crypto_1 = __nccwpck_require__(77598);
 const io = __importStar(__nccwpck_require__(94994));
 const tc = __importStar(__nccwpck_require__(33472));
 const cache_compress_js_1 = __nccwpck_require__(24978);
+const download_mirror_js_1 = __nccwpck_require__(69640);
 const run_pipe_js_1 = __nccwpck_require__(35791);
 const local_profile_js_1 = __nccwpck_require__(29720);
 const soldr_load_shim_js_1 = __nccwpck_require__(18084);
@@ -51685,11 +51686,14 @@ async function resolveCargoRegistryZstd() {
         return cached;
     await fs.mkdir(root, { recursive: true });
     const zipPath = path.join(root, "zstd.zip");
-    await tc.downloadTool(cargoRegistryZstdAsset(), zipPath);
-    const digest = (0, node_crypto_1.createHash)("sha256").update(await fs.readFile(zipPath)).digest("hex");
-    if (digest !== CARGO_REGISTRY_ZSTD_WIN64_SHA256) {
-        throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
-    }
+    await (0, download_mirror_js_1.withMirror)(cargoRegistryZstdAsset(), process.env, async (url) => {
+        await fs.rm(zipPath, { force: true });
+        await tc.downloadTool(url, zipPath);
+        const digest = (0, node_crypto_1.createHash)("sha256").update(await fs.readFile(zipPath)).digest("hex");
+        if (digest !== CARGO_REGISTRY_ZSTD_WIN64_SHA256) {
+            throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
+        }
+    });
     const extracted = await tc.extractZip(zipPath, path.join(root, "extracted"));
     const downloaded = await findNamedFile(extracted, "zstd.exe");
     if (!downloaded)
@@ -54492,6 +54496,143 @@ function loggingEnabled(value) {
 
 /***/ }),
 
+/***/ 69640:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// forge-ci/setup-soldr#717 (design: forge-ci/gh-runner#347; soldr side:
+// forge-ci/soldr#4315). SOLDR_DOWNLOAD_MIRROR names a node-local cache for
+// GitHub release-asset downloads. A github.com URL becomes
+// `<mirror>/<host>/<path>`. Plain http is accepted only for private,
+// loopback or link-local hosts. Integrity is unchanged: callers still verify
+// their sha256 inside the attempt, and a mirror failure (including a failed
+// digest check) falls back to the direct URL once unless
+// SOLDR_DOWNLOAD_MIRROR_STRICT=1.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.MIRROR_STRICT_ENV = exports.MIRROR_ENV = void 0;
+exports.resolveDownloadMirror = resolveDownloadMirror;
+exports.isMirrorStrict = isMirrorStrict;
+exports.mirrorUrl = mirrorUrl;
+exports.withMirror = withMirror;
+const core = __importStar(__nccwpck_require__(37484));
+exports.MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
+exports.MIRROR_STRICT_ENV = "SOLDR_DOWNLOAD_MIRROR_STRICT";
+const MIRRORED_HOSTS = new Set(["github.com"]);
+function isPrivateHost(rawHost) {
+    const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
+    if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || host.endsWith(".local")) {
+        return true;
+    }
+    const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (v4) {
+        const [a, b] = [Number(v4[1]), Number(v4[2])];
+        return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+    }
+    if (host.includes(":")) {
+        return host === "::1" || /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+    }
+    return false;
+}
+/** The mirror from the input, else the environment; "" when unset. Throws on an invalid value. */
+function resolveDownloadMirror(input, env) {
+    const raw = (input ?? "").trim() || (env[exports.MIRROR_ENV] ?? "").trim();
+    if (!raw)
+        return "";
+    let url;
+    try {
+        url = new URL(raw);
+    }
+    catch {
+        throw new Error(`invalid ${exports.MIRROR_ENV} / download-mirror value: not a URL`);
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+        throw new Error(`invalid ${exports.MIRROR_ENV} / download-mirror value: only http(s) is supported`);
+    }
+    if (url.username || url.password || url.search || url.hash) {
+        throw new Error(`invalid ${exports.MIRROR_ENV} / download-mirror value: credentials, query and fragment are not allowed`);
+    }
+    if (url.protocol === "http:" && !isPrivateHost(url.hostname)) {
+        throw new Error(`${exports.MIRROR_ENV} / download-mirror: plain http is allowed only for private or link-local hosts (got ${url.hostname})`);
+    }
+    return raw.replace(/\/+$/, "");
+}
+function isMirrorStrict(env) {
+    return /^(1|true|yes|on)$/i.test((env[exports.MIRROR_STRICT_ENV] ?? "").trim());
+}
+/** `<mirror>/<host>/<path>` for a github.com URL; any other URL, or no mirror, is returned as is. */
+function mirrorUrl(url, mirror) {
+    if (!mirror)
+        return url;
+    let parsed;
+    try {
+        parsed = new URL(url);
+    }
+    catch {
+        return url;
+    }
+    if (parsed.protocol !== "https:" || !MIRRORED_HOSTS.has(parsed.hostname))
+        return url;
+    return `${mirror.replace(/\/+$/, "")}/${parsed.hostname}${parsed.pathname}${parsed.search}`;
+}
+/**
+ * Run `attempt` against the mirror URL, then against the direct URL once if it
+ * throws (unless strict). The attempt must verify integrity itself, so a
+ * tampered mirror response fails here and is never accepted.
+ */
+async function withMirror(url, env, attempt, warn = (m) => core.warning(m)) {
+    const mirror = resolveDownloadMirror("", env);
+    const target = mirrorUrl(url, mirror);
+    if (target === url)
+        return attempt(url, false);
+    try {
+        return await attempt(target, true);
+    }
+    catch (error) {
+        if (isMirrorStrict(env))
+            throw error;
+        const detail = error instanceof Error ? error.message : String(error);
+        warn(`${exports.MIRROR_ENV}: ${target} failed (${detail}); falling back to ${url} once`);
+        return attempt(url, false);
+    }
+}
+
+
+/***/ }),
+
 /***/ 10202:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -54697,11 +54838,13 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports._internal = exports.DOWNLOAD_RETRY_BUDGET_MS = exports.DOWNLOAD_ATTEMPTS = void 0;
+exports.probeReleaseWithoutApi = probeReleaseWithoutApi;
 exports.installedSoldrReleaseIsUsable = installedSoldrReleaseIsUsable;
 exports.extractBinary = extractBinary;
 exports.cargoChefForSourceBuild = cargoChefForSourceBuild;
 exports.isRetryableDownloadError = isRetryableDownloadError;
 exports.downloadWithHeaders = downloadWithHeaders;
+exports.downloadReleaseAsset = downloadReleaseAsset;
 exports.ensureSoldr = ensureSoldr;
 const fs = __importStar(__nccwpck_require__(73024));
 const node_crypto_1 = __nccwpck_require__(77598);
@@ -54716,6 +54859,7 @@ const release_readiness_js_1 = __nccwpck_require__(4375);
 const github_api_js_1 = __nccwpck_require__(33757);
 const verify_soldr_js_1 = __nccwpck_require__(82947);
 const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(66820);
+const download_mirror_js_1 = __nccwpck_require__(69640);
 const CARGO_CHEF_VERSION_BY_SOLDR = {
     "0.9.0": "0.1.73",
     "0.9.1": "0.1.73",
@@ -54837,7 +54981,7 @@ function releaseUrl(repo, version) {
  * counted against the anonymous API quota). Returns null when no candidate
  * exists so the caller can fall back to the REST API.
  */
-async function probeReleaseWithoutApi(repo, version, target) {
+async function probeReleaseWithoutApi(repo, version, target, env = process.env) {
     if (!version || !target)
         return null;
     const tag = version.startsWith("v") ? version : `v${version}`;
@@ -54845,11 +54989,18 @@ async function probeReleaseWithoutApi(repo, version, target) {
         const name = `soldr-${tag}-${target}.${ext}`;
         const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
         try {
-            const response = await fetch(url, {
-                method: "HEAD",
-                headers: { "User-Agent": "setup-soldr-action" },
+            // #717: probe the mirror (no credentials sent); a 5xx or network error
+            // counts as an outage and retries direct once, a 4xx is "not found".
+            const ok = await (0, download_mirror_js_1.withMirror)(url, env, async (candidate, viaMirror) => {
+                const response = await fetch(candidate, {
+                    method: "HEAD",
+                    headers: { "User-Agent": "setup-soldr-action" },
+                });
+                if (viaMirror && response.status >= 500)
+                    throw new Error(`HTTP ${response.status}`);
+                return response.ok;
             });
-            if (response.ok) {
+            if (ok) {
                 return { tag_name: tag, assets: [{ name, browser_download_url: url }] };
             }
         }
@@ -55651,13 +55802,25 @@ async function downloadWithHeaders(url, dest, headers, retry = {}) {
 /** Download the primary archive, or an exact official wheel after a transient outage. */
 async function downloadReleaseAsset(opts) {
     const { version, target, repo, directory, githubToken, log, retry } = opts;
+    const env = opts.env ?? process.env;
     let githubFailure = new Error(`no release asset found for target ${target} in ${repo}`);
     if (opts.asset) {
         const archivePath = path.join(directory, opts.asset.name);
         try {
             log(`Downloading ${opts.asset.name}`);
-            await downloadWithHeaders(opts.asset.url, archivePath, requestHeaders(githubToken), retry);
-            verifyDownloadedAsset(archivePath, opts.asset.expectedSha256);
+            const asset = opts.asset;
+            // #717: a mirror attempt carries no GitHub token, is not retried (a dead
+            // mirror must not burn the backoff budget) and is digest-verified before
+            // it is accepted; failure falls back to the direct URL once.
+            await (0, download_mirror_js_1.withMirror)(asset.url, env, async (url, viaMirror) => {
+                if (viaMirror) {
+                    await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 });
+                }
+                else {
+                    await downloadWithHeaders(url, archivePath, requestHeaders(githubToken), retry);
+                }
+                verifyDownloadedAsset(archivePath, asset.expectedSha256);
+            }, log);
             log("soldr source: github-release");
             return { asset: opts.asset, archivePath };
         }
@@ -58033,6 +58196,7 @@ function readRawInputs(env) {
         saveOnFailure: get("save-on-failure"),
         persistentRoot: get("persistent-root"),
         scope: get("scope"),
+        downloadMirror: get("download-mirror"),
     };
 }
 

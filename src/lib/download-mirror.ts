@@ -1,0 +1,96 @@
+// forge-ci/setup-soldr#717 (design: forge-ci/gh-runner#347; soldr side:
+// forge-ci/soldr#4315). SOLDR_DOWNLOAD_MIRROR names a node-local cache for
+// GitHub release-asset downloads. A github.com URL becomes
+// `<mirror>/<host>/<path>`. Plain http is accepted only for private,
+// loopback or link-local hosts. Integrity is unchanged: callers still verify
+// their sha256 inside the attempt, and a mirror failure (including a failed
+// digest check) falls back to the direct URL once unless
+// SOLDR_DOWNLOAD_MIRROR_STRICT=1.
+
+import * as core from "@actions/core";
+
+export const MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
+export const MIRROR_STRICT_ENV = "SOLDR_DOWNLOAD_MIRROR_STRICT";
+
+type Env = Record<string, string | undefined>;
+
+const MIRRORED_HOSTS = new Set(["github.com"]);
+
+function isPrivateHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || host.endsWith(".local")) {
+    return true;
+  }
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  }
+  if (host.includes(":")) {
+    return host === "::1" || /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+  }
+  return false;
+}
+
+/** The mirror from the input, else the environment; "" when unset. Throws on an invalid value. */
+export function resolveDownloadMirror(input: string | undefined, env: Env): string {
+  const raw = (input ?? "").trim() || (env[MIRROR_ENV] ?? "").trim();
+  if (!raw) return "";
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`invalid ${MIRROR_ENV} / download-mirror value: not a URL`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`invalid ${MIRROR_ENV} / download-mirror value: only http(s) is supported`);
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error(`invalid ${MIRROR_ENV} / download-mirror value: credentials, query and fragment are not allowed`);
+  }
+  if (url.protocol === "http:" && !isPrivateHost(url.hostname)) {
+    throw new Error(`${MIRROR_ENV} / download-mirror: plain http is allowed only for private or link-local hosts (got ${url.hostname})`);
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+export function isMirrorStrict(env: Env): boolean {
+  return /^(1|true|yes|on)$/i.test((env[MIRROR_STRICT_ENV] ?? "").trim());
+}
+
+/** `<mirror>/<host>/<path>` for a github.com URL; any other URL, or no mirror, is returned as is. */
+export function mirrorUrl(url: string, mirror: string): string {
+  if (!mirror) return url;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (parsed.protocol !== "https:" || !MIRRORED_HOSTS.has(parsed.hostname)) return url;
+  return `${mirror.replace(/\/+$/, "")}/${parsed.hostname}${parsed.pathname}${parsed.search}`;
+}
+
+/**
+ * Run `attempt` against the mirror URL, then against the direct URL once if it
+ * throws (unless strict). The attempt must verify integrity itself, so a
+ * tampered mirror response fails here and is never accepted.
+ */
+export async function withMirror<T>(
+  url: string,
+  env: Env,
+  attempt: (url: string, viaMirror: boolean) => Promise<T>,
+  warn: (message: string) => void = (m) => core.warning(m),
+): Promise<T> {
+  const mirror = resolveDownloadMirror("", env);
+  const target = mirrorUrl(url, mirror);
+  if (target === url) return attempt(url, false);
+  try {
+    return await attempt(target, true);
+  } catch (error) {
+    if (isMirrorStrict(env)) throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    warn(`${MIRROR_ENV}: ${target} failed (${detail}); falling back to ${url} once`);
+    return attempt(url, false);
+  }
+}

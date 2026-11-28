@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { downloadWithHeaders, extractBinary } from "./ensure-soldr.js";
+import { withMirror } from "./download-mirror.js";
 
 /** Immutable official bootstrap used before any managed Rust command is available. */
 export const BOOTSTRAP_VERSION = "0.9.41";
@@ -90,6 +91,7 @@ export async function ensureBootstrap(
   },
   cacheDir?: string,
   prefilledArchive?: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
   const expected = ASSET_DIGESTS[asset.target];
   const filename = `soldr-v${BOOTSTRAP_VERSION}-${asset.target}.tar.zst`;
@@ -163,8 +165,13 @@ export async function ensureBootstrap(
   if (!archive) {
     archive = path.join(root, asset.filename);
     const url = `https://github.com/forge-ci/soldr/releases/download/v${BOOTSTRAP_VERSION}/${asset.filename}`;
-    await deps.download(url, archive);
-    verifyBootstrapDigest(await archiveDigest(archive), expected);
+    const downloaded = archive;
+    // #717: the pinned digest is checked inside the attempt, so a tampered
+    // mirror response is rejected (and retried direct unless strict).
+    await withMirror(url, env, async (candidate) => {
+      await deps.download(candidate, downloaded);
+      verifyBootstrapDigest(await archiveDigest(downloaded), expected);
+    });
     if (cacheRoot) {
       try {
         fs.mkdirSync(cacheRoot, { recursive: true });

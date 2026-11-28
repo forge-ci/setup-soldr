@@ -11,6 +11,7 @@ import type {
   CargoRegistryArchivePlan,
 } from "./types.js";
 import { decompressCache } from "./cache-compress.js";
+import { withMirror } from "./download-mirror.js";
 import { runPipe } from "./run-pipe.js";
 import { cacheProfileDefault, isLocalRunner } from "./local-profile.js";
 import {
@@ -124,11 +125,14 @@ export async function resolveCargoRegistryZstd(): Promise<string> {
   if (cached) return cached;
   await fs.mkdir(root, { recursive: true });
   const zipPath = path.join(root, "zstd.zip");
-  await tc.downloadTool(cargoRegistryZstdAsset(), zipPath);
-  const digest = createHash("sha256").update(await fs.readFile(zipPath)).digest("hex");
-  if (digest !== CARGO_REGISTRY_ZSTD_WIN64_SHA256) {
-    throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
-  }
+  await withMirror(cargoRegistryZstdAsset(), process.env, async (url) => {
+    await fs.rm(zipPath, { force: true });
+    await tc.downloadTool(url, zipPath);
+    const digest = createHash("sha256").update(await fs.readFile(zipPath)).digest("hex");
+    if (digest !== CARGO_REGISTRY_ZSTD_WIN64_SHA256) {
+      throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
+    }
+  });
   const extracted = await tc.extractZip(zipPath, path.join(root, "extracted"));
   const downloaded = await findNamedFile(extracted, "zstd.exe");
   if (!downloaded) throw new Error("downloaded zstd archive did not contain zstd.exe");

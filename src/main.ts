@@ -66,6 +66,7 @@ import {
 import { ensureRustToolchain } from "./lib/ensure-rust-toolchain.js";
 import { provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
 import { ensureSoldr } from "./lib/ensure-soldr.js";
+import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
 import {
   finishLazySetup,
   parseVerdictsInput,
@@ -480,6 +481,14 @@ export async function run(): Promise<void> {
   // ---- resolve ----
   await markPhase("resolve");
   const inputs = readRawInputs(process.env);
+  // ---- download mirror (forge-ci/setup-soldr#717) ----
+  // Validated here (a public http mirror fails the run), then exported so the
+  // downloads below, later steps and soldr itself all see the same value.
+  const downloadMirror = resolveDownloadMirror(inputs.downloadMirror, process.env);
+  if (downloadMirror) {
+    core.exportVariable(MIRROR_ENV, downloadMirror);
+    logger.log(`${MIRROR_ENV}: release-asset downloads go through ${downloadMirror}`);
+  }
   // ---- persistent root (obs-rust/obs-studio#4954) ----
   // Resolved before resolveSetup so every state root lands under it, and the
   // session is open (crash recovery done) before anything reads the root.
