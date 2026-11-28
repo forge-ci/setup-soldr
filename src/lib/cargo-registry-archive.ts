@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
+import * as core from "@actions/core";
 import * as io from "@actions/io";
 import * as tc from "@actions/tool-cache";
 
@@ -12,6 +13,7 @@ import type {
 } from "./types.js";
 import { decompressCache } from "./cache-compress.js";
 import { withMirror } from "./download-mirror.js";
+import { cachedExtract, lookupTree } from "./extract-cache.js";
 import { runPipe } from "./run-pipe.js";
 import { cacheProfileDefault, isLocalRunner } from "./local-profile.js";
 import {
@@ -124,6 +126,11 @@ export async function resolveCargoRegistryZstd(): Promise<string> {
   const cached = await findNamedFile(root, "zstd.exe");
   if (cached) return cached;
   await fs.mkdir(root, { recursive: true });
+  // #720: the archive digest is pinned, so an extracted tree needs no download.
+  const treeRequest = { env: process.env, sha256: CARGO_REGISTRY_ZSTD_WIN64_SHA256, extractor: "setup-soldr-zip/1", warn: (m: string) => core.warning(m) };
+  const treeHit = lookupTree(treeRequest);
+  const treeZstd = treeHit ? await findNamedFile(treeHit, "zstd.exe") : null;
+  if (treeZstd) return treeZstd;
   const zipPath = path.join(root, "zstd.zip");
   await withMirror(cargoRegistryZstdAsset(), process.env, async (url) => {
     await fs.rm(zipPath, { force: true });
@@ -133,7 +140,11 @@ export async function resolveCargoRegistryZstd(): Promise<string> {
       throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
     }
   });
-  const extracted = await tc.extractZip(zipPath, path.join(root, "extracted"));
+  const tree = await cachedExtract({
+    ...treeRequest,
+    extract: async (dest) => { await tc.extractZip(zipPath, dest); },
+  });
+  const extracted = tree ?? await tc.extractZip(zipPath, path.join(root, "extracted"));
   const downloaded = await findNamedFile(extracted, "zstd.exe");
   if (!downloaded) throw new Error("downloaded zstd archive did not contain zstd.exe");
   return downloaded;

@@ -67,6 +67,7 @@ import { ensureRustToolchain } from "./lib/ensure-rust-toolchain.js";
 import { provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
 import { ensureSoldr } from "./lib/ensure-soldr.js";
 import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
+import { readOnlyPathsWithTrees } from "./lib/extract-cache.js";
 import {
   finishLazySetup,
   parseVerdictsInput,
@@ -481,6 +482,12 @@ export async function run(): Promise<void> {
   // ---- resolve ----
   await markPhase("resolve");
   const inputs = readRawInputs(process.env);
+  // ---- shared extracted-tree cache (forge-ci/setup-soldr#720) ----
+  // A node-provided SOLDR_EXTRACT_CACHE_DIR is shared between jobs: list it
+  // read-only so setup-soldr never creates directories under it. A job-private
+  // default root is left alone.
+  const readOnlyWithTrees = readOnlyPathsWithTrees(process.env);
+  if (readOnlyWithTrees) core.exportVariable("SETUP_SOLDR_READONLY_PATHS", readOnlyWithTrees);
   // ---- download mirror (forge-ci/setup-soldr#717) ----
   // Validated here (a public http mirror fails the run), then exported so the
   // downloads below, later steps and soldr itself all see the same value.

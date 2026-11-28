@@ -3,7 +3,12 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { downloadWithHeaders, extractBinary } from "./ensure-soldr.js";
+import * as core from "@actions/core";
 import { withMirror } from "./download-mirror.js";
+import { cachedExtract, findInTree, lookupTree } from "./extract-cache.js";
+
+// #720: tree-cache extractor id for the bootstrap archive (tar.zst, whole tree).
+const BOOTSTRAP_EXTRACTOR = "setup-soldr-tar-zst/1";
 
 /** Immutable official bootstrap used before any managed Rust command is available. */
 export const BOOTSTRAP_VERSION = "0.9.41";
@@ -99,6 +104,15 @@ export async function ensureBootstrap(
   if (!expected || asset.sha256 !== expected || asset.filename !== filename || asset.binaryName !== binaryName) {
     throw new Error("invalid Soldr bootstrap asset");
   }
+  // #720: a published extracted tree for this pinned digest means no download
+  // and no decompression; the binary is run in place from the read-only tree.
+  const treeHit = lookupTree({ env, sha256: expected, extractor: BOOTSTRAP_EXTRACTOR, warn: (m) => core.warning(m) });
+  const treeBinary = treeHit ? findInTree(treeHit, asset.binaryName) : null;
+  if (treeBinary) {
+    const version = await deps.version(treeBinary);
+    if (version !== BOOTSTRAP_VERSION) throw new Error(`unexpected Soldr bootstrap version: ${version}`);
+    return treeBinary;
+  }
   fs.mkdirSync(runnerTemp, { recursive: true });
   const root = fs.mkdtempSync(path.join(runnerTemp, "setup-soldr-bootstrap-"));
   const archiveDigest = async (archive: string): Promise<string> => {
@@ -184,7 +198,14 @@ export async function ensureBootstrap(
       }
     }
   }
-  const binary = await deps.extract(archive, "tar.zst", asset.binaryName, path.join(root, "extract"));
+  // The archive is digest-verified here, so its tree may be published (#720).
+  const verifiedArchive = archive;
+  const tree = await cachedExtract({
+    env, sha256: expected, extractor: BOOTSTRAP_EXTRACTOR, warn: (m) => core.warning(m),
+    extract: async (dest) => { await deps.extract(verifiedArchive, "tar.zst", asset.binaryName, dest); },
+  });
+  const binary = (tree ? findInTree(tree, asset.binaryName) : null)
+    ?? await deps.extract(archive, "tar.zst", asset.binaryName, path.join(root, "extract"));
   const version = await deps.version(binary);
   if (version !== BOOTSTRAP_VERSION) throw new Error(`unexpected Soldr bootstrap version: ${version}`);
   return binary;

@@ -19,6 +19,7 @@ import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
 import { fetchToolchainJson } from "./soldr-toolchain-origins.cjs";
 import { withMirror } from "./download-mirror.js";
+import { cachedExtract, findInTree, lookupTree } from "./extract-cache.js";
 
 type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 
@@ -400,7 +401,7 @@ function sourceInstallMatches(
   );
 }
 
-function selectReleaseAsset(
+export function selectReleaseAsset(
   release: Record<string, unknown>,
   target: string,
 ): InstallAsset | null {
@@ -418,7 +419,7 @@ function selectReleaseAsset(
   for (const ext of extPreference) {
     const suffix = `.${ext}`;
     const exactName = tag ? `soldr-${tag}-${target}.${ext}` : null;
-    let fallback: { name: string; url: string } | null = null;
+    let fallback: { name: string; url: string; expectedSha256?: string } | null = null;
     for (const asset of assets) {
       if (typeof asset !== "object" || asset === null) continue;
       const a = asset as Record<string, unknown>;
@@ -426,12 +427,16 @@ function selectReleaseAsset(
       if (!name.includes(target) || !name.endsWith(suffix) || isSymbolsSidecar(name)) continue;
       const url = a["browser_download_url"];
       if (typeof url !== "string") continue;
+      // GitHub publishes `digest: "sha256:<hex>"` for release assets; it is
+      // verified after download and keys the extracted-tree cache (#720).
+      const published = typeof a["digest"] === "string" ? /^sha256:([0-9a-fA-F]{64})$/.exec(a["digest"]) : null;
+      const expectedSha256 = published ? published[1]!.toLowerCase() : undefined;
       if (exactName && name === exactName) {
-        return { name, url, archiveExt: ext, source: "github-release" };
+        return { name, url, archiveExt: ext, source: "github-release", ...(expectedSha256 ? { expectedSha256 } : {}) };
       }
-      if (!fallback) fallback = { name, url };
+      if (!fallback) fallback = { name, url, ...(expectedSha256 ? { expectedSha256 } : {}) };
     }
-    if (fallback) return { name: fallback.name, url: fallback.url, archiveExt: ext, source: "github-release" };
+    if (fallback) return { name: fallback.name, url: fallback.url, archiveExt: ext, source: "github-release", ...(fallback.expectedSha256 ? { expectedSha256: fallback.expectedSha256 } : {}) };
   }
   return null;
 }
@@ -559,6 +564,50 @@ function prepareZipArchivePath(archivePath: string, archiveExt: ArchiveExt): str
   const zipPath = `${archivePath}.zip`;
   fs.copyFileSync(archivePath, zipPath);
   return zipPath;
+}
+
+/** Tree-cache extractor id for an archive format (#720). The whole archive is extracted. */
+export function treeExtractorFor(ext: ArchiveExt): string {
+  return ext === "zip" || ext === "whl" ? "setup-soldr-zip/1" : ext === "tar.gz" ? "setup-soldr-tar-gz/1" : "setup-soldr-tar-zst/1";
+}
+
+/**
+ * #720: a published extracted tree for an asset whose sha256 is known up front
+ * means no download and no decompression. Null on a miss or a disabled cache.
+ */
+export function lookupReleaseTree(asset: InstallAsset, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!asset.expectedSha256) return null;
+  return lookupTree({
+    env, sha256: asset.expectedSha256, extractor: treeExtractorFor(asset.archiveExt), warn: (m) => core.warning(m),
+  });
+}
+
+/**
+ * Extract a digest-verified release archive, through the extracted-tree cache
+ * when its digest is known. Returns the directory holding the extracted
+ * payload and the binary inside it. Without a digest, or with the cache
+ * disabled, this is exactly extractBinary into `outDir`.
+ */
+export async function extractReleaseArchive(opts: {
+  asset: InstallAsset;
+  archivePath: string;
+  binaryName: string;
+  outDir: string;
+  env?: NodeJS.ProcessEnv;
+}): Promise<{ dir: string; binary: string }> {
+  const { asset, archivePath, binaryName, outDir } = opts;
+  const tree = asset.expectedSha256
+    ? await cachedExtract({
+      env: opts.env ?? process.env,
+      sha256: asset.expectedSha256,
+      extractor: treeExtractorFor(asset.archiveExt),
+      warn: (m) => core.warning(m),
+      extract: async (dest) => { await extractBinary(archivePath, asset.archiveExt, binaryName, dest); },
+    })
+    : null;
+  const binary = tree ? findInTree(tree, binaryName) : null;
+  if (tree && binary) return { dir: tree, binary };
+  return { dir: outDir, binary: await extractBinary(archivePath, asset.archiveExt, binaryName, outDir) };
 }
 
 export async function extractBinary(
@@ -846,9 +895,10 @@ function copyBundledReleasePayload(
     if (!source) continue;
     const destination = path.join(installDir, name);
     fs.copyFileSync(source, destination);
-    if (name !== "manifest.json" && process.platform !== "win32") {
-      fs.chmodSync(destination, 0o755);
-    }
+    // Sources may come from a read-only shared tree (#720); the installed
+    // copy must stay writable so a later refresh can replace it.
+    if (name === "manifest.json") fs.chmodSync(destination, 0o644);
+    else if (process.platform !== "win32") fs.chmodSync(destination, 0o755);
     copied.push(name);
   }
   return copied;
@@ -1359,21 +1409,33 @@ export async function ensureSoldr(opts: {
   let assetName: string;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-release-"));
   try {
-    const downloaded = await downloadReleaseAsset({
-      asset: selectReleaseAsset(release, target), version: tagName, target, repo,
-      directory: tmp, githubToken, log: core.info,
-    });
-    asset = downloaded.asset;
+    const selected = selectReleaseAsset(release, target);
+    // #720: with a published digest and an extracted tree, skip download and decompression.
+    const treeDirHit = selected ? lookupReleaseTree(selected) : null;
+    const treeBinaryHit = treeDirHit ? findInTree(treeDirHit, binaryName) : null;
+    let extractDir = path.join(tmp, "extract");
+    let sourceBinary: string;
+    if (selected && treeDirHit && treeBinaryHit) {
+      log(`Reusing extracted soldr tree for ${selected.name}`);
+      asset = selected;
+      extractDir = treeDirHit;
+      sourceBinary = treeBinaryHit;
+    } else {
+      const downloaded = await downloadReleaseAsset({
+        asset: selected, version: tagName, target, repo,
+        directory: tmp, githubToken, log: core.info,
+      });
+      asset = downloaded.asset;
+      const extracted = await extractReleaseArchive({
+        asset, archivePath: downloaded.archivePath, binaryName, outDir: extractDir,
+      });
+      extractDir = extracted.dir;
+      sourceBinary = extracted.binary;
+    }
     assetName = asset.name;
-    const archivePath = downloaded.archivePath;
-    const archiveExt = asset.archiveExt;
-    const extractDir = path.join(tmp, "extract");
-    const sourceBinary = await extractBinary(archivePath, archiveExt, binaryName, extractDir);
     clearBundledReleasePayload(installDir, binaryName);
     fs.copyFileSync(sourceBinary, binaryPath);
-    if (process.platform !== "win32") {
-      fs.chmodSync(binaryPath, 0o755);
-    }
+    fs.chmodSync(binaryPath, 0o755);
     const copied = asset.source === "pypi-wheel"
       ? [ensureMulticallRuntimeAlias(installDir, binaryName)]
       : copyBundledReleasePayload(extractDir, installDir, binaryName);

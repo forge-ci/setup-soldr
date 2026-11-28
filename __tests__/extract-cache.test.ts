@@ -12,6 +12,7 @@ import {
   extractCacheReadOnlyPath,
   extractCacheRoot,
   lookupTree,
+  readOnlyPathsWithTrees,
   treeKey,
 } from "../src/lib/extract-cache.js";
 import { bootstrapAssetFor, ensureBootstrap } from "../src/lib/bootstrap-soldr.js";
@@ -174,6 +175,20 @@ test("concurrent extracts of one key run the extractor once", async () => {
   assert.ok(fs.existsSync(path.join(results[0]!, "bin", "tool")));
 });
 
+test("the shared tree root is appended to SETUP_SOLDR_READONLY_PATHS once", () => {
+  const d = path.delimiter;
+  assert.equal(readOnlyPathsWithTrees({}), null);
+  assert.equal(readOnlyPathsWithTrees({ SOLDR_EXTRACT_CACHE_DIR: "/cache/trees" }), "/cache/trees");
+  assert.equal(
+    readOnlyPathsWithTrees({ SOLDR_EXTRACT_CACHE_DIR: "/cache/trees", SETUP_SOLDR_READONLY_PATHS: "/a" }),
+    `/a${d}/cache/trees`,
+  );
+  assert.equal(
+    readOnlyPathsWithTrees({ SOLDR_EXTRACT_CACHE_DIR: "/cache/trees", SETUP_SOLDR_READONLY_PATHS: `/a${d}/cache/trees` }),
+    null,
+  );
+});
+
 test("a shared (explicit) cache dir is exposed read-only; the default private one is not", () => {
   assert.equal(extractCacheReadOnlyPath({ SOLDR_EXTRACT_CACHE_DIR: "/cache/trees" }), "/cache/trees");
   assert.equal(extractCacheReadOnlyPath({ SOLDR_EXTRACT_CACHE_DIR: "off" }), null);
@@ -243,4 +258,50 @@ test("bootstrap: a corrupt tree is reported and re-extracted", async () => {
   fs.rmSync(path.join(trees, "v1", treeKey(asset.sha256, EXTRACTOR, ""), "stamp.json"));
   await ensureBootstrap(root, asset, bootstrapDeps(asset, counters), undefined, undefined, env);
   assert.deepEqual(counters, { downloads: 2, extracts: 2 });
+});
+
+// ---- ensure-soldr: release archives ----
+
+import { extractReleaseArchive, lookupReleaseTree, selectReleaseAsset, treeExtractorFor } from "../src/lib/ensure-soldr.js";
+
+test("github release assets carry their published sha256 digest", () => {
+  const release = {
+    tag_name: "v1.2.3",
+    assets: [{
+      name: "soldr-v1.2.3-x86_64-unknown-linux-gnu.tar.zst",
+      browser_download_url: "https://github.com/forge-ci/soldr/releases/download/v1.2.3/soldr-v1.2.3-x86_64-unknown-linux-gnu.tar.zst",
+      digest: `sha256:${"C".repeat(64)}`,
+    }],
+  };
+  assert.equal(selectReleaseAsset(release, "x86_64-unknown-linux-gnu")!.expectedSha256, "c".repeat(64));
+  delete (release.assets[0] as Record<string, unknown>)["digest"];
+  assert.equal(selectReleaseAsset(release, "x86_64-unknown-linux-gnu")!.expectedSha256, undefined);
+});
+
+test("release archive: the second extraction decompresses nothing and an undigested asset is never tree-cached", async () => {
+  const root = mkTmp();
+  const env = { SOLDR_EXTRACT_CACHE_DIR: path.join(root, "trees") };
+  const archive = path.join(root, "soldr.tar.gz");
+  fs.writeFileSync(archive, "not a real archive");
+  const asset = {
+    name: "soldr-v1.2.3-x.tar.gz", url: "https://example.invalid/x", archiveExt: "tar.gz" as const,
+    source: "github-release" as const, expectedSha256: "d".repeat(64),
+  };
+  assert.equal(treeExtractorFor("tar.gz"), "setup-soldr-tar-gz/1");
+  assert.equal(lookupReleaseTree(asset, env), null);
+  // Publish a tree the way a first install would (the archive here is fake, so
+  // go through the cache API with the same key).
+  await cachedExtract({
+    env, sha256: asset.expectedSha256, extractor: treeExtractorFor("tar.gz"),
+    extract: async (dest) => { fs.writeFileSync(path.join(dest, "soldr"), "bin"); },
+  });
+  const tree = lookupReleaseTree(asset, env);
+  assert.ok(tree);
+  const reused = await extractReleaseArchive({ asset, archivePath: archive, binaryName: "soldr", outDir: path.join(root, "out"), env });
+  assert.equal(reused.dir, tree);
+  assert.equal(fs.readFileSync(reused.binary, "utf8"), "bin");
+  // No digest: no tree lookup, falls through to a real extraction (fails on the fake archive).
+  const { expectedSha256: _omit, ...undigested } = asset;
+  assert.equal(lookupReleaseTree(undigested, env), null);
+  await assert.rejects(extractReleaseArchive({ asset: undigested, archivePath: archive, binaryName: "soldr", outDir: path.join(root, "out2"), env }));
 });
