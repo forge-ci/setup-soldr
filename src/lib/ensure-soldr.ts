@@ -201,8 +201,9 @@ async function fetchRelease(
   version: string,
   githubToken: string,
   target = "",
+  preferDigest = false,
 ): Promise<Record<string, unknown>> {
-  if (!githubToken.trim()) {
+  if (!githubToken.trim() && !preferDigest) {
     const probed = await probeReleaseWithoutApi(repo, version, target);
     if (probed) return probed;
   }
@@ -220,6 +221,10 @@ async function fetchRelease(
       },
     });
   } catch (error) {
+    if (preferDigest && !githubToken.trim()) {
+      const probed = await probeReleaseWithoutApi(repo, version, target);
+      if (probed) return probed;
+    }
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`failed to fetch exact soldr release ${version || "latest"} from ${repo}: ${detail}`, { cause: error });
   }
@@ -403,6 +408,7 @@ function sourceInstallMatches(
 function selectReleaseAsset(
   release: Record<string, unknown>,
   target: string,
+  includeDigest = false,
 ): InstallAsset | null {
   const assets = release["assets"];
   if (!Array.isArray(assets)) throw new Error("release payload has no assets array");
@@ -418,7 +424,7 @@ function selectReleaseAsset(
   for (const ext of extPreference) {
     const suffix = `.${ext}`;
     const exactName = tag ? `soldr-${tag}-${target}.${ext}` : null;
-    let fallback: { name: string; url: string } | null = null;
+    let fallback: InstallAsset | null = null;
     for (const asset of assets) {
       if (typeof asset !== "object" || asset === null) continue;
       const a = asset as Record<string, unknown>;
@@ -426,12 +432,15 @@ function selectReleaseAsset(
       if (!name.includes(target) || !name.endsWith(suffix) || isSymbolsSidecar(name)) continue;
       const url = a["browser_download_url"];
       if (typeof url !== "string") continue;
-      if (exactName && name === exactName) {
-        return { name, url, archiveExt: ext, source: "github-release" };
+      const candidate: InstallAsset = { name, url, archiveExt: ext, source: "github-release" };
+      if (includeDigest && typeof a["digest"] === "string") {
+        const digest = /^sha256:([a-f0-9]{64})$/i.exec(a["digest"]);
+        if (digest?.[1]) candidate.expectedSha256 = digest[1].toLowerCase();
       }
-      if (!fallback) fallback = { name, url };
+      if (exactName && name === exactName) return candidate;
+      fallback ??= candidate;
     }
-    if (fallback) return { name: fallback.name, url: fallback.url, archiveExt: ext, source: "github-release" };
+    if (fallback) return fallback;
   }
   return null;
 }
@@ -1101,6 +1110,59 @@ export async function downloadWithHeaders(
 }
 
 /** Download the primary archive, or an exact official wheel after a transient outage. */
+export function forgeNodeCacheRoot(env: NodeJS.ProcessEnv): string | undefined {
+  const root = env["SOLDR_CACHE_DIR"]?.trim();
+  if (env["FORGE_NODE_CACHE"] === "1" && root && path.isAbsolute(root)) {
+    return path.join(root, "setup-soldr");
+  }
+}
+
+async function releaseChecksum(repo: string, tag: string, filename: string): Promise<string | undefined> {
+  const manifest = `soldr-${tag}-SHA256SUMS.txt`;
+  const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${manifest}`;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      for (const line of (await response.text()).split(/\r?\n/)) {
+        const entry = /^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line);
+        if (entry?.[2] === filename) return entry[1]?.toLowerCase();
+      }
+    }
+  } catch {
+    // Older releases may lack a checksum manifest. Download normally in that case.
+  }
+}
+
+function restoreNodeArchive(cached: string, destination: string, digest: string): boolean {
+  try {
+    if (!fs.lstatSync(cached).isFile()) return false;
+    fs.copyFileSync(cached, destination, fs.constants.COPYFILE_EXCL);
+    // Verify the private copy that extraction will actually consume.
+    verifyDownloadedAsset(destination, digest);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function publishNodeArchive(source: string, cached: string): void {
+  const parent = path.dirname(cached);
+  let staging: string | undefined;
+  try {
+    fs.mkdirSync(parent, { recursive: true });
+    staging = fs.mkdtempSync(path.join(parent, ".pending-"));
+    const temporary = path.join(staging, "archive");
+    fs.copyFileSync(source, temporary);
+    fs.renameSync(temporary, cached);
+  } catch {
+    // A full or unavailable node cache must leave the normal install usable.
+  } finally {
+    if (staging) {
+      try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* best effort */ }
+    }
+  }
+}
+
 export async function downloadReleaseAsset(opts: {
   asset: InstallAsset | null;
   version: string;
@@ -1111,15 +1173,26 @@ export async function downloadReleaseAsset(opts: {
   log: (message: string) => void;
   retry?: Parameters<typeof downloadWithHeaders>[3];
   env?: NodeJS.ProcessEnv;
+  nodeCacheRoot?: string;
 }): Promise<{ asset: InstallAsset; archivePath: string }> {
   const { version, target, repo, directory, githubToken, log, retry } = opts;
   const env = opts.env ?? process.env;
+  const nodeRoot = opts.nodeCacheRoot ?? forgeNodeCacheRoot(env);
   let githubFailure: unknown = new Error(`no release asset found for target ${target} in ${repo}`);
   if (opts.asset) {
     const archivePath = path.join(directory, opts.asset.name);
     try {
-      log(`Downloading ${opts.asset.name}`);
       const asset = opts.asset;
+      const digest = asset.expectedSha256;
+      const cached = nodeRoot && version && digest && /^[a-f0-9]{64}$/.test(digest)
+        ? path.join(nodeRoot, "release-archives", digest)
+        : undefined;
+      if (cached && digest && restoreNodeArchive(cached, archivePath, digest)) {
+        log(`Forge node cache hit: ${asset.name}`);
+        log("soldr source: github-release");
+        return { asset, archivePath };
+      }
+      log(`Downloading ${asset.name}`);
       // #717: a mirror attempt carries no GitHub token, is not retried (a dead
       // mirror must not burn the backoff budget) and is digest-verified before
       // it is accepted; failure falls back to the direct URL once.
@@ -1131,6 +1204,7 @@ export async function downloadReleaseAsset(opts: {
         }
         verifyDownloadedAsset(archivePath, asset.expectedSha256);
       }, log);
+      if (cached) publishNodeArchive(archivePath, cached);
       log("soldr source: github-release");
       return { asset: opts.asset, archivePath };
     } catch (error) {
@@ -1231,6 +1305,7 @@ export async function ensureSoldr(opts: {
   githubToken: string;
   bootstrapSoldr?: string;
   getBootstrapSoldr?: () => Promise<string>;
+  nodeCacheRoot?: string;
 }): Promise<void> {
   const logger = createLogger(process.env);
   const log = (msg: string): void => logger.log(msg);
@@ -1322,7 +1397,8 @@ export async function ensureSoldr(opts: {
 
   // Release branch
   const resolvedVersion = resolveResult.soldrVersionResolved.trim() || requestedVersion;
-  const current = await installedVersion(binaryPath);
+  const nodeCacheRoot = opts.nodeCacheRoot ?? forgeNodeCacheRoot(process.env);
+  const current = nodeCacheRoot ? null : await installedVersion(binaryPath);
   if (current !== null && resolvedVersion) {
     if (normalizeVersion(current) === normalizeVersion(resolvedVersion)) {
       const installMetadata = loadReleaseInstallMetadata(installDir);
@@ -1350,18 +1426,22 @@ export async function ensureSoldr(opts: {
   }
 
   log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
-  const release = await fetchRelease(repo, resolvedVersion, githubToken, target);
+  const release = await fetchRelease(repo, resolvedVersion, githubToken, target, Boolean(nodeCacheRoot));
   const tagName = typeof release["tag_name"] === "string" ? (release["tag_name"] as string) : resolvedVersion;
   if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
     throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
+  }
+  const releaseAsset = selectReleaseAsset(release, target, Boolean(nodeCacheRoot));
+  if (nodeCacheRoot && releaseAsset && !releaseAsset.expectedSha256 && tagName) {
+    releaseAsset.expectedSha256 = await releaseChecksum(repo, tagName, releaseAsset.name);
   }
   let asset: InstallAsset;
   let assetName: string;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-release-"));
   try {
     const downloaded = await downloadReleaseAsset({
-      asset: selectReleaseAsset(release, target), version: tagName, target, repo,
-      directory: tmp, githubToken, log: core.info,
+      asset: releaseAsset, version: tagName, target, repo,
+      directory: tmp, githubToken, log: core.info, nodeCacheRoot,
     });
     asset = downloaded.asset;
     assetName = asset.name;

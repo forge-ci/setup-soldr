@@ -1,3 +1,4 @@
+import { forgeNodeCacheRoot } from "./ensure-soldr.js";
 // Top-level resolve-setup entry point. Owned by Agent 1.
 //
 // Full port of resolve_setup.py::main(). Reads INPUT_* / GITHUB_* env vars,
@@ -202,13 +203,13 @@ function splitPathInput(value: string): string[] {
     .filter((item) => item.length > 0);
 }
 
-function defaultDylintCachePaths(cargoHome: string, driverPath: string): string[] {
+function defaultDylintCachePaths(cargoHome: string, driverPath?: string): string[] {
   return [
     path.join(cargoHome, "bin", "cargo-dylint*"),
     path.join(cargoHome, "bin", "dylint-link*"),
     path.join(cargoHome, ".crates.toml"),
     path.join(cargoHome, ".crates2.json"),
-    driverPath,
+    ...(driverPath ? [driverPath] : []),
   ];
 }
 
@@ -1226,7 +1227,6 @@ export async function resolveSetup(
     );
   }
   const dylintCacheEnabled = cacheUmbrellaEnabled && dylintFoundationRequested;
-  const dylintDriverPath = path.join(runnerTemp, "dylint-drivers");
   const dylintHostTriple = rustHostTriple(ctx.runnerOs || env["ACTION_OS"] || process.platform, ctx.runnerArch || env["ACTION_ARCH"] || process.arch);
   const nightlyIdentity = dylintModeEnabled
     ? await timeSubPhase("resolve", "dylint-nightly-map", () =>
@@ -1286,13 +1286,7 @@ export async function resolveSetup(
     "update-hashes",
     `${dylintToolchain}-${dylintHostTriple}`,
   );
-  const dylintCachePaths =
-    customDylintPaths.length > 0
-      ? customDylintPaths
-      : [
-          ...defaultDylintCachePaths(cargoHome, dylintDriverPath),
-          ...(dylintModeEnabled ? [dylintToolchainPath, dylintUpdateHashPath] : []),
-        ];
+
   const dylintCacheHash = dylintModeEnabled
     ? shortJsonHash({
         host_triple: dylintHostTriple,
@@ -1397,9 +1391,21 @@ export async function resolveSetup(
   // restore-keys semantics are a prefix match against the most recently
   // created matching entry, so this can only ever resolve to a previous
   // generation that shares every other input.
+  const nodeDylintRoot = dylintModeEnabled ? forgeNodeCacheRoot(env) : undefined;
+  const dylintDriverPath = nodeDylintRoot
+    ? path.join(nodeDylintRoot, "dylint-drivers", dylintCacheHash)
+    : path.join(runnerTemp, "dylint-drivers");
+  // Soldr prepares and version-probes the node driver itself. Keep the
+  // hosted foundation archive from overwriting it and the shared nightly.
+  const dylintCachePaths = customDylintPaths.length > 0
+    ? customDylintPaths
+    : [
+        ...defaultDylintCachePaths(cargoHome, nodeDylintRoot ? undefined : dylintDriverPath),
+        ...(dylintModeEnabled && !nodeDylintRoot ? [dylintToolchainPath, dylintUpdateHashPath] : []),
+      ];
   const dylintOutputRestoreKeys = [`${dylintOutputKeyPrefix}-`];
   const dylintOutputKey = `${dylintOutputKeyPrefix}-${cargoLockHash}`;
-  if (dylintCacheEnabled) {
+  if (dylintCacheEnabled || nodeDylintRoot) {
     makeDirs(dylintDriverPath);
   }
 
@@ -1555,8 +1561,8 @@ export async function resolveSetup(
   if (cargoRegistryCacheEnabled) {
     setEnv("SOLDR_SKIP_CARGO_REGISTRY_SAVE", "1");
   }
+  if (dylintCacheEnabled || nodeDylintRoot) setEnv("DYLINT_DRIVER_PATH", dylintDriverPath);
   if (dylintCacheEnabled) {
-    setEnv("DYLINT_DRIVER_PATH", dylintDriverPath);
     setEnv("SETUP_SOLDR_DYLINT_CACHE_KEY", dylintCacheKey);
     setEnv("SETUP_SOLDR_DYLINT_CACHE_PATHS", dylintCachePaths.join(path.delimiter));
   }
@@ -1789,7 +1795,7 @@ export async function resolveSetup(
     outputPaths: dylintOutputCacheEnabled ? dylintOutputPaths : [],
     key: dylintCacheEnabled ? dylintCacheKey : "",
     paths: dylintCacheEnabled ? dylintCachePaths : [],
-    driverPath: dylintCacheEnabled ? dylintDriverPath : "",
+    driverPath: dylintCacheEnabled || nodeDylintRoot ? dylintDriverPath : "",
     hostTriple: dylintCacheEnabled ? dylintHostTriple : "",
     toolchain: dylintModeEnabled || dylintCacheEnabled ? dylintToolchain : "",
     rustcRelease: dylintModeEnabled ? dylintRustcRelease : "",
