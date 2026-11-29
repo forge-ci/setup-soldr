@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { downloadWithHeaders, extractBinary } from "./ensure-soldr.js";
 import { withMirror } from "./download-mirror.js";
@@ -142,7 +142,7 @@ export async function ensureBootstrap(
   if (!archive && cacheRoot) {
     try {
       for (const [index, entry] of fs.readdirSync(cacheRoot, { withFileTypes: true }).entries()) {
-        if (!entry.isDirectory()) continue;
+        if (!entry.isDirectory() || (env["FORGE_NODE_CACHE"] === "1" && entry.name.startsWith(".pending-"))) continue;
         const candidateDir = path.join(cacheRoot, entry.name);
         const candidate = path.join(candidateDir, asset.filename);
         const snapshot = path.join(root, `cached-${index}.tar.zst`);
@@ -175,10 +175,16 @@ export async function ensureBootstrap(
     if (cacheRoot) {
       try {
         fs.mkdirSync(cacheRoot, { recursive: true });
-        const directory = fs.mkdtempSync(path.join(cacheRoot, "archive-"));
-        fs.copyFileSync(archive, path.join(directory, asset.filename), fs.constants.COPYFILE_EXCL);
-        // Publish only after the complete, verified archive has been copied.
-        fs.writeFileSync(path.join(directory, "complete"), "", { flag: "wx" });
+        const nodeCache = env["FORGE_NODE_CACHE"] === "1";
+        const directory = fs.mkdtempSync(path.join(cacheRoot, nodeCache ? ".pending-" : "archive-"));
+        try {
+          fs.copyFileSync(archive, path.join(directory, asset.filename), fs.constants.COPYFILE_EXCL);
+          // Publish only after the complete, verified archive has been copied.
+          fs.writeFileSync(path.join(directory, "complete"), "", { flag: "wx" });
+          if (nodeCache) fs.renameSync(directory, path.join(cacheRoot, `archive-${randomUUID()}`));
+        } finally {
+          if (nodeCache) fs.rmSync(directory, { recursive: true, force: true });
+        }
       } catch {
         // The verified private copy still works when persistent caching fails.
       }

@@ -851,3 +851,40 @@ test("cargo-chef support catalogue is resolved through the redirect manifest wit
     resetToolchainRedirectCache();
   }
 });
+
+for (const scenario of ["hit", "corrupt", "unset"] as const) {
+  test(`Forge node cache: ${scenario}`, async (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-node-cache-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const nodeRoot = path.join(root, "node");
+    const payload = "published release archive";
+    const expectedSha256 = createHash("sha256").update(payload).digest("hex");
+    const download = t.mock.method(globalThis, "fetch", async () => new Response(payload));
+    const activeEnv = { FORGE_NODE_CACHE: "1", SOLDR_CACHE_DIR: nodeRoot };
+    const run = (job: string, env: NodeJS.ProcessEnv) => {
+      const directory = path.join(root, job);
+      fs.mkdirSync(directory);
+      return _internal.downloadReleaseAsset({
+        asset: { name: "soldr.tar.zst", url: ASSET_URL, archiveExt: "tar.zst", source: "github-release", expectedSha256 },
+        version: FALLBACK_VERSION, target: FALLBACK_TARGET, repo: "forge-ci/soldr", directory,
+        githubToken: "", log: () => {}, env,
+      });
+    };
+
+    await run("first-job", activeEnv);
+    assert.equal(download.mock.callCount(), 1);
+    if (scenario === "corrupt") {
+      const entries = fs.readdirSync(nodeRoot, { recursive: true, withFileTypes: true });
+      const cached = entries.filter(entry => entry.isFile());
+      assert.equal(cached.length, 1);
+      fs.writeFileSync(path.join(cached[0]!.parentPath, cached[0]!.name), "corrupt archive");
+    }
+    const second = await run("second-job", scenario === "unset" ? { SOLDR_CACHE_DIR: nodeRoot } : activeEnv);
+    assert.equal(fs.readFileSync(second.archivePath, "utf8"), payload);
+    assert.equal(download.mock.callCount(), scenario === "hit" ? 1 : 2);
+    if (scenario === "corrupt") {
+      await run("third-job", activeEnv);
+      assert.equal(download.mock.callCount(), 2);
+    }
+  });
+}

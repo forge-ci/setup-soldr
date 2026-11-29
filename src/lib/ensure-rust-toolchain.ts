@@ -14,6 +14,8 @@ import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as io from "@actions/io";
 import * as tc from "@actions/tool-cache";
 import { createLogger, streamExec } from "./log-utils.js";
+import { resolveDylintNightly } from "./dylint-nightly.js";
+import { verifyRestoredToolchain } from "./solo-toolchain-cache.js";
 import type { ResolveResult } from "./types.js";
 import {
   detectSoldrSupportsToolchainSubcommands,
@@ -317,11 +319,13 @@ export async function ensureRustToolchain(opts: {
   bootstrapSoldr?: string;
   /** Reinstall after a restored cache entry fails a post-restore probe. */
   forceRepair?: boolean;
+  reuseNodeToolchain?: boolean;
 }): Promise<void> {
   const logger = createLogger(process.env);
   const log = (msg: string): void => logger.log(msg);
 
-  const { resolveResult, setupCacheExactHit, forceRepair = false } = opts;
+  const { resolveResult, setupCacheExactHit } = opts;
+  let forceRepair = opts.forceRepair ?? false;
   if (resolveResult.enabled && !opts.bootstrapSoldr) {
     throw new Error("verified Soldr bootstrap required for toolchain setup");
   }
@@ -347,6 +351,42 @@ export async function ensureRustToolchain(opts: {
   const components = [...resolveResult.toolchain.components];
   const targets = [...resolveResult.toolchain.targets];
   const cacheChannel = resolveResult.toolchain.cacheChannel.trim();
+
+  if (opts.reuseNodeToolchain && !forceRepair) {
+    const rustup = await whichOrNull(process.platform === "win32" ? "rustup.exe" : "rustup");
+    if (rustup && await toolchainAvailable(rustup, channel) && await rustupProfileMatches(rustup, profile)) {
+      const dated = /^nightly-\d{4}-\d{2}-\d{2}(?:-|$)/.test(channel)
+        ? await resolveDylintNightly(channel.slice(0, 18), process.env).catch(() => null)
+        : null;
+      const expectedRelease = dated?.rustcRelease ??
+        /^\d+\.\d+\.\d+(?:-(?:nightly|beta)(?:\.\d+)?)?/.exec(cacheChannel)?.[0];
+      if (expectedRelease) {
+        const verified = await verifyRestoredToolchain({
+          channel,
+          expectedRelease,
+          expectedComponents: components,
+          expectedTargets: targets,
+          checkRegisteredComponents: true,
+          checkRegisteredTargets: true,
+          rustupCommand: rustup,
+          bootstrapSoldr: opts.bootstrapSoldr,
+          allowUnmanagedProbe: !resolveResult.enabled,
+          log,
+        });
+        if (verified.match && (!dated || verified.observedCommit === dated.rustcCommitHash)) {
+          log(`Forge node cache hit: Rust toolchain ${channel}`);
+          core.exportVariable("RUSTUP_TOOLCHAIN", channel);
+          process.env["RUSTUP_TOOLCHAIN"] = channel;
+          core.setOutput("toolchain", channel);
+          return;
+        }
+        // Rustup can report an already-installed channel even when its compiler
+        // is unusable or belongs to a different release. Repair that tree.
+        forceRepair = verified.observedRelease !== expectedRelease ||
+          Boolean(dated && verified.observedCommit !== dated.rustcCommitHash);
+      }
+    }
+  }
 
   // Wave 3.4 (setup-soldr#133): try delegating to `soldr toolchain ensure --json`.
   // Returns null when the binary is missing, < 0.7.35, the schema mismatches,

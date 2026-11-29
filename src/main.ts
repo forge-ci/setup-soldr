@@ -65,7 +65,7 @@ import {
 } from "./lib/phase-timing.js";
 import { ensureRustToolchain } from "./lib/ensure-rust-toolchain.js";
 import { provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
-import { ensureSoldr } from "./lib/ensure-soldr.js";
+import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
 import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
 import {
   finishLazySetup,
@@ -508,10 +508,11 @@ export async function run(): Promise<void> {
     delete process.env[PERSISTENT_ROOT_ENV];
   }
   core.setOutput("persistent-root", persistent.root ?? "");
+  const nodeCacheRoot = forgeNodeCacheRoot(ctx.env);
   if (setupEnabled(inputs.enable)) {
     let bootstrap: Promise<string> | undefined;
     ctx.getBootstrapSoldr = () => {
-      const toolCache = ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr");
+      const toolCache = nodeCacheRoot ?? (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
       bootstrap ??= ensureBootstrap(ctx.runnerTemp, bootstrapAssetFor(process.platform, process.arch, detectLibc()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim());
       return bootstrap;
     };
@@ -627,7 +628,7 @@ export async function run(): Promise<void> {
   // install phase. Restoring this layer in the background can rewrite the
   // install dir while later phases spawn PATH tools, which surfaced as Linux
   // ETXTBSY on the warm demo after soldr-cook started invoking soldr earlier.
-  const miniEnabled = cacheFlags.mini;
+  const miniEnabled = cacheFlags.mini && !nodeCacheRoot;
   const miniInstallDir = path.dirname(result.soldrPath);
   const miniArchive = `${miniInstallDir}.tar.zst`;
   let miniHit = false;
@@ -702,7 +703,7 @@ export async function run(): Promise<void> {
       // On mini-cache hit, ensureSoldr's installedVersion() check sees the
       // restored binary at the expected path with the expected version and
       // short-circuits — no GH fetch.
-      await ensureSoldr({ resolveResult: result, githubToken: ctx.githubToken, getBootstrapSoldr: ctx.getBootstrapSoldr });
+      await ensureSoldr({ resolveResult: result, githubToken: ctx.githubToken, getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "" });
     } else {
       installPassthrough({
         soldrPath: result.soldrPath,
@@ -1696,6 +1697,7 @@ export async function run(): Promise<void> {
         setupCacheExactHit,
         bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
         forceRepair: forceToolchainRepair,
+        reuseNodeToolchain: Boolean(nodeCacheRoot && ctx.env["RUSTUP_HOME"]?.trim() && result.rustupStrategy === "explicit"),
       }),
     );
     if (rustupStore) publishRustupToolCache({ rustupHome: result.rustupHome, plan: rustupStore, logger: storeLogger });

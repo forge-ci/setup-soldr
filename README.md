@@ -1183,6 +1183,14 @@ archive from the [Soldr 0.9.41 release](https://github.com/forge-ci/soldr/releas
 The action checks the pinned digest before extraction and rejects a mismatched
 archive; the requested final Soldr version remains independently selected.
 
+### Forge node cache on self-hosted runners
+
+The Forge job hook can opt in with `FORGE_NODE_CACHE=1` and a persistent,
+tenant-scoped `SOLDR_CACHE_DIR`. The action verifies cached Soldr release
+archives against the published SHA-256 before extracting them. It also
+checks the installed Rust toolchain in the hook's `RUSTUP_HOME` and lets
+Soldr verify and reuse the Dylint driver for the requested version and nightly.
+
 ### Persistent root on self-hosted runners
 
 On a self-hosted runner whose disk (or tmpfs) outlives the job, the Actions
