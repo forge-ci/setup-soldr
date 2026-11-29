@@ -45,7 +45,7 @@ inputs:
     required: false
     default: "auto"
   job-status:
-    description: Pass ${{ job.status }} so the post step can skip marking a Forge node cache warm after a failed or cancelled job.
+    description: Pass the workflow job.status expression so the post step can skip marking a Forge node cache warm after a failed or cancelled job.
     required: false
     default: ""
   save-cache:

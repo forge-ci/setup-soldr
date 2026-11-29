@@ -59,7 +59,7 @@ inputs:
       regressions, etc.). Dependency-bearing caches also require a Cargo.lock
       so restored dependencies can be audited. Forge runners with writable
       node-cache mounts reuse matching local cache layers. Set job-status
-      to ${{ job.status }} to publish warm markers after a successful job.
+      to the workflow job.status expression to publish warm markers after a successful job.
       For finer control, leave `cache: true` and
       flip individual layer inputs.
     required: false
