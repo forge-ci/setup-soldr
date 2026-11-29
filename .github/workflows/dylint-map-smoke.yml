@@ -21,7 +21,11 @@ jobs:
         os:
           - ubuntu-latest
           - macos-15-intel
+        # soldr#4395: the macOS cell runs on dispatch or a `ci-full` PR only.
+        exclude:
+          - os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) && 'none' || 'macos-15-intel' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
