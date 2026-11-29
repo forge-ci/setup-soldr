@@ -19,6 +19,7 @@ import * as fsp from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
+import { forgeNodeCache } from "./forge-node-cache.js";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as github from "@actions/github";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
@@ -444,6 +445,7 @@ export async function stageDiffForSave(
 export async function applyStagedToLiveRoots(
   stagingDir: string,
   rootMap: RootMap,
+  preserveRustup = false,
 ): Promise<{
   appliedFiles: number;
   appliedSymlinks: number;
@@ -467,7 +469,7 @@ export async function applyStagedToLiveRoots(
       if (kind === "file") appliedFiles += 1;
       if (kind === "symlink") appliedSymlinks += 1;
     };
-    if (tag === "cargo-bin") {
+    if (tag === "cargo-bin" || preserveRustup) {
       await walkAndApplyPreserving(tagRoot, liveRoot, onApply, counters, preservedConflicts);
     } else {
       await walkAndApply(tagRoot, tagRoot, liveRoot, onApply, counters);
@@ -793,6 +795,7 @@ export async function restoreSoloCache(opts: {
    * (see #316). Defaults to soloCacheArchivePath(dirname(stagingDir)).
    */
   cacheArchivePath?: string;
+  nodeRustup?: boolean;
 }): Promise<SoloRestoreResult> {
   const { keys, rootMap, stagingDir, log } = opts;
   // #316: use the canonical archive path that saveSoloCache also uses.
@@ -803,7 +806,10 @@ export async function restoreSoloCache(opts: {
 
   let matched: string | undefined;
   try {
-    matched = await cache.restoreCache([archivePath], keys.exact, keys.fallbacks);
+    matched = await forgeNodeCache.restore({
+      layer: "solo-toolchain-cache", paths: [archivePath], key: keys.exact,
+      restoreKeys: opts.nodeRustup ? [] : keys.fallbacks, immutable: true, restore: cache.restoreCache, log,
+    });
   } catch (err) {
     log(`solo-toolchain-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
     return { hit: false, matchedKey: "", restoredBytes: 0, archivePath: null, verified: false };
@@ -844,7 +850,7 @@ export async function restoreSoloCache(opts: {
     return { hit: false, matchedKey: matched, restoredBytes: archiveBytes, archivePath, verified: false };
   }
   try {
-    const applied = await applyStagedToLiveRoots(stagingOut, rootMap);
+    const applied = await applyStagedToLiveRoots(stagingOut, rootMap, opts.nodeRustup);
     preservedConflicts = applied.preservedConflicts;
     if (preservedConflicts.length > 0) {
       log(

@@ -1,4 +1,5 @@
 import * as core from "@actions/core";
+import { forgeNodeCache } from "./lib/forge-node-cache.js";
 import * as fs from "node:fs";
 import {
   saveCookCache,
@@ -14,6 +15,12 @@ function stateBool(name: string): boolean {
 }
 
 async function main(): Promise<void> {
+  await save();
+  const jobStatus = (process.env["INPUT_JOB-STATUS"] ?? "").trim().toLowerCase();
+  forgeNodeCache.finish(stateBool("Enabled") && jobStatus === "success", core.info);
+}
+
+async function save(): Promise<void> {
   if (!stateBool("Enabled")) {
     core.info("cook-cache: post-step disabled - skipping save");
     return;

@@ -26,6 +26,7 @@ import {
   preparePersistentRoot,
   readLedgerHistory,
   remoteCacheBypassed,
+  zccacheStoreCold,
 } from "./lib/persistent-root.js";
 import {
   describeLedger,
@@ -65,6 +66,7 @@ import {
 } from "./lib/phase-timing.js";
 import { ensureRustToolchain } from "./lib/ensure-rust-toolchain.js";
 import { provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
+import { forgeNodeCache, forgeNodeMount } from "./lib/forge-node-cache.js";
 import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
 import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
 import {
@@ -452,7 +454,7 @@ async function restoreCacheSafe(
   key: string,
   restoreKeys: string[],
   logger: { log: (msg: string) => void },
-  opts: { seedLayer?: string } = {},
+  opts: { seedLayer?: string; layer: string; immutable?: boolean; liveReady?: () => boolean },
 ): Promise<{ hit: boolean; matchedKey: string }> {
   if (paths.length === 0 || !key) {
     return { hit: false, matchedKey: "" };
@@ -464,7 +466,9 @@ async function restoreCacheSafe(
     return { hit: false, matchedKey: "" };
   }
   try {
-    const matched = await cache.restoreCache(paths, key, restoreKeys);
+    const matched = await forgeNodeCache.restore({
+      ...opts, paths, key, restoreKeys, restore: cache.restoreCache, log: (message) => logger.log(message),
+    });
     return { hit: matched === key, matchedKey: matched ?? "" };
   } catch (err) {
     logger.log(`cache restore failed for key ${key}: ${err instanceof Error ? err.message : String(err)}`);
@@ -508,6 +512,7 @@ export async function run(): Promise<void> {
     delete process.env[PERSISTENT_ROOT_ENV];
   }
   core.setOutput("persistent-root", persistent.root ?? "");
+  forgeNodeCache.captureMounts(ctx.env);
   const nodeCacheRoot = forgeNodeCacheRoot(ctx.env);
   if (setupEnabled(inputs.enable)) {
     let bootstrap: Promise<string> | undefined;
@@ -628,7 +633,7 @@ export async function run(): Promise<void> {
   // install phase. Restoring this layer in the background can rewrite the
   // install dir while later phases spawn PATH tools, which surfaced as Linux
   // ETXTBSY on the warm demo after soldr-cook started invoking soldr earlier.
-  const miniEnabled = cacheFlags.mini && !nodeCacheRoot;
+  const miniEnabled = cacheFlags.mini;
   const miniInstallDir = path.dirname(result.soldrPath);
   const miniArchive = `${miniInstallDir}.tar.zst`;
   let miniHit = false;
@@ -662,19 +667,41 @@ export async function run(): Promise<void> {
   const installSoldr = async (): Promise<void> => {
     if (soldrInstalled) return;
     soldrInstalled = true;
+    const verifiedNodeInstall = result.enabled && Boolean(forgeNodeMount("SOLDR_CACHE_DIR", ctx.env));
+    const ensure = () => ensureSoldr({
+      resolveResult: result, githubToken: ctx.githubToken,
+      getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "",
+    });
+    if (verifiedNodeInstall) await ensure();
     if (miniRestoreEligible) {
+      // Existing Forge installs verify release checksums. Keep the restored
+      // miniature out of the installed bin directory until that check runs.
+      const restoreDir = verifiedNodeInstall
+        ? path.join(ctx.runnerTemp, "setup-soldr-mini-node", path.basename(miniInstallDir))
+        : miniInstallDir;
       const miniT0 = Date.now();
       const restore = await restoreMiniCache({
         exactKey: miniKey,
-        installDir: miniInstallDir,
+        installDir: restoreDir,
         archivePath: miniArchive,
         longWindow: 27,
         debug: debugMode,
         log: (msg) => logger.log(msg),
         warn: (msg) => logger.warning(msg),
-        binaryPath: result.soldrPath,
+        binaryPath: path.join(restoreDir, path.basename(result.soldrPath)),
+        ...(verifiedNodeInstall ? {
+          liveReady: () => true,
+          verifyBinary: async (restoredPath: string) => {
+            try {
+              return fs.readFileSync(restoredPath).equals(fs.readFileSync(result.soldrPath));
+            } catch {
+              return false;
+            }
+          },
+        } : {}),
         expectedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
       });
+      if (!restore.hit && restore.archiveBytes > 0) forgeNodeCache.reject("soldr-mini-cache");
       miniHit = restore.hit;
       statsCollector.record({
         label: "soldr-mini-cache",
@@ -703,7 +730,7 @@ export async function run(): Promise<void> {
       // On mini-cache hit, ensureSoldr's installedVersion() check sees the
       // restored binary at the expected path with the expected version and
       // short-circuits — no GH fetch.
-      await ensureSoldr({ resolveResult: result, githubToken: ctx.githubToken, getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "" });
+      if (!verifiedNodeInstall) await ensure();
     } else {
       installPassthrough({
         soldrPath: result.soldrPath,
@@ -770,6 +797,7 @@ export async function run(): Promise<void> {
       result.setupCache.key,
       [result.setupCache.restorePrefix],
       logger,
+      { layer: "setup-cache", immutable: true },
     );
     setupCacheExactHit = restore.hit;
     core.setOutput("cache-hit", restore.hit ? "true" : "false");
@@ -803,7 +831,7 @@ export async function run(): Promise<void> {
     if (result.targetCache.restoreKeyLock) restoreKeys.push(result.targetCache.restoreKeyLock);
     if (result.targetCache.restoreKeyLockfile) restoreKeys.push(result.targetCache.restoreKeyLockfile);
     const t0 = Date.now();
-    const restore = await restoreCacheSafe(targetPaths, result.targetCache.key, restoreKeys, logger);
+    const restore = await restoreCacheSafe(targetPaths, result.targetCache.key, restoreKeys, logger, { layer: "target-cache" });
     core.setOutput("target-cache-hit", restore.hit ? "true" : "false");
     core.setOutput("target-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
     core.setOutput("target_cache_hit", restore.hit ? "true" : "false");
@@ -824,7 +852,7 @@ export async function run(): Promise<void> {
   const buildRestorePromise = (async (): Promise<void> => {
     if (!buildCacheEnabled) return;
     const buildCachePath = result.buildCache.path;
-    const archivePath = `${buildCachePath}.tar.zst`;
+    const archivePath = result.buildCache.archivePath ?? `${buildCachePath}.tar.zst`;
     const restoreKeys: string[] = [];
     if (result.buildCache.restoreKeyParent) restoreKeys.push(result.buildCache.restoreKeyParent);
     if (result.buildCache.restoreKeyToolchain) restoreKeys.push(result.buildCache.restoreKeyToolchain);
@@ -965,6 +993,11 @@ export async function run(): Promise<void> {
       })
       : null;
     const restorePaths = seedPaths ? [seedPaths.versionPath] : [archivePath];
+    const buildNodeOptions = {
+      seedLayer: buildSeedLayer,
+      layer: "build-cache",
+      liveReady: () => Boolean(result.buildCache.archivePath) && !zccacheStoreCold(buildCachePath),
+    };
     const actionsRestoreFrom = restore.matchedKey;
     if (!restore.matchedKey) {
       // setup-soldr#682: the legacy key is commit-free. Look up its newest
@@ -972,15 +1005,15 @@ export async function run(): Promise<void> {
       const restoreLegacy = async (): Promise<{ hit: boolean; matchedKey: string }> => {
         let r: { hit: boolean; matchedKey: string } = { hit: false, matchedKey: "" };
         for (const req of buildCacheRestoreRequests(legacyKey, restoreKeys)) {
-          r = await restoreCacheSafe(restorePaths, req.primaryKey, req.restoreKeys, logger, { seedLayer: buildSeedLayer });
+          r = await restoreCacheSafe(restorePaths, req.primaryKey, req.restoreKeys, logger, buildNodeOptions);
           if (r.matchedKey) break;
         }
         return r;
       };
       if (selectedKey) {
-        restore = await restoreCacheSafe(restorePaths, selectedKey, [], logger, { seedLayer: buildSeedLayer });
+        restore = await restoreCacheSafe(restorePaths, selectedKey, [], logger, buildNodeOptions);
       } else if (localAncestorKey) {
-        restore = await restoreCacheSafe(restorePaths, result.buildCache.key, restoreKeys, logger, { seedLayer: buildSeedLayer });
+        restore = await restoreCacheSafe(restorePaths, result.buildCache.key, restoreKeys, logger, buildNodeOptions);
       } else {
         restore = await restoreLegacy();
       }
@@ -1008,7 +1041,9 @@ export async function run(): Promise<void> {
     let buildArchiveBytes: number | null = null;
     let buildInflatedBytes: number | null = null;
     let buildFileCount: number | null = null;
-    if (restore.matchedKey && !fleetHit) {
+    const actionsMatchedBuildKey = restore.matchedKey;
+    const nodeBuildWarm = forgeNodeCache.reusesLiveData("build-cache");
+    if (restore.matchedKey && !fleetHit && !nodeBuildWarm) {
       try {
         buildArchiveBytes = fs.statSync(archivePath).size;
       } catch {
@@ -1022,7 +1057,7 @@ export async function run(): Promise<void> {
         restore = { hit: false, matchedKey: "" };
       }
     }
-    if (restore.matchedKey && !fleetHit && fileExists(archivePath)) {
+    if (restore.matchedKey && !fleetHit && !nodeBuildWarm && fileExists(archivePath)) {
       const magic = await detectCompressMagic(archivePath);
       const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
       if (magic === "zstd" || magic === "gzip" || haveEncryptKey) {
@@ -1063,6 +1098,7 @@ export async function run(): Promise<void> {
       seededLayers.add("zccache");
       logger.log(`build-cache: seeded cold persistent root from ${restore.matchedKey} (read-only, #691)`);
     }
+    if (!restore.matchedKey && actionsMatchedBuildKey) forgeNodeCache.reject("build-cache");
     core.setOutput("build-cache-hit", restore.hit ? "true" : "false");
     core.setOutput("build-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
     core.setOutput("build_cache_hit", restore.hit ? "true" : "false");
@@ -1151,7 +1187,11 @@ export async function run(): Promise<void> {
       result.cargoRegistryCache.key,
       [result.cargoRegistryCache.restorePrefix],
       logger,
-      { seedLayer: registrySeedLayer },
+      {
+        seedLayer: registrySeedLayer,
+        layer: "cargo-registry-cache",
+        liveReady: () => fileExists(result.cargoRegistryCache.path) && fs.readdirSync(result.cargoRegistryCache.path).length > 0,
+      },
     );
     core.setOutput("cargo-registry-cache-hit", restore.hit ? "true" : "false");
     core.setOutput("cargo_registry_cache_hit", restore.hit ? "true" : "false");
@@ -1164,12 +1204,13 @@ export async function run(): Promise<void> {
     const plan = result.blessedPrepareCache;
     if (!plan.enabled) return;
     const t0 = Date.now();
-    const restored = await restoreCacheSafe(plan.archivePaths, plan.key, plan.restoreKeys, logger);
+    const restored = await restoreCacheSafe(plan.archivePaths, plan.key, plan.restoreKeys, logger, { layer: "blessed-prepare-cache" });
     const restore = validateBlessedPrepareRestore({
       ...restored,
       archivePaths: plan.archivePaths,
       warn: (message) => logger.warning(message),
     });
+    if (restored.matchedKey && !restore.matchedKey) forgeNodeCache.reject("blessed-prepare-cache");
     core.saveState("blessedPrepareCacheExactHit", restore.hit ? "true" : "false");
     core.saveState("blessedPrepareCacheMatchedKey", restore.matchedKey);
     core.setOutput("blessed-prepare-cache-hit", restore.hit ? "true" : "false");
@@ -1190,6 +1231,7 @@ export async function run(): Promise<void> {
       result.dylintCache.key,
       [],
       logger,
+      { layer: "dylint-cache", immutable: true },
     );
     core.setOutput("dylint-cache-hit", restore.hit ? "true" : "false");
     core.setOutput("dylint-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
@@ -1234,6 +1276,7 @@ export async function run(): Promise<void> {
       result.dylintCache.outputKey,
       result.dylintCache.outputRestoreKeys,
       logger,
+      { layer: "dylint-output-cache" },
     );
     core.setOutput("dylint-output-cache-hit", restore.hit ? "true" : "false");
     core.setOutput(
@@ -1515,7 +1558,8 @@ export async function run(): Promise<void> {
     "rustup-toolchains": snapshotRoots[0] as string,
     "cargo-bin": snapshotRoots[1] as string,
   };
-  const soloEnabled = cacheFlags.solo && result.rustupStrategy === "managed";
+  const nodeRustup = forgeNodeMount("RUSTUP_HOME", ctx.env) === result.rustupHome;
+  const soloEnabled = cacheFlags.solo && (result.rustupStrategy === "managed" || nodeRustup);
   if (cacheFlags.solo && !soloEnabled) {
     logger.log(`solo-toolchain-cache: disabled for ${result.rustupStrategy} RUSTUP_HOME to avoid overwriting a user-owned toolchain`);
   }
@@ -1553,7 +1597,9 @@ export async function run(): Promise<void> {
     // #633: a poisoned key this job's token could not delete is tombstoned;
     // skip it and use the repaired key instead of restoring it again.
     const tombstoneKey = soloTombstoneKey(soloKeys.exact);
-    const tombstoned = await cache
+    const soloArchive = soloCacheArchivePath(ctx.runnerTemp);
+    const nodeSoloWarm = forgeNodeCache.hasExactMarker("solo-toolchain-cache", [soloArchive], soloKeys.exact);
+    const tombstoned = !nodeSoloWarm && await cache
       .restoreCache([soloTombstonePath(ctx.runnerTemp)], tombstoneKey, [], { lookupOnly: true })
       .then((hit) => hit === tombstoneKey, () => false);
     if (tombstoned) {
@@ -1571,7 +1617,8 @@ export async function run(): Promise<void> {
         log: (msg) => logger.log(msg),
         // #316 follow-up: pass canonical archive path explicitly so
         // save and restore agree regardless of stagingDir layout.
-        cacheArchivePath: soloCacheArchivePath(ctx.runnerTemp),
+        cacheArchivePath: soloArchive,
+        nodeRustup,
       }),
     );
     soloMatchedKey = restored.matchedKey;
@@ -1596,7 +1643,7 @@ export async function run(): Promise<void> {
         // #636: entries saved with an identity must also match its commit.
         const identityPath = soloIdentityPath(ctx.runnerTemp);
         const identityKey = soloIdentityKey(restored.matchedKey);
-        const recorded = await cache
+        const recorded = forgeNodeCache.isWarm("solo-toolchain-cache") ? null : await cache
           .restoreCache([identityPath], identityKey, [])
           .then((hit) => (hit === identityKey ? parseSoloIdentity(fs.readFileSync(identityPath, "utf8")) : null), () => null);
         const identityVerdict = compareSoloIdentity(recorded, verify.observedRelease
@@ -1607,6 +1654,12 @@ export async function run(): Promise<void> {
       }
     }
     soloRestoreInvalid = Boolean(restored.matchedKey) && (!restored.verified || !verifiedMatch);
+    if (soloRestoreInvalid) forgeNodeCache.reject("solo-toolchain-cache");
+    if (soloRestoreInvalid && nodeRustup) {
+      logger.warning("solo-toolchain-cache: node restore failed validation; provisioning with rustup");
+      soloRestoreInvalid = false;
+      soloMatchedKey = "";
+    }
     if (soloRestoreInvalid && result.rustupStrategy !== "managed") {
       throw new Error(`solo-toolchain-cache: restored toolchain failed validation in ${result.rustupStrategy} RUSTUP_HOME; refusing automatic repair of a user-owned toolchain`);
     }
@@ -1907,6 +1960,7 @@ export async function run(): Promise<void> {
     let restoredHit = registryDownload.hit;
     let matched = registryDownload.matchedKey;
     const markRegistryMiss = (): void => {
+      forgeNodeCache.reject("cargo-registry-cache");
       restoredHit = false;
       matched = "";
       core.setOutput("cargo-registry-cache-hit", "false");
@@ -1914,7 +1968,7 @@ export async function run(): Promise<void> {
       core.saveState("cargoRegistryCacheExactHit", "false");
       core.saveState("cargoRegistryCacheMatchedKey", "");
     };
-    if (matched) {
+    if (matched && !forgeNodeCache.reusesLiveData("cargo-registry-cache")) {
       try {
         const archiveResult = await restoreCargoRegistryArchive({
           plan: result.cargoRegistryCache.archive,

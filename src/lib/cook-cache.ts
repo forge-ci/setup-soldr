@@ -19,6 +19,7 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as cache from "@actions/cache";
+import { forgeNodeCache } from "./forge-node-cache.js";
 import { activePersistentRoot, remoteCacheBypassed } from "./persistent-root.js";
 import { cookStoreGet, cookStorePath, cookStorePut } from "./cook-local-store.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
@@ -509,9 +510,10 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
   await fsp.rm(archivePath, { force: true });
   let matched: string | undefined;
   try {
-    matched = await restore([archivePath], exactKey);
+    matched = await forgeNodeCache.restore({ layer: "cook-cache", paths: [archivePath], key: exactKey, restore, log });
   } catch (err) {
     log(`cook-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
+    forgeNodeCache.reject("cook-cache");
     return { hit: false, matchedKey: "", archiveBytes: 0 };
   }
   if (!matched) {
@@ -523,10 +525,12 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
     archiveBytes = (await fsp.stat(archivePath)).size;
   } catch {
     warn(`cook-cache: matched key ${matched} produced an unusable payload: archive=0B (missing); treating as miss`);
+    forgeNodeCache.reject("cook-cache");
     return { hit: false, matchedKey: "", archiveBytes: 0 };
   }
   if (archiveBytes === 0) {
     warn(`cook-cache: matched key ${matched} produced an unusable payload: archive=0B; treating as miss`);
+    forgeNodeCache.reject("cook-cache");
     return { hit: false, matchedKey: "", archiveBytes: 0 };
   }
   // SOLDRENC-framed (encrypted) archives appear as magic="unknown" here;
@@ -538,6 +542,7 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
       `cook-cache: matched key ${matched} produced an unusable payload: ` +
       `archive=${archiveBytes}B codec=unknown; treating as miss`,
     );
+    forgeNodeCache.reject("cook-cache");
     return { hit: false, matchedKey: matched, archiveBytes };
   }
   await fsp.mkdir(targetDir, { recursive: true });
@@ -556,6 +561,7 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
         `archive=${archiveBytes}B extracted_files=${decompressed.fileCount} ` +
         `extracted_bytes=${decompressed.inflatedBytes}; treating as miss`,
       );
+      forgeNodeCache.reject("cook-cache");
       return { hit: false, matchedKey: "", archiveBytes };
     }
   } catch (err) {
@@ -563,6 +569,7 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
       `cook-cache: matched key ${matched} produced an unusable payload: ` +
       `archive=${archiveBytes}B decompress failed: ${err instanceof Error ? err.message : String(err)}; treating as miss`,
     );
+    forgeNodeCache.reject("cook-cache");
     return { hit: false, matchedKey: matched, archiveBytes };
   }
   log(`cook-cache: restored matched=${matched} archive=${archiveBytes}B target=${targetDir}`);
@@ -590,7 +597,7 @@ async function restoreOneLayer(
   await fsp.rm(archivePath, { force: true });
   let matched: string | undefined;
   try {
-    matched = await restore([archivePath], key, restoreKeys ?? []);
+    matched = await forgeNodeCache.restore({ layer: label, paths: [archivePath], key, restoreKeys: restoreKeys ?? [], restore, log });
   } catch (err) {
     log(`${label}: restore failed: ${err instanceof Error ? err.message : String(err)}`);
     return { hit: false, matchedKey: "", archivePath, archiveBytes: 0 };
@@ -601,6 +608,7 @@ async function restoreOneLayer(
   }
   const bytes = await archiveSize(archivePath);
   if (bytes === 0) {
+    forgeNodeCache.reject(label);
     warn(`${label}: matched key ${matched} produced an unusable payload: archive=0B; treating as miss`);
     return { hit: false, matchedKey: "", archivePath, archiveBytes: 0 };
   }
@@ -871,6 +879,7 @@ export async function loadLayeredCookCache(
     if (opts.restore.base.matchedKey) base = await loadOneLayer(baseOptions);
   }
   if (!base.loaded) {
+    forgeNodeCache.reject("cook-cache-base");
     return {
       baseLoaded: false,
       deltaLoaded: false,
@@ -896,6 +905,7 @@ export async function loadLayeredCookCache(
     warn,
     run,
   });
+  if (!delta.loaded) forgeNodeCache.reject("cook-cache-delta");
   return {
     baseLoaded: true,
     deltaLoaded: delta.loaded,

@@ -25,6 +25,7 @@
  * `src/` and fails when one bypasses this gate.
  */
 import * as fs from "node:fs";
+import { forgeNodeCache } from "./forge-node-cache.js";
 import * as cache from "@actions/cache";
 // The local-runner signal lives with the cache profile it also drives;
 // re-exported so existing callers keep importing it from here.
@@ -149,6 +150,13 @@ export function allowCacheSave(layer: string, log: (msg: string) => void = conso
   // #626: a cancelled job saves no layer at all (the dependency phase may
   // have been interrupted). A failed job still passes here; output layers
   // apply their own stricter #559 gate in the post step.
+  if (decision.save && process.env["FORGE_NODE_CACHE"] === "1") {
+    const branch = defaultBranchFromEvent(process.env["GITHUB_EVENT_PATH"]);
+    const defaultBranch = Boolean(branch && process.env["GITHUB_REF"] === `refs/heads/${branch}`);
+    if (forgeNodeCache.blocksSave(layer, defaultBranch)) {
+      decision = { save: false, mode: decision.mode, reason: "Forge node cache persists on this slot" };
+    }
+  }
   if (decision.save) {
     let jobGate: { save: boolean; reason: string };
     try {

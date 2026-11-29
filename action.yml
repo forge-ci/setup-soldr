@@ -57,7 +57,10 @@ inputs:
       invoked and no per-session stats are written. Use this when you
       want a clean uncached build (CI A/B test, debugging cache-related
       regressions, etc.). Dependency-bearing caches also require a Cargo.lock
-      so restored dependencies can be audited. For finer control, leave `cache: true` and
+      so restored dependencies can be audited. Forge runners with writable
+      node-cache mounts reuse matching local cache layers. Set job-status
+      to the workflow job.status expression to publish warm markers after a successful job.
+      For finer control, leave `cache: true` and
       flip individual layer inputs.
     required: false
     default: "true"
@@ -283,7 +286,8 @@ inputs:
       poisons the key (#559). On `failure` the dependency layers (cook base,
       cargo registry, toolchain) still save, since they are finalized before
       the workspace build; on `cancelled` nothing saves (#626). Empty (the
-      default) keeps the old always-save behaviour.
+      default) keeps the old Actions save behaviour and skips publishing
+      Forge node-cache warm markers.
     required: false
     default: ""
   save-on-failure:
