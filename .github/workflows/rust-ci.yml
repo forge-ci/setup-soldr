@@ -623,7 +623,7 @@ jobs:
   ancestor-pilot:
     name: ancestor mechanics (native Linux)
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.ancestor-pilot && inputs.ancestor-pilot != 'off' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: read

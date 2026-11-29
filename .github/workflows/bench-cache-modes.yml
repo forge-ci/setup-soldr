@@ -52,7 +52,7 @@ concurrency:
 jobs:
   expand:
     name: Expand matrix
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     outputs:
       matrix: ${{ steps.expand.outputs.matrix }}
     steps:
@@ -152,7 +152,7 @@ jobs:
     name: Real actions/cache target save
     needs: expand
     if: ${{ inputs.cache_backend == 'local-tar-zstd+actions-cache-smoke' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -200,7 +200,7 @@ jobs:
     name: Real actions/cache target restore
     needs: real-cache-save
     if: ${{ inputs.cache_backend == 'local-tar-zstd+actions-cache-smoke' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -263,7 +263,7 @@ jobs:
       - bench
       - real-cache-restore
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

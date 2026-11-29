@@ -27,6 +27,7 @@ env:
   SOLDR_JOBS: "1"
 
 jobs:
+  # This suite verifies the hosted Actions cache across jobs.
   baseline:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
