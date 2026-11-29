@@ -97,7 +97,10 @@ jobs:
   # `rustup component add` after the solo-toolchain snapshot was taken.
   macos-runner-components:
     name: macOS managed toolchain keeps runner components
-    runs-on: macos-latest
+    # soldr#4395: hosted macOS runs on dispatch or a `ci-full` PR only.
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full') }}
+    runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - name: Checkout setup-soldr action
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

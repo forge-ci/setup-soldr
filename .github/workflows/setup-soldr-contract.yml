@@ -283,7 +283,13 @@ jobs:
           - ubuntu-24.04-arm
           - macos-15-intel
           - windows-11-arm
+        # soldr#4395: hosted macOS is shared org-wide. The Intel macOS cell runs
+        # nightly, on dispatch and on `ci-full` PRs, never on ordinary PRs,
+        # merge-queue entries or main pushes.
+        exclude:
+          - runner: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) && 'none' || 'macos-15-intel' }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
