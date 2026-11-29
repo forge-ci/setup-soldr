@@ -131,6 +131,24 @@ async function run(
   return { result, outputs: buildOutputs(result), inputs };
 }
 
+test("Forge jobs export the four writable slot mounts as their live cache roots", async () => {
+  const mountRoot = path.join(fs.realpathSync(mkTmp("setup-soldr-forge-")), "opt", "forge-cache");
+  const nodeRoots = {
+    SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+    ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+    CARGO_HOME: path.join(mountRoot, "cargo"),
+    RUSTUP_HOME: path.join(mountRoot, "rustup"),
+  };
+  for (const dir of Object.values(nodeRoots)) fs.mkdirSync(dir, { recursive: true });
+  const { result } = await run({}, { FORGE_NODE_CACHE: "1", INPUT_TOOLCHAIN: "1.88.0", ...nodeRoots });
+  for (const [name, dir] of Object.entries(nodeRoots)) {
+    assert.equal(result.envExports[name], dir, name);
+  }
+  assert.equal(result.buildCache.path, nodeRoots.ZCCACHE_CACHE_DIR);
+  assert.ok(result.buildCache.archivePath);
+  assert.ok(path.relative(mountRoot, result.buildCache.archivePath).startsWith(".."));
+});
+
 // --- pruning inputs ---
 
 test("defaults do not export pruning env vars", async () => {
