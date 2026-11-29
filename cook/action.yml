@@ -44,6 +44,10 @@ inputs:
       under act/act2. save-cache=false disables every save everywhere.
     required: false
     default: "auto"
+  job-status:
+    description: Pass ${{ job.status }} so the post step can skip marking a Forge node cache warm after a failed or cancelled job.
+    required: false
+    default: ""
   save-cache:
     description: >
       auto | true | false. "auto" (default) writes the durable cook

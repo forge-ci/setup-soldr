@@ -39,6 +39,7 @@
     ],
     "cache": [
       "__tests__/cache-keys.test.ts",
+      "__tests__/forge-node-cache.test.ts",
       "__tests__/ancestor-cache.test.ts",
       "__tests__/cache-compress.test.ts",
       "__tests__/cache-encrypt.test.ts",
@@ -158,6 +159,7 @@
         "src/lib/cache-ledger.ts",
         "src/lib/failed-job-save.ts",
         "src/lib/solo-*.ts",
+        "src/lib/forge-node-cache.ts",
         "src/lib/toolchain-snapshot.ts",
         "src/lib/two-phase-actions-cache.ts",
         "src/lib/target-lifecycle.ts",

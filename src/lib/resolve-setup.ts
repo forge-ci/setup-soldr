@@ -1,3 +1,4 @@
+import { forgeNodeMount } from "./forge-node-cache.js";
 import { forgeNodeCacheRoot } from "./ensure-soldr.js";
 // Top-level resolve-setup entry point. Owned by Agent 1.
 //
@@ -663,7 +664,12 @@ export async function resolveSetup(
   const binDir = path.join(cacheRoot, "bin");
   const setupCachePath = cacheRoot;
   const soldrBinCachePath = path.join(soldrRoot, "bin");
-  const zccacheCacheDir = path.join(soldrRoot, "cache", "zccache");
+  const defaultZccacheDir = path.join(soldrRoot, "cache", "zccache");
+  const nodeSoldrRoot = persistentRoot ? undefined : forgeNodeMount("SOLDR_CACHE_DIR", env);
+  const nodeZccacheDir = persistentRoot ? undefined : forgeNodeMount("ZCCACHE_CACHE_DIR", env);
+  const zccacheCacheDir = nodeZccacheDir && path.basename(nodeZccacheDir) !== "zccache"
+    ? path.join(nodeZccacheDir, "zccache")
+    : nodeZccacheDir ?? defaultZccacheDir;
   const thinTargetCacheBundlePath = path.join(
     path.dirname(cacheRoot),
     `${path.basename(cacheRoot)}-target-thin`,
@@ -816,6 +822,7 @@ export async function resolveSetup(
     rustupHome,
     binDir,
     zccacheCacheDir,
+    ...(nodeZccacheDir ? [defaultZccacheDir] : []),
     thinTargetCacheBundlePath,
   ]) {
     makeDirs(dir);
@@ -1498,7 +1505,7 @@ export async function resolveSetup(
     setEnv("NEXTEST_TEST_THREADS", env["NEXTEST_TEST_THREADS"]?.trim() || "1");
     setEnv("SETUP_SOLDR_CI_TESTS", "true");
   }
-  setEnv("SOLDR_CACHE_DIR", soldrRoot);
+  setEnv("SOLDR_CACHE_DIR", nodeSoldrRoot ?? soldrRoot);
   if (scope) setEnv(SCOPE_ENV, scope);
   setEnv("CARGO_HOME", cargoHome);
   setEnv("RUSTUP_HOME", rustupHome);
@@ -1759,6 +1766,7 @@ export async function resolveSetup(
     restoreKeyToolchain: buildCacheJobPrefix,
     restoreKeyOsArch: "",
     path: zccacheCacheDir,
+    ...(nodeZccacheDir ? { archivePath: `${defaultZccacheDir}.tar.zst` } : {}),
     mode: buildCacheMode,
     seedFromActions: zccacheSeed,
   };

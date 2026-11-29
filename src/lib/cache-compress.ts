@@ -747,6 +747,7 @@ export interface CompressResult {
  */
 export async function compressCache(opts: {
   cacheDir: string;
+  outputArchivePath?: string;
   codec: "auto" | "zstd" | "none";
   level: string;
   debug?: boolean;
@@ -927,7 +928,7 @@ export async function compressCache(opts: {
     };
   }
 
-  const archivePath = `${cacheDir}.tar.zst`;
+  const archivePath = opts.outputArchivePath ?? `${cacheDir}.tar.zst`;
   // Best-effort cleanup of any previous archive.
   await fs.rm(archivePath, { force: true }).catch(() => undefined);
 

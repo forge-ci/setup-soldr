@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import * as os from "node:os";
 import * as core from "@actions/core";
+import { forgeNodeCache } from "./lib/forge-node-cache.js";
 import { verdictPost } from "./lib/verdict-setup.js";
 import * as cache from "@actions/cache";
 import { compressCache, type CachePayloadProfile } from "./lib/cache-compress.js";
@@ -469,6 +470,7 @@ type CacheSaveResultWithStats = CacheSaveResult & {
 
 async function saveOne(opts: {
   cacheDir: string;
+  outputArchivePath?: string;
   codec: "auto" | "zstd" | "none";
   level: string;
   key: string;
@@ -520,6 +522,7 @@ async function saveOne(opts: {
     if (archivePath === null) {
       const result = await compressCache({
         cacheDir,
+        outputArchivePath: opts.outputArchivePath,
         codec,
         level,
         debug,
@@ -1421,6 +1424,8 @@ async function emitInsightsAnnotationsAndTrace(opts: {
 export async function run(): Promise<void> {
   try {
     await runPost();
+    const jobStatus = (process.env["INPUT_JOB-STATUS"] ?? "").trim().toLowerCase();
+    forgeNodeCache.finish(core.getState("persistentMainComplete") === "true" && jobStatus === "success", core.info);
   } finally {
     closePersistentRootIfComplete((msg) => core.info(msg), (msg) => core.warning(msg));
   }
@@ -1698,6 +1703,7 @@ async function runPost(): Promise<void> {
     }
     buildSave = await saveOne({
       cacheDir: result.buildCache.path,
+      outputArchivePath: result.buildCache.archivePath,
       codec: result.targetCacheCompress,
       level: result.targetCacheCompressLevel,
       key: buildSaveKey,
@@ -1816,6 +1822,7 @@ async function runPost(): Promise<void> {
         if (!s3State.exact && !(archivePath && fs.existsSync(archivePath))) {
           const compressed = await compressCache({
             cacheDir: result.buildCache.path,
+            outputArchivePath: result.buildCache.archivePath,
             codec: result.targetCacheCompress,
             level: result.targetCacheCompressLevel,
             debug: debugMode,
@@ -2257,7 +2264,8 @@ async function runPost(): Promise<void> {
     // to reject all-but-one with id=-1. The wasted uploads dominate
     // the post-step (~100 s × N parallel jobs).
     let raceSkipped = false;
-    if (!soloRestoreInvalid && !(soloExactHit && soloIncrementalEmpty) && soloSaveDiffPath && fs.existsSync(soloSaveDiffPath)) {
+    if (!soloRestoreInvalid && !(soloExactHit && soloIncrementalEmpty) && soloSaveDiffPath && fs.existsSync(soloSaveDiffPath)
+        && (process.env["FORGE_NODE_CACHE"] !== "1" || allowCacheSave("solo-toolchain-cache", log))) {
       try {
         const probeStart = Date.now();
         // #316: probe MUST use the same paths array that the actual

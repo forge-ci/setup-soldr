@@ -49941,7 +49941,7 @@ async function compressCache(opts) {
             skippedReason: "payload-too-large",
         };
     }
-    const archivePath = `${cacheDir}.tar.zst`;
+    const archivePath = opts.outputArchivePath ?? `${cacheDir}.tar.zst`;
     // Best-effort cleanup of any previous archive.
     await fs.rm(archivePath, { force: true }).catch(() => undefined);
     const levelNumeric = parseLevel(level);
@@ -53023,6 +53023,7 @@ const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 const toolrunner_js_1 = __nccwpck_require__(6665);
 const cache = __importStar(__nccwpck_require__(5116));
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const persistent_root_js_1 = __nccwpck_require__(75163);
 const cook_local_store_js_1 = __nccwpck_require__(15509);
 const cache_compress_js_1 = __nccwpck_require__(24978);
@@ -53288,10 +53289,11 @@ async function restoreCookCache(opts) {
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await restore([archivePath], exactKey);
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: "cook-cache", paths: [archivePath], key: exactKey, restore, log });
     }
     catch (err) {
         log(`cook-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     }
     if (!matched) {
@@ -53304,10 +53306,12 @@ async function restoreCookCache(opts) {
     }
     catch {
         warn(`cook-cache: matched key ${matched} produced an unusable payload: archive=0B (missing); treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     }
     if (archiveBytes === 0) {
         warn(`cook-cache: matched key ${matched} produced an unusable payload: archive=0B; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     }
     // SOLDRENC-framed (encrypted) archives appear as magic="unknown" here;
@@ -53317,6 +53321,7 @@ async function restoreCookCache(opts) {
     if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
         warn(`cook-cache: matched key ${matched} produced an unusable payload: ` +
             `archive=${archiveBytes}B codec=unknown; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
         return { hit: false, matchedKey: matched, archiveBytes };
     }
     await fsp.mkdir(targetDir, { recursive: true });
@@ -53333,12 +53338,14 @@ async function restoreCookCache(opts) {
             warn(`cook-cache: matched key ${matched} produced an unusable payload: ` +
                 `archive=${archiveBytes}B extracted_files=${decompressed.fileCount} ` +
                 `extracted_bytes=${decompressed.inflatedBytes}; treating as miss`);
+            forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
             return { hit: false, matchedKey: "", archiveBytes };
         }
     }
     catch (err) {
         warn(`cook-cache: matched key ${matched} produced an unusable payload: ` +
             `archive=${archiveBytes}B decompress failed: ${err instanceof Error ? err.message : String(err)}; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
         return { hit: false, matchedKey: matched, archiveBytes };
     }
     log(`cook-cache: restored matched=${matched} archive=${archiveBytes}B target=${targetDir}`);
@@ -53357,7 +53364,7 @@ async function restoreOneLayer(label, key, archivePath, restoreKeys, log, warn, 
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await restore([archivePath], key, restoreKeys ?? []);
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: label, paths: [archivePath], key, restoreKeys: restoreKeys ?? [], restore, log });
     }
     catch (err) {
         log(`${label}: restore failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -53369,6 +53376,7 @@ async function restoreOneLayer(label, key, archivePath, restoreKeys, log, warn, 
     }
     const bytes = await archiveSize(archivePath);
     if (bytes === 0) {
+        forge_node_cache_js_1.forgeNodeCache.reject(label);
         warn(`${label}: matched key ${matched} produced an unusable payload: archive=0B; treating as miss`);
         return { hit: false, matchedKey: "", archivePath, archiveBytes: 0 };
     }
@@ -53591,6 +53599,7 @@ async function loadLayeredCookCache(opts) {
             base = await loadOneLayer(baseOptions);
     }
     if (!base.loaded) {
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache-base");
         return {
             baseLoaded: false,
             deltaLoaded: false,
@@ -53616,6 +53625,8 @@ async function loadLayeredCookCache(opts) {
         warn,
         run,
     });
+    if (!delta.loaded)
+        forge_node_cache_js_1.forgeNodeCache.reject("cook-cache-delta");
     return {
         baseLoaded: true,
         deltaLoaded: delta.loaded,
@@ -56858,6 +56869,291 @@ function attachFromState(config, raw) {
 
 /***/ }),
 
+/***/ 45086:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.forgeNodeCache = exports.ForgeNodeCache = void 0;
+exports.forgeNodeMount = forgeNodeMount;
+const core = __importStar(__nccwpck_require__(37484));
+const node_crypto_1 = __nccwpck_require__(77598);
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const MARKER = ".forge-node-cache-warm";
+function writableMount(value) {
+    if (!value || !path.isAbsolute(value))
+        return undefined;
+    try {
+        if (!fs.statSync(value).isDirectory())
+            return undefined;
+        fs.accessSync(value, fs.constants.W_OK | fs.constants.X_OK);
+        return fs.realpathSync(value);
+    }
+    catch {
+        return undefined;
+    }
+}
+function forgeNodeMount(name, env = process.env) {
+    return env["FORGE_NODE_CACHE"] === "1" ? writableMount(env[name]) : undefined;
+}
+function exists(file) {
+    try {
+        fs.lstatSync(file);
+        return true;
+    }
+    catch (error) {
+        if (error.code === "ENOENT")
+            return false;
+        throw error;
+    }
+}
+function size(file) {
+    const stat = fs.lstatSync(file);
+    if (!stat.isDirectory())
+        return stat.size;
+    return fs.readdirSync(file).reduce((bytes, entry) => bytes + size(path.join(file, entry)), 0);
+}
+function copy(from, to) {
+    if (from === to || !exists(from))
+        return;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.cpSync(from, to, {
+        recursive: true,
+        verbatimSymlinks: true,
+        preserveTimestamps: true,
+        mode: fs.constants.COPYFILE_FICLONE,
+    });
+}
+function readMarker(directory) {
+    try {
+        return JSON.parse(fs.readFileSync(path.join(directory, MARKER), "utf8"));
+    }
+    catch (error) {
+        if (error.code === "ENOENT" || error instanceof SyntaxError)
+            return undefined;
+        throw error;
+    }
+}
+class ForgeNodeCache {
+    layers = new Map();
+    env;
+    mountEnv;
+    state;
+    constructor(env, state) {
+        this.env = env;
+        this.state = state;
+    }
+    read(layer) {
+        const local = this.layers.get(layer);
+        if (local !== undefined)
+            return local;
+        return JSON.parse(this.state.get(`forgeNode-${layer}`) || "null");
+    }
+    record(layer, value) {
+        this.layers.set(layer, value);
+        this.state.set(`forgeNode-${layer}`, JSON.stringify(value));
+        this.state.set("forgeNodeLayers", JSON.stringify([...this.layers.keys()]));
+    }
+    captureMounts(env) {
+        this.mountEnv = env;
+    }
+    mount(layer) {
+        const specific = layer === "cargo-registry-cache" ? "CARGO_HOME"
+            : layer === "solo-toolchain-cache" ? "RUSTUP_HOME"
+                : "SOLDR_CACHE_DIR";
+        const env = this.mountEnv ?? this.env;
+        if (layer === "build-cache" && !forgeNodeMount("ZCCACHE_CACHE_DIR", env))
+            return undefined;
+        return forgeNodeMount(specific, env);
+    }
+    location(layer, paths, key) {
+        const mount = this.mount(layer);
+        // A wildcard has no single destination to relocate.
+        if (!mount || !paths.length || paths.some((file) => !path.isAbsolute(file) || /[*?[\]]/.test(file))) {
+            return undefined;
+        }
+        const family = (0, node_crypto_1.createHash)("sha256")
+            .update(JSON.stringify([this.env["GITHUB_REPOSITORY"], this.env["GITHUB_JOB"], paths]))
+            .digest("hex").slice(0, 24);
+        const identity = (0, node_crypto_1.createHash)("sha256").update(key).digest("hex").slice(0, 24);
+        const directory = path.join(mount, ".setup-soldr-actions", layer, family, identity);
+        const nodePaths = paths.map((file, index) => path.join(directory, String(index), path.basename(file)));
+        return { directory, nodePaths };
+    }
+    hasExactMarker(layer, paths, key) {
+        try {
+            const location = this.location(layer, paths, key);
+            if (!location)
+                return false;
+            const marker = readMarker(location.directory);
+            return marker?.version === 1 && marker.key === key && marker.matchedKey === key && location.nodePaths.some(exists);
+        }
+        catch {
+            return false;
+        }
+    }
+    async restore(opts) {
+        const { layer, paths, key, restoreKeys, restore, log } = opts;
+        const original = () => restoreKeys === undefined ? restore(paths, key) : restore(paths, key, restoreKeys);
+        const location = this.location(layer, paths, key);
+        if (!location)
+            return original();
+        const { directory, nodePaths } = location;
+        const markerPath = path.join(directory, MARKER);
+        let triedOriginal = false;
+        let originalMatch;
+        try {
+            fs.mkdirSync(directory, { recursive: true });
+            fs.accessSync(directory, fs.constants.W_OK | fs.constants.X_OK);
+            const marker = readMarker(directory);
+            const usableKey = marker?.matchedKey === key ||
+                (!opts.immutable && restoreKeys?.some((prefix) => marker?.matchedKey?.startsWith(prefix)));
+            if (marker?.version === 1 && marker.key === key && usableKey && nodePaths.some(exists)) {
+                const live = opts.liveReady?.() ?? false;
+                if (!live)
+                    nodePaths.forEach((file, index) => copy(file, paths[index]));
+                this.record(layer, { directory, warm: true, live });
+                log?.(`node cache warm: skipped Actions restore of ${key} (${marker.bytes} B)`);
+                return marker.matchedKey;
+            }
+            fs.rmSync(markerPath, { force: true });
+            for (const file of nodePaths) {
+                fs.rmSync(file, { recursive: true, force: true });
+                fs.mkdirSync(path.dirname(file), { recursive: true });
+            }
+            let matched = await restore(nodePaths, key, restoreKeys);
+            if (matched) {
+                if (!nodePaths.some(exists))
+                    throw new Error("restored payload is missing");
+                nodePaths.forEach((file, index) => copy(file, paths[index]));
+            }
+            else {
+                // Actions includes literal archive paths in its cache version. Keep
+                // reading entries written by hosted runners with the original paths.
+                triedOriginal = true;
+                originalMatch = await original();
+                matched = originalMatch;
+                if (matched)
+                    paths.forEach((file, index) => copy(file, nodePaths[index]));
+            }
+            const bytes = nodePaths.reduce((total, file) => total + (exists(file) ? size(file) : 0), 0);
+            if (!matched)
+                fs.rmSync(directory, { recursive: true, force: true });
+            this.record(layer, {
+                directory,
+                warm: false,
+                marker: matched && bytes > 0 && (!opts.immutable || matched === key)
+                    ? { version: 1, key, matchedKey: matched, bytes }
+                    : undefined,
+            });
+            return matched;
+        }
+        catch (error) {
+            this.record(layer, null);
+            log?.(`node cache ${layer}: ${error instanceof Error ? error.message : String(error)}; using original cache paths`);
+            if (triedOriginal) {
+                if (originalMatch)
+                    return originalMatch;
+                throw error;
+            }
+            return original();
+        }
+    }
+    reject(layer) {
+        if (this.env["FORGE_NODE_CACHE"] !== "1")
+            return;
+        const entry = this.read(layer);
+        if (!entry)
+            return;
+        try {
+            fs.rmSync(path.join(entry.directory, MARKER), { force: true });
+        }
+        catch (error) {
+            core.warning(`node cache ${layer}: could not clear rejected marker: ${String(error)}`);
+        }
+        this.record(layer, null);
+    }
+    isWarm(layer) {
+        return this.env["FORGE_NODE_CACHE"] === "1" && this.read(layer)?.warm === true;
+    }
+    reusesLiveData(layer) {
+        return this.env["FORGE_NODE_CACHE"] === "1" && this.read(layer)?.live === true;
+    }
+    blocksSave(layer, defaultBranch) {
+        if (this.env["FORGE_NODE_CACHE"] !== "1")
+            return false;
+        const entry = this.read(layer);
+        return entry ? entry.warm || !defaultBranch : false;
+    }
+    finish(success, log = () => { }) {
+        if (!success || this.env["FORGE_NODE_CACHE"] !== "1")
+            return;
+        const layers = JSON.parse(this.state.get("forgeNodeLayers") || "[]");
+        for (const layer of layers) {
+            const entry = this.read(layer);
+            if (!entry?.marker)
+                continue;
+            const marker = path.join(entry.directory, MARKER);
+            const pending = `${marker}.${(0, node_crypto_1.randomUUID)()}`;
+            try {
+                fs.writeFileSync(pending, JSON.stringify(entry.marker), { flag: "wx" });
+                fs.renameSync(pending, marker);
+                // The runner assigns each mounted slot to a single job. Keep only
+                // the latest successful generation for this repository/path layout.
+                const family = path.dirname(entry.directory);
+                for (const name of fs.readdirSync(family)) {
+                    if (/^[a-f0-9]{24}$/.test(name) && name !== path.basename(entry.directory)) {
+                        fs.rmSync(path.join(family, name), { recursive: true, force: true });
+                    }
+                }
+            }
+            catch (error) {
+                log(`node cache ${layer}: could not publish marker: ${String(error)}`);
+            }
+        }
+    }
+}
+exports.ForgeNodeCache = ForgeNodeCache;
+exports.forgeNodeCache = new ForgeNodeCache(process.env, { get: core.getState, set: core.saveState });
+
+
+/***/ }),
+
 /***/ 33757:
 /***/ ((__unused_webpack_module, exports) => {
 
@@ -59152,6 +59448,7 @@ exports.gatedVerdictSave = gatedVerdictSave;
  * `src/` and fails when one bypasses this gate.
  */
 const fs = __importStar(__nccwpck_require__(73024));
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const cache = __importStar(__nccwpck_require__(5116));
 // The local-runner signal lives with the cache profile it also drives;
 // re-exported so existing callers keep importing it from here.
@@ -59258,6 +59555,13 @@ function allowCacheSave(layer, log = console.log) {
     // #626: a cancelled job saves no layer at all (the dependency phase may
     // have been interrupted). A failed job still passes here; output layers
     // apply their own stricter #559 gate in the post step.
+    if (decision.save && process.env["FORGE_NODE_CACHE"] === "1") {
+        const branch = defaultBranchFromEvent(process.env["GITHUB_EVENT_PATH"]);
+        const defaultBranch = Boolean(branch && process.env["GITHUB_REF"] === `refs/heads/${branch}`);
+        if (forge_node_cache_js_1.forgeNodeCache.blocksSave(layer, defaultBranch)) {
+            decision = { save: false, mode: decision.mode, reason: "Forge node cache persists on this slot" };
+        }
+    }
     if (decision.save) {
         let jobGate;
         try {
@@ -60029,6 +60333,7 @@ const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 const cache = __importStar(__nccwpck_require__(5116));
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_soldr_js_1 = __nccwpck_require__(49252);
@@ -60072,7 +60377,7 @@ async function restoreMiniCache(opts) {
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await restore([archivePath], exactKey);
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: "soldr-mini-cache", paths: [archivePath], key: exactKey, immutable: true, liveReady: opts.liveReady, restore, log });
     }
     catch (err) {
         log(`soldr-mini-cache: restore threw: ${err instanceof Error ? err.message : String(err)}`);
@@ -60081,6 +60386,9 @@ async function restoreMiniCache(opts) {
     if (!matched) {
         log(`soldr-mini-cache: no entry for key ${exactKey}`);
         return { hit: false, matchedKey: "", archiveBytes: 0 };
+    }
+    if (forge_node_cache_js_1.forgeNodeCache.reusesLiveData("soldr-mini-cache")) {
+        return { hit: true, matchedKey: matched, archiveBytes: 0 };
     }
     let archiveBytes = 0;
     try {
@@ -60839,6 +61147,7 @@ const fsp = __importStar(__nccwpck_require__(51455));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
 const cache = __importStar(__nccwpck_require__(5116));
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const toolrunner_js_1 = __nccwpck_require__(6665);
 const github = __importStar(__nccwpck_require__(93228));
 const cache_compress_js_1 = __nccwpck_require__(24978);
@@ -61158,7 +61467,7 @@ async function stageDiffForSave(diff, rootMap, stagingDir) {
  * accepted; anything else is left untouched and listed in
  * `preservedConflicts`, which disqualifies an exact hit.
  */
-async function applyStagedToLiveRoots(stagingDir, rootMap) {
+async function applyStagedToLiveRoots(stagingDir, rootMap, preserveRustup = false) {
     let appliedFiles = 0;
     let appliedSymlinks = 0;
     // #338: track hardlink vs copyFile fallback. On macOS the
@@ -61178,7 +61487,7 @@ async function applyStagedToLiveRoots(stagingDir, rootMap) {
             if (kind === "symlink")
                 appliedSymlinks += 1;
         };
-        if (tag === "cargo-bin") {
+        if (tag === "cargo-bin" || preserveRustup) {
             await walkAndApplyPreserving(tagRoot, liveRoot, onApply, counters, preservedConflicts);
         }
         else {
@@ -61487,7 +61796,10 @@ async function restoreSoloCache(opts) {
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await cache.restoreCache([archivePath], keys.exact, keys.fallbacks);
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({
+            layer: "solo-toolchain-cache", paths: [archivePath], key: keys.exact,
+            restoreKeys: opts.nodeRustup ? [] : keys.fallbacks, immutable: true, restore: cache.restoreCache, log,
+        });
     }
     catch (err) {
         log(`solo-toolchain-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -61531,7 +61843,7 @@ async function restoreSoloCache(opts) {
         return { hit: false, matchedKey: matched, restoredBytes: archiveBytes, archivePath, verified: false };
     }
     try {
-        const applied = await applyStagedToLiveRoots(stagingOut, rootMap);
+        const applied = await applyStagedToLiveRoots(stagingOut, rootMap, opts.nodeRustup);
         preservedConflicts = applied.preservedConflicts;
         if (preservedConflicts.length > 0) {
             log(`solo-toolchain-cache: preserved ${preservedConflicts.length} pre-existing CARGO_HOME/bin ` +
@@ -64028,6 +64340,7 @@ const path = __importStar(__nccwpck_require__(76760));
 const node_child_process_1 = __nccwpck_require__(31421);
 const os = __importStar(__nccwpck_require__(48161));
 const core = __importStar(__nccwpck_require__(37484));
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const verdict_setup_js_1 = __nccwpck_require__(72510);
 const cache = __importStar(__nccwpck_require__(5116));
 const cache_compress_js_1 = __nccwpck_require__(24978);
@@ -64321,6 +64634,7 @@ async function saveOne(opts) {
         if (archivePath === null) {
             const result = await (0, cache_compress_js_1.compressCache)({
                 cacheDir,
+                outputArchivePath: opts.outputArchivePath,
                 codec,
                 level,
                 debug,
@@ -65150,6 +65464,8 @@ async function emitInsightsAnnotationsAndTrace(opts) {
 async function run() {
     try {
         await runPost();
+        const jobStatus = (process.env["INPUT_JOB-STATUS"] ?? "").trim().toLowerCase();
+        forge_node_cache_js_1.forgeNodeCache.finish(core.getState("persistentMainComplete") === "true" && jobStatus === "success", core.info);
     }
     finally {
         closePersistentRootIfComplete((msg) => core.info(msg), (msg) => core.warning(msg));
@@ -65410,6 +65726,7 @@ async function runPost() {
         }
         buildSave = await saveOne({
             cacheDir: result.buildCache.path,
+            outputArchivePath: result.buildCache.archivePath,
             codec: result.targetCacheCompress,
             level: result.targetCacheCompressLevel,
             key: buildSaveKey,
@@ -65534,6 +65851,7 @@ async function runPost() {
                 if (!s3State.exact && !(archivePath && fs.existsSync(archivePath))) {
                     const compressed = await (0, cache_compress_js_1.compressCache)({
                         cacheDir: result.buildCache.path,
+                        outputArchivePath: result.buildCache.archivePath,
                         codec: result.targetCacheCompress,
                         level: result.targetCacheCompressLevel,
                         debug: debugMode,
@@ -65911,7 +66229,8 @@ async function runPost() {
         // to reject all-but-one with id=-1. The wasted uploads dominate
         // the post-step (~100 s × N parallel jobs).
         let raceSkipped = false;
-        if (!soloRestoreInvalid && !(soloExactHit && soloIncrementalEmpty) && soloSaveDiffPath && fs.existsSync(soloSaveDiffPath)) {
+        if (!soloRestoreInvalid && !(soloExactHit && soloIncrementalEmpty) && soloSaveDiffPath && fs.existsSync(soloSaveDiffPath)
+            && (process.env["FORGE_NODE_CACHE"] !== "1" || (0, save_policy_js_1.allowCacheSave)("solo-toolchain-cache", log))) {
             try {
                 const probeStart = Date.now();
                 // #316: probe MUST use the same paths array that the actual

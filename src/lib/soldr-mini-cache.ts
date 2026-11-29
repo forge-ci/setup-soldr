@@ -24,6 +24,7 @@ import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
+import { forgeNodeCache } from "./forge-node-cache.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
 import { allowCacheSave, gatedSaveCache } from "./save-policy.js";
 import { installedSoldrReleaseIsUsable } from "./ensure-soldr.js";
@@ -47,6 +48,7 @@ export interface MiniCacheRestoreOpts {
   expectedVersion: string;
   /** Test seams for exercising corrupted cache payloads without the cache service. */
   restoreCache?: typeof cache.restoreCache;
+  liveReady?: () => boolean;
   decompress?: typeof decompressCache;
   verifyBinary?: (binaryPath: string, expectedVersion: string) => Promise<boolean>;
 }
@@ -122,7 +124,7 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
   await fsp.rm(archivePath, { force: true });
   let matched: string | undefined;
   try {
-    matched = await restore([archivePath], exactKey);
+    matched = await forgeNodeCache.restore({ layer: "soldr-mini-cache", paths: [archivePath], key: exactKey, immutable: true, liveReady: opts.liveReady, restore, log });
   } catch (err) {
     log(`soldr-mini-cache: restore threw: ${err instanceof Error ? err.message : String(err)}`);
     return { hit: false, matchedKey: "", archiveBytes: 0 };
@@ -130,6 +132,9 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
   if (!matched) {
     log(`soldr-mini-cache: no entry for key ${exactKey}`);
     return { hit: false, matchedKey: "", archiveBytes: 0 };
+  }
+  if (forgeNodeCache.reusesLiveData("soldr-mini-cache")) {
+    return { hit: true, matchedKey: matched, archiveBytes: 0 };
   }
   let archiveBytes = 0;
   try {

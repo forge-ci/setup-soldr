@@ -197,6 +197,7 @@ export interface SetupCachePlan {
  * Build-cache key plan (zccache compilation cache).
  */
 export interface BuildCachePlan {
+  archivePath?: string;
   enabled: boolean;
   key: string;
   restoreKeyParent: string;
