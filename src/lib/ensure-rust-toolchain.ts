@@ -326,6 +326,7 @@ export async function ensureRustToolchain(opts: {
 
   const { resolveResult, setupCacheExactHit } = opts;
   let forceRepair = opts.forceRepair ?? false;
+  let refreshNodeToolchain = false;
   if (resolveResult.enabled && !opts.bootstrapSoldr) {
     throw new Error("verified Soldr bootstrap required for toolchain setup");
   }
@@ -380,10 +381,12 @@ export async function ensureRustToolchain(opts: {
           core.setOutput("toolchain", channel);
           return;
         }
-        // Rustup can report an already-installed channel even when its compiler
-        // is unusable or belongs to a different release. Repair that tree.
-        forceRepair = verified.observedRelease !== expectedRelease ||
+        const wrongVersion = verified.observedRelease !== expectedRelease ||
           Boolean(dated && verified.observedCommit !== dated.rustcCommitHash);
+        // A rolling alias can point to yesterday's valid toolchain. Let Rustup
+        // update it in place so concurrent jobs can keep using the shared tree.
+        refreshNodeToolchain = wrongVersion && verified.observedRelease !== null && shouldRefreshToolchain(channel);
+        forceRepair = wrongVersion && !refreshNodeToolchain;
       }
     }
   }
@@ -393,7 +396,7 @@ export async function ensureRustToolchain(opts: {
   // or the subcommand exits non-zero — every such case falls through to the
   // legacy in-TS rustup driver below. The delegation is *optional*: the action
   // continues to work end-to-end when pinned to an older soldr release.
-  const delegated = forceRepair ? null : await tryDelegateToSoldrToolchainEnsure({
+  const delegated = forceRepair || refreshNodeToolchain ? null : await tryDelegateToSoldrToolchainEnsure({
     soldrPath: resolveResult.soldrPath,
     channel,
     profile,
