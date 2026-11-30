@@ -8,21 +8,111 @@ import { makeWritableDirs, readOnlyPaths } from "./scope-lower.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as io from "@actions/io";
 import * as tc from "@actions/tool-cache";
+import * as toml from "@iarna/toml";
 import { createLogger, streamExec } from "./log-utils.js";
 import { resolveDylintNightly } from "./dylint-nightly.js";
 import { verifyRestoredToolchain } from "./solo-toolchain-cache.js";
-import type { ResolveResult } from "./types.js";
+import type { ResolveResult, ToolchainSpec } from "./types.js";
 import {
   detectSoldrSupportsToolchainSubcommands,
   soldrToolchainEnsure,
   type SoldrExecFn,
   type ToolchainEnsureResult,
 } from "./soldr-toolchain-client.js";
+
+const execFileAsync = promisify(execFile);
+const publicCacheIO = {
+  env: process.env,
+  platform: process.platform,
+  arch: process.arch,
+  which: whichOrNull,
+  exists: fs.existsSync,
+  read: (file: string) => fs.readFileSync(file, "utf8"),
+  async exec(helper: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ stdout: string; stderr: string }> {
+    return execFileAsync(helper, [], { cwd, env, timeout: 120_000, maxBuffer: 64 * 1024 });
+  },
+  checkExecutable: (file: string) => fs.accessSync(file, fs.constants.X_OK),
+  addPath: core.addPath,
+  exportVariable: core.exportVariable,
+  log: (msg: string) => createLogger(process.env).log(msg),
+};
+
+function matchesPublicRequest(values: unknown, requested: string[]): boolean {
+  const names = values ?? [];
+  if (!Array.isArray(names) || names.some((name) => typeof name !== "string")) return false;
+  const unique = new Set(names);
+  return unique.size === new Set(requested).size && requested.every((name) => unique.has(name));
+}
+
+export async function provisionForgePublicToolchain(result: {
+  workspace: string;
+  providedToolchain?: ResolveResult["providedToolchain"];
+  toolchain: Pick<ToolchainSpec, "channel" | "profile" | "components" | "targets">;
+}, client = publicCacheIO): Promise<boolean> {
+  const { env } = client;
+  if (env["FORGE_NODE_CACHE"] !== "1" || env["RUNNER_ENVIRONMENT"] === "github-hosted" ||
+      client.platform !== "linux" || client.arch !== "x64") return false;
+
+  try {
+    const root = env["FORGE_NODE_CACHE_ROOT"] || "/opt/forge-cache";
+    if (!path.isAbsolute(root)) return false;
+    const bucket = path.join(root, "public");
+    let helper = await client.which("forge-public-cache");
+    if (!helper && client.exists(bucket)) {
+      const runtime = env["FORGE_RUNTIME_DIR"] || "/var/lib/forge-rollout/runtime/current";
+      if (path.isAbsolute(runtime)) {
+        helper = await client.which(path.join(runtime, "bin", "forge-public-cache"));
+      }
+    }
+    if (!helper) return false;
+
+    // The client reads this exact checkout file and uses rustup's default
+    // profile. Compare against the final request, including action inputs.
+    const file = path.join(result.workspace, "rust-toolchain.toml");
+    const data = client.exists(file) ? toml.parse(client.read(file))["toolchain"] : undefined;
+    const spec = data && typeof data === "object" && !Array.isArray(data)
+      ? data as Record<string, unknown>
+      : undefined;
+    const { toolchain } = result;
+    const channel = toolchain.channel.trim() || "stable";
+    const matches = !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"] &&
+      spec && !("path" in spec) &&
+      spec["channel"] === channel &&
+      (spec["profile"] ?? "default") === (toolchain.profile.trim() || "minimal") &&
+      matchesPublicRequest(spec["components"], toolchain.components) &&
+      matchesPublicRequest(spec["targets"], toolchain.targets);
+
+    // An existing RUSTUP_TOOLCHAIN tells the client to seed only Cargo's cache.
+    const { stdout, stderr } = await client.exec(path.resolve(helper), result.workspace, matches
+      ? env
+      : { ...env, RUSTUP_TOOLCHAIN: env["RUSTUP_TOOLCHAIN"] || channel });
+    if (!matches || stderr.trim()) return false;
+    const line = stdout.trim();
+    const key = /([0-9a-f]{64})'?$/.exec(line)?.[1];
+    if (!key) return false;
+    const tree = path.join(bucket, "rustup", key);
+    // Accept only the client's single shlex-quoted export for this bucket.
+    const quoted = /^[\w@%+=:,./-]+$/u.test(tree) ? tree : "'" + tree.replaceAll("'", "'\"'\"'") + "'";
+    if (line !== `export RUSTUP_TOOLCHAIN=${quoted}`) return false;
+    const bin = path.join(tree, "bin");
+    client.checkExecutable(path.join(bin, "rustc"));
+    client.checkExecutable(path.join(bin, "cargo"));
+    client.addPath(bin);
+    client.exportVariable("RUSTUP_TOOLCHAIN", tree);
+    client.log(`Forge public cache hit: Rust toolchain ${channel}`);
+    return true;
+  } catch {
+    client.log("Forge public cache unavailable; continuing with normal Rust setup");
+    return false;
+  }
+}
 
 function rustupInitTargetTriple(): string {
   const system = process.platform;

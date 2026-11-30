@@ -64,7 +64,7 @@ import {
   setupPhaseSummaryOneLine,
   timeSubPhase,
 } from "./lib/phase-timing.js";
-import { ensureRustToolchain } from "./lib/ensure-rust-toolchain.js";
+import { ensureRustToolchain, provisionForgePublicToolchain } from "./lib/ensure-rust-toolchain.js";
 import { provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
 import { forgeNodeCache, forgeNodeMount } from "./lib/forge-node-cache.js";
 import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
@@ -1550,6 +1550,7 @@ export async function run(): Promise<void> {
   // and nothing is written: on images with a populated RUSTUP_HOME each
   // walk costs 5-16 s (#525 T8/E7).
   await markPhase("toolchain");
+  const publicToolchain = await provisionForgePublicToolchain(result);
   const snapshotRoots = [
     path.join(result.rustupHome, "toolchains"),
     path.join(result.cargoHome, "bin"),
@@ -1559,8 +1560,8 @@ export async function run(): Promise<void> {
     "cargo-bin": snapshotRoots[1] as string,
   };
   const nodeRustup = forgeNodeMount("RUSTUP_HOME", ctx.env) === result.rustupHome;
-  const soloEnabled = cacheFlags.solo && (result.rustupStrategy === "managed" || nodeRustup);
-  if (cacheFlags.solo && !soloEnabled) {
+  const soloEnabled = !publicToolchain && cacheFlags.solo && (result.rustupStrategy === "managed" || nodeRustup);
+  if (cacheFlags.solo && !soloEnabled && !publicToolchain) {
     logger.log(`solo-toolchain-cache: disabled for ${result.rustupStrategy} RUSTUP_HOME to avoid overwriting a user-owned toolchain`);
   }
   // #310: default-changed from "19" → "9". Measured first-save cost
@@ -1708,7 +1709,9 @@ export async function run(): Promise<void> {
   // profile diff). Skip the install entirely on the verified
   // exact-hit path. The snapshot still runs so cache-save logic
   // downstream sees an unchanged tree (install-delta empty).
-  if (provisionProvidedToolchain(result, {
+  if (publicToolchain) {
+    core.setOutput("toolchain", result.toolchain.channel.trim() || "stable");
+  } else if (provisionProvidedToolchain(result, {
     log: (msg) => logger.log(msg),
     addPath: (p) => core.addPath(p),
     exportVariable: (name, value) => core.exportVariable(name, value),
