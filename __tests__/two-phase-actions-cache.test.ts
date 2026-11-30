@@ -186,8 +186,14 @@ async function withTwirpServer<T>(
   status: number,
   body: string,
   run: (createCacheEntry: ReservationClient["createCacheEntry"]) => Promise<T>,
+  onRequest?: (request: unknown) => void,
 ): Promise<T> {
-  const server = http.createServer((_req, res) => {
+  const server = http.createServer(async (req, res) => {
+    if (onRequest) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      onRequest(JSON.parse(Buffer.concat(chunks).toString()));
+    }
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(body);
   });
@@ -312,3 +318,85 @@ test("#662 reservation errors never expose signed URLs or tokens", async () => {
     assert.doesNotMatch(text, /SECRET|TOKENVALUE/);
   }
 });
+
+test("ambiguous house upload is skipped without a second reservation or upload", async () => {
+  const warnings: string[] = [];
+  const reserveHouse = test.mock.fn(async () => ({
+    kind: "reserved" as const,
+    reservation: {
+      service: "v2" as const,
+      compressionMethod: CompressionMethod.Gzip,
+      version: "version",
+      signedUploadUrl: "https://house.example/private",
+      house: { finalize: async () => { throw new Error("unexpected finalize"); } },
+    },
+  }));
+  const upload = test.mock.fn(async () => { throw new Error("connection reset"); });
+  const result = await saveReservedCache({
+    paths: ["solo.tar.zst"],
+    key: "solo",
+    reserve: reserveHouse,
+    produce: async () => ({ archivePath: path.join(os.tmpdir(), "solo-fixture"), archiveBytes: 12 }),
+    prepareUpload: async () => ({ archivePath: "wrapper.tar.gz", archiveBytes: 24 }),
+    upload,
+    log: (message) => warnings.push(message),
+  });
+  assert.equal(result.status, "skipped-ambiguous");
+  assert.equal(reserveHouse.mock.callCount(), 1);
+  assert.equal(upload.mock.callCount(), 1);
+  assert.ok(warnings.some((message) => message.includes("ambiguous")));
+});
+
+for (const houseAvailable of [true, false]) {
+  test(`house reservation preserves GitHub key/version (house available: ${houseAvailable})`, async (t) => {
+    const { selectHouseCache } = await import("../src/lib/house-actions-cache.js");
+    const { createHash } = await import("node:crypto");
+    const options = {
+      paths: ["/runner/temp/solo.tar.zst"],
+      key: "solo-v1-linux-x64",
+      produce: async () => { throw new Error("reservation must precede archive"); },
+    };
+    const requests: unknown[] = [];
+    await withTwirpServer(200, JSON.stringify({
+      ok: true, signedUploadUrl: "https://github.example/upload",
+    }), async (createCacheEntry) => {
+      const env = {
+        SETUP_SOLDR_HOUSE_CACHE_URL: "https://house.example",
+        SETUP_SOLDR_HOUSE_CACHE_REGISTRATION: createHash("sha256").update("test-token").digest("hex"),
+      };
+      for (const [key, value] of Object.entries(env)) {
+        const previous = process.env[key];
+        process.env[key] = value;
+        t.after(() => {
+          if (previous === undefined) delete process.env[key];
+          else process.env[key] = previous;
+        });
+      }
+      t.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+        assert.equal(url.origin, "https://house.example");
+        if (!init.headers) return new Response(null, { status: 403 });
+        assert.ok(url.pathname.endsWith("/CreateCacheEntry"));
+        requests.push(JSON.parse(String(init.body)));
+        if (!houseAvailable) throw new TypeError("connection reset");
+        return Response.json({ ok: true, signedUploadUrl: "https://house.example/upload" });
+      });
+      const client: ReservationClient = {
+        serviceVersion: () => "v2",
+        createCacheEntry,
+        reserveCacheV1: async () => { throw new Error("unexpected v1 reservation"); },
+      };
+      const github = await reserve(options, client);
+      const house = await selectHouseCache();
+      assert.ok(house);
+      const result = await reserve({ ...options, house }, client);
+      assert.equal(github.kind, "reserved");
+      assert.equal(result.kind, "reserved");
+      assert.equal(result.reservation.version, github.reservation.version);
+      assert.equal(result.reservation.house, houseAvailable ? house : undefined);
+      assert.equal(requests.length, houseAvailable ? 2 : 3);
+      for (const request of requests) {
+        assert.deepEqual(request, { key: options.key, version: github.reservation.version });
+      }
+    }, (request) => requests.push(request));
+  });
+}
