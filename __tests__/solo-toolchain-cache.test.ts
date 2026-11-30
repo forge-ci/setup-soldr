@@ -747,18 +747,25 @@ test("#610 a preserved conflicting proxy can never yield a healthy exact hit", (
   assert.equal(soloExactHitAllowed({ matchedKey: "k-old", exactKey: "k", preservedConflicts: [] }), false);
 });
 
-for (const scenario of ["registered", "disabled", "unhealthy", "transport failure", "blob failure", "miss"] as const) {
-  test(`solo Actions lookup routes correctly when ${scenario}`, async (t) => {
+for (const scenario of ["hit", "disabled", "fork", "unverified PR", "proxy down", "denied", "local blob", "upstream blob", "miss"] as const) {
+  test(`solo delegated lookup routes correctly when ${scenario}`, async (t) => {
     const { restoreHouseActionsCache } = await import("../src/lib/house-actions-cache.js");
-    const { createHash } = await import("node:crypto");
     const cacheUtils = await import("@actions/cache/lib/internal/cacheUtils.js");
+    const token = "fixture-runtime-token";
+    const forkPayload = path.join(mkTmp("solo-event-"), "event.json");
+    t.after(() => rmDir(path.dirname(forkPayload)));
+    fs.writeFileSync(forkPayload, JSON.stringify({
+      pull_request: { head: { repo: { full_name: "fork/repo", fork: true } } },
+    }));
     const env = {
       RUNNER_TEMP: os.tmpdir(),
-      ACTIONS_RUNTIME_TOKEN: "fixture-token",
+      ACTIONS_RUNTIME_TOKEN: token,
+      ACTIONS_RESULTS_URL: "https://results-receiver.actions.githubusercontent.com/",
       ACTIONS_CACHE_SERVICE_V2: "true",
-      SETUP_SOLDR_HOUSE_CACHE_URL: "https://house.example",
-      SETUP_SOLDR_HOUSE_CACHE_REGISTRATION: scenario === "disabled"
-        ? "" : createHash("sha256").update("fixture-token").digest("hex"),
+      SETUP_SOLDR_HOUSE_CACHE_URL: scenario === "disabled" ? "" : "https://house.example",
+      GITHUB_EVENT_NAME: scenario === "fork" || scenario === "unverified PR" ? "pull_request" : "push",
+      GITHUB_REPOSITORY: "base/repo",
+      GITHUB_EVENT_PATH: scenario === "fork" ? forkPayload : "",
     };
     for (const [key, value] of Object.entries(env)) {
       const previous = process.env[key];
@@ -768,26 +775,86 @@ for (const scenario of ["registered", "disabled", "unhealthy", "transport failur
         else process.env[key] = previous;
       });
     }
+    const stdout = t.mock.method(process.stdout, "write");
     const paths = ["/runner/temp/solo.tar.zst"];
     const version = cacheUtils.getCacheVersion(paths, await cacheUtils.getCompressionMethod());
+    const local = scenario === "local blob";
+    const download = local || scenario === "upstream blob";
+    const signedDownloadUrl = local ? "https://house.example/_soldr/actions/delegated/grant" : "https://blob.example/archive";
     const fetchMock = t.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+      assert.equal(init.redirect, "error");
+      if (download && url.href === signedDownloadUrl) {
+        assert.equal(new Headers(init.headers).get("authorization"), local ? `Bearer ${token}` : null);
+        throw new TypeError(`blob connection reset: ${token}`);
+      }
       assert.equal(url.origin, "https://house.example");
-      if (url.pathname === "/blob") throw new TypeError("blob connection reset");
-      if (!init.headers) return new Response(null, { status: scenario === "unhealthy" ? 502 : 403 });
+      assert.equal(url.pathname, "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL");
+      assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${token}`);
       assert.deepEqual(JSON.parse(String(init.body)), { key: "solo", version, restoreKeys: ["base-"] });
-      if (scenario === "transport failure") throw new TypeError("connection reset");
-      return Response.json({
-        ok: scenario !== "miss", matchedKey: "solo", signedDownloadUrl: "https://house.example/blob",
-      });
+      if (scenario === "proxy down") throw new TypeError(`connection reset: ${token}`);
+      if (scenario === "denied") return new Response(token, { status: 403 });
+      return Response.json({ ok: scenario !== "miss", matchedKey: "base-hit", signedDownloadUrl });
     });
     const github = t.mock.fn(async () => "github");
-    const result = await restoreHouseActionsCache(paths, "solo", ["base-"], {
-      lookupOnly: scenario !== "blob failure",
-    }, github);
-    assert.equal(result, scenario === "registered" ? "solo" : scenario === "miss" ? undefined : "github");
-    assert.equal(github.mock.callCount(), scenario === "registered" || scenario === "miss" ? 0 : 1);
+    const result = await restoreHouseActionsCache(paths, "solo", ["base-"], { lookupOnly: !download }, github);
+    assert.equal(result, scenario === "hit" ? "base-hit" : scenario === "miss" ? undefined : "github");
+    assert.equal(github.mock.callCount(), scenario === "hit" || scenario === "miss" ? 0 : 1);
     assert.equal(fetchMock.mock.callCount(), {
-      registered: 2, disabled: 0, unhealthy: 1, "transport failure": 2, "blob failure": 3, miss: 2,
+      hit: 1, disabled: 0, fork: 0, "unverified PR": 0, "proxy down": 1, denied: 1, "local blob": 2, "upstream blob": 2, miss: 1,
     }[scenario]);
+    const output = stdout.mock.calls.map(({ arguments: [chunk] }) => String(chunk)).join("");
+    assert.ok(!output.includes(token));
+    if (["proxy down", "denied", "local blob", "upstream blob"].includes(scenario)) {
+      assert.match(output, /house restore failed, retrying with GitHub Actions cache/);
+    }
   });
 }
+
+test("solo saves use the standard cache backend with the proxy configured", async (t) => {
+  const { createHash } = await import("node:crypto");
+  const { setSaveCacheBackendForTest } = await import("../src/lib/save-policy.js");
+  const root = mkTmp("solo-delegated-save-");
+  t.after(() => rmDir(root));
+  const env = {
+    SETUP_SOLDR_HOUSE_CACHE_URL: "https://house.example",
+    SETUP_SOLDR_HOUSE_CACHE_REGISTRATION: createHash("sha256").update("fixture-runtime-token").digest("hex"),
+    ACTIONS_RUNTIME_TOKEN: "fixture-runtime-token",
+    ACTIONS_RESULTS_URL: "https://results-receiver.actions.githubusercontent.com/",
+    ACTIONS_CACHE_SERVICE_V2: "true",
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/main",
+    SETUP_SOLDR_SAVE_CACHE: "true",
+  };
+  for (const [name, value] of Object.entries(env)) {
+    const previous = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+  }
+  const proxy = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("unexpected proxy call during save");
+  });
+  const save = t.mock.fn(async (_paths: string[], _key: string) => 42);
+  setSaveCacheBackendForTest(save);
+  t.after(() => setSaveCacheBackendForTest(null));
+
+  const stagingDir = path.join(root, "staged");
+  fs.mkdirSync(stagingDir);
+  writeFile(stagingDir, "payload", "ok");
+  const archivePath = path.join(root, "cache.tar.zst");
+  const key = "solo-v1";
+  const result = await saveSoloCache({
+    stagingDir, key, level: "1", debug: false, log: () => {},
+    cacheArchivePath: archivePath,
+    skipExistingProbe: true,
+    compress: async () => {
+      fs.writeFileSync(archivePath, "archive");
+      return { archivePath, archiveBytes: 7, inflatedBytes: 2, fileCount: 1, payload: null };
+    },
+  });
+  assert.equal(result.status, "saved");
+  assert.deepEqual(save.mock.calls.map(({ arguments: args }) => args), [[[archivePath], key]]);
+  assert.equal(proxy.mock.callCount(), 0);
+});

@@ -18,11 +18,11 @@ import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { restoreHouseActionsCache, selectHouseCache } from "./house-actions-cache.js";
-import { saveReservedCache } from "./two-phase-actions-cache.js";
+import { restoreHouseActionsCache } from "./house-actions-cache.js";
 import { forgeNodeCache } from "./forge-node-cache.js";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as github from "@actions/github";
+import { restoreCache } from "@actions/cache";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
 import { allowCacheSave, gatedSaveCache } from "./save-policy.js";
 import { diffSnapshots, type Snapshot, type SnapshotDiff, type SnapshotEntry } from "./toolchain-snapshot.js";
@@ -99,7 +99,6 @@ export interface SoloSaveResult {
     | "skipped-exact-hit"
     | "skipped-disabled"
     | "race-precheck-skipped"
-    | "skipped-ambiguous"
     /** #2342: the live rustc does not match the release named in the key. */
     | "validation-refused"
     | "failed";
@@ -719,7 +718,7 @@ export async function saveSoloCache(opts: {
     // @actions/cache cache "version" matches; otherwise the probe
     // sees MISS for entries that the actual restore would also miss
     // for the wrong reason (path-version mismatch, not key absence).
-    const existing = await restoreHouseActionsCache([cacheArchive], key, [], { lookupOnly: true });
+    const existing = await restoreCache([cacheArchive], key, [], { lookupOnly: true });
     if (existing) {
       log(`solo-toolchain-cache: post-compress lookupOnly probe found existing key=${existing} — skipping upload (#313)`);
       return {
@@ -738,26 +737,9 @@ export async function saveSoloCache(opts: {
   }
 
   try {
-    const house = opts.saveCache ? undefined : await selectHouseCache();
-    const saved = house && await saveReservedCache({
-      layer: "solo-toolchain-cache",
-      paths: [archivePath],
-      key,
-      log,
-      house,
-      produce: async () => ({ archivePath, archiveBytes: (await fsp.stat(archivePath)).size }),
-    });
-    if (saved && saved.status === "skipped-ambiguous") {
-      return { status: "skipped-ambiguous", archiveBytes, inflatedBytes, fileCount, archivePath };
-    }
-    if (saved && saved.status === "skipped-reservation" && !opts.skipExistingProbe) {
-      return { status: "race-precheck-skipped", archiveBytes, inflatedBytes, fileCount, archivePath };
-    }
-    const id = saved
-      ? (saved.cacheId ?? -1)
-      : await (opts.saveCache
-        ? opts.saveCache([archivePath], key)
-        : gatedSaveCache("solo-toolchain-cache", [archivePath], key, log));
+    const id = opts.saveCache
+      ? await opts.saveCache([archivePath], key)
+      : await gatedSaveCache("solo-toolchain-cache", [archivePath], key, log);
     if (id <= 0) {
       if (opts.lookupExactKey) {
         const lookup = opts.lookupExactKey;

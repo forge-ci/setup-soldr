@@ -57621,10 +57621,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.HouseCacheHttpError = void 0;
-exports.selectHouseCache = selectHouseCache;
 exports.restoreHouseActionsCache = restoreHouseActionsCache;
-const node_crypto_1 = __nccwpck_require__(77598);
 const node_fs_1 = __nccwpck_require__(73024);
 const promises_1 = __nccwpck_require__(51455);
 const path = __importStar(__nccwpck_require__(76760));
@@ -57635,118 +57632,90 @@ const core = __importStar(__nccwpck_require__(37484));
 const config_js_1 = __nccwpck_require__(17606);
 const cacheUtils = __importStar(__nccwpck_require__(98299));
 const tar_js_1 = __nccwpck_require__(95321);
-const servicePath = "/twirp/github.actions.results.api.v1.CacheService/";
-const healthTimeoutMs = 2_000;
+const lookupPath = "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL";
+const delegatedPath = "/_soldr/actions/delegated/";
 const rpcTimeoutMs = 10_000;
 const downloadTimeoutMs = 120_000;
-class HouseCacheHttpError extends Error {
-    status;
-    constructor(status, method) {
-        super(`House cache ${method} failed: Failed request: (${status})`);
-        this.status = status;
-    }
-    get retryable() {
-        return this.status >= 500 || this.status === 408 || this.status === 429;
-    }
-}
-exports.HouseCacheHttpError = HouseCacheHttpError;
-async function selectHouseCache() {
-    const endpoint = process.env.SETUP_SOLDR_HOUSE_CACHE_URL;
-    const token = process.env.ACTIONS_RUNTIME_TOKEN;
-    const registration = process.env.SETUP_SOLDR_HOUSE_CACHE_REGISTRATION;
-    if (!endpoint || !registration || !token || (0, config_js_1.getCacheServiceVersion)() !== "v2")
-        return;
-    if (registration !== (0, node_crypto_1.createHash)("sha256").update(token).digest("hex"))
-        return;
-    let origin;
+async function allowProxyRestore() {
+    if (!process.env.GITHUB_EVENT_NAME?.startsWith("pull_request"))
+        return true;
     try {
-        origin = new URL(endpoint);
-        if (origin.protocol !== "https:" || origin.href !== `${origin.origin}/`)
-            return;
-        // Soldr's enabled cache route rejects an unauthenticated Twirp request.
-        // Probe it without sending any job credential.
-        const health = await fetch(new URL(servicePath + "GetCacheEntryDownloadURL", origin), {
-            method: "POST",
-            redirect: "error",
-            signal: AbortSignal.timeout(healthTimeoutMs),
-        });
-        await health.body?.cancel();
-        if (health.status !== 403)
-            return;
+        const payload = JSON.parse(await (0, promises_1.readFile)(process.env.GITHUB_EVENT_PATH ?? "", "utf8"));
+        const head = payload.pull_request?.head?.repo;
+        return Boolean(head?.full_name && head.full_name === process.env.GITHUB_REPOSITORY && head.fork === false);
     }
     catch {
+        return false;
+    }
+}
+function httpsOrigin(value) {
+    if (!value || !URL.canParse(value))
         return;
-    }
-    async function rpc(method, request, signal) {
-        const response = await fetch(new URL(servicePath + method, origin), {
-            method: "POST",
-            headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-            body: JSON.stringify(request),
-            redirect: "error",
-            signal: AbortSignal.any([signal, AbortSignal.timeout(rpcTimeoutMs)]),
-        });
-        if (!response.ok) {
-            await response.body?.cancel();
-            throw new HouseCacheHttpError(response.status, method);
-        }
-        const result = await response.json();
-        if (typeof result?.ok !== "boolean")
-            throw new Error("Invalid house cache response");
-        return result;
-    }
-    return {
-        lookup: (request, signal) => rpc("GetCacheEntryDownloadURL", request, signal),
-        reserve: (request) => rpc("CreateCacheEntry", request, AbortSignal.timeout(rpcTimeoutMs)),
-        finalize: (request) => rpc("FinalizeCacheEntryUpload", request, AbortSignal.timeout(rpcTimeoutMs)),
-    };
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.href === `${url.origin}/`)
+        return url;
 }
 async function restoreHouseActionsCache(paths, key, restoreKeys = [], options = {}, github = cache.restoreCache) {
-    const house = await selectHouseCache();
-    if (!house)
+    const origin = httpsOrigin(process.env.SETUP_SOLDR_HOUSE_CACHE_URL);
+    const token = process.env.ACTIONS_RUNTIME_TOKEN;
+    // Require the original step-time cache environment. The proxy uses its own
+    // operator-pinned results origin for authorization.
+    if (!origin || !token || !httpsOrigin(process.env.ACTIONS_RESULTS_URL) ||
+        (0, config_js_1.getCacheServiceVersion)() !== "v2" || !await allowProxyRestore()) {
         return github(paths, key, restoreKeys, options);
-    const signal = AbortSignal.timeout(downloadTimeoutMs);
-    const compressionMethod = await cacheUtils.getCompressionMethod();
-    const version = cacheUtils.getCacheVersion(paths, compressionMethod);
+    }
+    const authorization = `Bearer ${token}`;
     let directory;
-    let archive;
-    let matchedKey;
     try {
-        const result = await house.lookup({ key, version, restoreKeys }, signal);
-        if (!result.ok)
+        const compressionMethod = await cacheUtils.getCompressionMethod();
+        const version = cacheUtils.getCacheVersion(paths, compressionMethod);
+        const lookup = await fetch(new URL(lookupPath, origin), {
+            method: "POST",
+            headers: { authorization, "content-type": "application/json" },
+            body: JSON.stringify({ key, version, restoreKeys }),
+            redirect: "error",
+            signal: AbortSignal.timeout(rpcTimeoutMs),
+        });
+        if (!lookup.ok) {
+            await lookup.body?.cancel();
+            throw new Error("House cache lookup failed");
+        }
+        const result = await lookup.json();
+        if (result?.ok === false)
             return undefined;
-        if (!result.matchedKey)
-            throw new Error("House cache lookup omitted the matched key");
+        const matchedKey = result?.matchedKey ?? result?.matched_key;
+        if (result?.ok !== true || typeof matchedKey !== "string" || !matchedKey || matchedKey.includes(token)) {
+            throw new Error("Invalid house cache lookup");
+        }
         if (options.lookupOnly)
-            return result.matchedKey;
-        const blob = new URL(result.signedDownloadUrl);
-        if (blob.protocol !== "https:")
-            throw new Error("House cache returned a non-HTTPS blob URL");
+            return matchedKey;
+        const url = result.signedDownloadUrl ?? result.signed_download_url;
+        if (typeof url !== "string" || url.includes(token))
+            throw new Error("Invalid cache blob URL");
+        const blob = new URL(url);
+        if (blob.protocol !== "https:" || blob.username || blob.password)
+            throw new Error("Invalid cache blob URL");
         directory = await cacheUtils.createTempDirectory();
-        archive = path.join(directory, cacheUtils.getCacheFileName(compressionMethod));
-        const response = await fetch(blob, { redirect: "error", signal });
+        const archive = path.join(directory, cacheUtils.getCacheFileName(compressionMethod));
+        const signal = AbortSignal.timeout(downloadTimeoutMs);
+        const delegated = blob.origin === origin.origin && blob.pathname.startsWith(delegatedPath);
+        const response = await fetch(blob, { headers: delegated ? { authorization } : undefined, redirect: "error", signal });
         if (!response.ok || !response.body) {
             await response.body?.cancel();
-            throw new HouseCacheHttpError(response.status, "blob download");
+            throw new Error("House cache blob download failed");
         }
         await (0, promises_2.pipeline)(node_stream_1.Readable.fromWeb(response.body), (0, node_fs_1.createWriteStream)(archive), { signal });
-        matchedKey = result.matchedKey;
-    }
-    catch (error) {
-        if (directory)
-            await (0, promises_1.rm)(directory, { recursive: true, force: true }).catch(() => undefined);
-        if (error instanceof HouseCacheHttpError && !error.retryable)
-            return undefined;
-        core.warning("solo-toolchain-cache: house restore transport failed, retrying with GitHub Actions cache");
-        return github(paths, key, restoreKeys, { timeoutInMs: rpcTimeoutMs, segmentTimeoutInMs: downloadTimeoutMs, ...options });
-    }
-    try {
         await (0, tar_js_1.extractTar)(archive, compressionMethod);
         return matchedKey;
+    }
+    catch {
+        core.warning("solo-toolchain-cache: house restore failed, retrying with GitHub Actions cache");
     }
     finally {
         if (directory)
             await (0, promises_1.rm)(directory, { recursive: true, force: true }).catch(() => undefined);
     }
+    return github(paths, key, restoreKeys, { timeoutInMs: rpcTimeoutMs, segmentTimeoutInMs: downloadTimeoutMs, ...options });
 }
 
 
@@ -61726,10 +61695,10 @@ const fsp = __importStar(__nccwpck_require__(51455));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
 const house_actions_cache_js_1 = __nccwpck_require__(5254);
-const two_phase_actions_cache_js_1 = __nccwpck_require__(27190);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const toolrunner_js_1 = __nccwpck_require__(6665);
 const github = __importStar(__nccwpck_require__(93228));
+const cache_1 = __nccwpck_require__(5116);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const toolchain_snapshot_js_1 = __nccwpck_require__(69589);
@@ -62302,7 +62271,7 @@ async function saveSoloCache(opts) {
             // @actions/cache cache "version" matches; otherwise the probe
             // sees MISS for entries that the actual restore would also miss
             // for the wrong reason (path-version mismatch, not key absence).
-            const existing = await (0, house_actions_cache_js_1.restoreHouseActionsCache)([cacheArchive], key, [], { lookupOnly: true });
+            const existing = await (0, cache_1.restoreCache)([cacheArchive], key, [], { lookupOnly: true });
             if (existing) {
                 log(`solo-toolchain-cache: post-compress lookupOnly probe found existing key=${existing} — skipping upload (#313)`);
                 return {
@@ -62319,26 +62288,9 @@ async function saveSoloCache(opts) {
         }
     }
     try {
-        const house = opts.saveCache ? undefined : await (0, house_actions_cache_js_1.selectHouseCache)();
-        const saved = house && await (0, two_phase_actions_cache_js_1.saveReservedCache)({
-            layer: "solo-toolchain-cache",
-            paths: [archivePath],
-            key,
-            log,
-            house,
-            produce: async () => ({ archivePath, archiveBytes: (await fsp.stat(archivePath)).size }),
-        });
-        if (saved && saved.status === "skipped-ambiguous") {
-            return { status: "skipped-ambiguous", archiveBytes, inflatedBytes, fileCount, archivePath };
-        }
-        if (saved && saved.status === "skipped-reservation" && !opts.skipExistingProbe) {
-            return { status: "race-precheck-skipped", archiveBytes, inflatedBytes, fileCount, archivePath };
-        }
-        const id = saved
-            ? (saved.cacheId ?? -1)
-            : await (opts.saveCache
-                ? opts.saveCache([archivePath], key)
-                : (0, save_policy_js_1.gatedSaveCache)("solo-toolchain-cache", [archivePath], key, log));
+        const id = opts.saveCache
+            ? await opts.saveCache([archivePath], key)
+            : await (0, save_policy_js_1.gatedSaveCache)("solo-toolchain-cache", [archivePath], key, log);
         if (id <= 0) {
             if (opts.lookupExactKey) {
                 const lookup = opts.lookupExactKey;
@@ -63712,7 +63664,6 @@ const cacheHttpClient = __importStar(__nccwpck_require__(73171));
 const cacheUtils = __importStar(__nccwpck_require__(98299));
 const twirp = __importStar(__nccwpck_require__(96819));
 const cacheTar = __importStar(__nccwpck_require__(95321));
-const house_actions_cache_js_1 = __nccwpck_require__(5254);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const defaultArchiveTools = {
     resolvePaths: cacheUtils.resolvePaths,
@@ -63773,15 +63724,7 @@ async function reserve(options, client) {
         const version = cacheUtils.getCacheVersion(options.paths, compressionMethod, enableCrossOsArchive);
         const request = { key: options.key, version };
         // Non-2xx responses throw; saveReservedCache classifies those.
-        let house = options.house;
-        const houseResponse = await house?.reserve(request).catch((error) => {
-            if (error instanceof house_actions_cache_js_1.HouseCacheHttpError && !error.retryable)
-                throw error;
-            log(options, "house reservation unavailable before upload, retrying with GitHub Actions cache");
-            house = undefined;
-            return undefined;
-        });
-        const response = houseResponse ?? await (client
+        const response = await (client
             ? client.createCacheEntry(request)
             : twirp.internalCacheTwirpClient().CreateCacheEntry(request));
         if (!response.ok) {
@@ -63790,12 +63733,6 @@ async function reserve(options, client) {
         if (!response.signedUploadUrl) {
             return { kind: "failed", message: "CreateCacheEntry returned ok=true without signedUploadUrl" };
         }
-        if (house && !URL.canParse(response.signedUploadUrl)) {
-            return { kind: "failed", message: "House cache returned an invalid upload URL" };
-        }
-        if (house && new URL(response.signedUploadUrl).protocol !== "https:") {
-            return { kind: "failed", message: "House cache returned a non-HTTPS upload URL" };
-        }
         return {
             kind: "reserved",
             reservation: {
@@ -63803,7 +63740,6 @@ async function reserve(options, client) {
                 compressionMethod,
                 version,
                 signedUploadUrl: response.signedUploadUrl,
-                house,
             },
         };
     }
@@ -63858,13 +63794,11 @@ async function saveReservedCache(options) {
         return { status: "failed", error: error instanceof Error ? error.message : String(error) };
     }
     let uploadArchive;
-    let uploadStarted = false;
     try {
         uploadArchive = options.prepareUpload
             ? await options.prepareUpload(reservation, archive)
             : await prepareActionsCacheArchive(reservation, archive);
         log(options, `prepared Actions-cache wrapper inner=${archive.archiveBytes}B outer=${uploadArchive.archiveBytes}B`);
-        uploadStarted = true;
         if (options.upload) {
             const cacheId = await options.upload(reservation, uploadArchive);
             return { status: "saved", cacheId, archive };
@@ -63886,20 +63820,14 @@ async function saveReservedCache(options) {
             version: reservation.version,
             sizeBytes: `${uploadArchive.archiveBytes}`,
         };
-        const finalized = await (reservation.house
-            ? reservation.house.finalize(request)
-            : twirp.internalCacheTwirpClient().FinalizeCacheEntryUpload(request));
-        if (!finalized.ok || (reservation.house && !(Number(finalized.entryId) > 0))) {
+        const finalized = await twirp.internalCacheTwirpClient().FinalizeCacheEntryUpload(request);
+        if (!finalized.ok) {
             const message = "message" in finalized ? String(finalized.message) : "";
             throw new Error(message || "cache finalization failed");
         }
         return { status: "saved", cacheId: Number.parseInt(finalized.entryId, 10), archive };
     }
     catch (error) {
-        if (reservation.house && uploadStarted) {
-            log(options, `warning: ambiguous house cache save for key=${options.key}, skipping`);
-            return { status: "skipped-ambiguous", archive };
-        }
         return { status: "failed", error: error instanceof Error ? error.message : String(error), archive };
     }
     finally {
@@ -67021,7 +66949,7 @@ async function runPost() {
                     }
                     const repairRaceWonElsewhere = soloRestoreInvalid &&
                         saveResult.status === "race-precheck-skipped" && repairDeletionComplete;
-                    if (saveResult.status === "policy-skip" || saveResult.status === "skipped-ambiguous") {
+                    if (saveResult.status === "policy-skip") {
                         // The cache backend already logged the skip.
                     }
                     else if (saveResult.status !== "saved" && !repairRaceWonElsewhere) {
