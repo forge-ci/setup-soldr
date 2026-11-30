@@ -161,6 +161,7 @@
         "src/lib/solo-*.ts",
         "src/lib/forge-node-cache.ts",
         "src/lib/toolchain-snapshot.ts",
+        "src/lib/house-actions-cache.ts",
         "src/lib/two-phase-actions-cache.ts",
         "src/lib/target-lifecycle.ts",
         "src/lib/blessed-cross-prepare.ts"

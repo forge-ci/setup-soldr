@@ -746,3 +746,48 @@ test("#610 a preserved conflicting proxy can never yield a healthy exact hit", (
   assert.equal(soloExactHitAllowed({ matchedKey: "k", exactKey: "k", preservedConflicts: ["/home/u/.cargo/bin/rustc"] }), false);
   assert.equal(soloExactHitAllowed({ matchedKey: "k-old", exactKey: "k", preservedConflicts: [] }), false);
 });
+
+for (const scenario of ["registered", "disabled", "unhealthy", "transport failure", "blob failure", "miss"] as const) {
+  test(`solo Actions lookup routes correctly when ${scenario}`, async (t) => {
+    const { restoreHouseActionsCache } = await import("../src/lib/house-actions-cache.js");
+    const { createHash } = await import("node:crypto");
+    const cacheUtils = await import("@actions/cache/lib/internal/cacheUtils.js");
+    const env = {
+      RUNNER_TEMP: os.tmpdir(),
+      ACTIONS_RUNTIME_TOKEN: "fixture-token",
+      ACTIONS_CACHE_SERVICE_V2: "true",
+      SETUP_SOLDR_HOUSE_CACHE_URL: "https://house.example",
+      SETUP_SOLDR_HOUSE_CACHE_REGISTRATION: scenario === "disabled"
+        ? "" : createHash("sha256").update("fixture-token").digest("hex"),
+    };
+    for (const [key, value] of Object.entries(env)) {
+      const previous = process.env[key];
+      process.env[key] = value;
+      t.after(() => {
+        if (previous === undefined) delete process.env[key];
+        else process.env[key] = previous;
+      });
+    }
+    const paths = ["/runner/temp/solo.tar.zst"];
+    const version = cacheUtils.getCacheVersion(paths, await cacheUtils.getCompressionMethod());
+    const fetchMock = t.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+      assert.equal(url.origin, "https://house.example");
+      if (url.pathname === "/blob") throw new TypeError("blob connection reset");
+      if (!init.headers) return new Response(null, { status: scenario === "unhealthy" ? 502 : 403 });
+      assert.deepEqual(JSON.parse(String(init.body)), { key: "solo", version, restoreKeys: ["base-"] });
+      if (scenario === "transport failure") throw new TypeError("connection reset");
+      return Response.json({
+        ok: scenario !== "miss", matchedKey: "solo", signedDownloadUrl: "https://house.example/blob",
+      });
+    });
+    const github = t.mock.fn(async () => "github");
+    const result = await restoreHouseActionsCache(paths, "solo", ["base-"], {
+      lookupOnly: scenario !== "blob failure",
+    }, github);
+    assert.equal(result, scenario === "registered" ? "solo" : scenario === "miss" ? undefined : "github");
+    assert.equal(github.mock.callCount(), scenario === "registered" || scenario === "miss" ? 0 : 1);
+    assert.equal(fetchMock.mock.callCount(), {
+      registered: 2, disabled: 0, unhealthy: 1, "transport failure": 2, "blob failure": 3, miss: 2,
+    }[scenario]);
+  });
+}

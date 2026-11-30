@@ -2448,8 +2448,8 @@ async function runPost(): Promise<void> {
           }
           const repairRaceWonElsewhere = soloRestoreInvalid &&
             saveResult.status === "race-precheck-skipped" && repairDeletionComplete;
-          if (saveResult.status === "policy-skip") {
-            // #527: skip line already logged by the save-policy gate.
+          if (saveResult.status === "policy-skip" || saveResult.status === "skipped-ambiguous") {
+            // The cache backend already logged the skip.
           } else if (saveResult.status !== "saved" && !repairRaceWonElsewhere) {
             log(`solo-toolchain-cache: save status=${saveResult.status} error=${saveResult.error ?? "none"}`);
             if (soloRestoreInvalid) {

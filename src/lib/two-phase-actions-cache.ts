@@ -5,6 +5,7 @@ import * as cacheHttpClient from "@actions/cache/lib/internal/cacheHttpClient.js
 import * as cacheUtils from "@actions/cache/lib/internal/cacheUtils.js";
 import * as twirp from "@actions/cache/lib/internal/shared/cacheTwirpClient.js";
 import * as cacheTar from "@actions/cache/lib/internal/tar.js";
+import { HouseCacheHttpError, type selectHouseCache, type HouseCacheFinalizer } from "./house-actions-cache.js";
 import { allowCacheSave } from "./save-policy.js";
 
 type CompressionMethod = Awaited<ReturnType<typeof cacheUtils.getCompressionMethod>>;
@@ -31,7 +32,7 @@ export interface TwoPhaseCacheResult {
    * `reservation-failed` means the reservation itself failed, so nothing was
    * written and nobody else is known to be writing it; `error` says why.
    */
-  status: "saved" | "skipped-reservation" | "reservation-failed" | "policy-skip" | "failed";
+  status: "saved" | "skipped-reservation" | "reservation-failed" | "policy-skip" | "skipped-ambiguous" | "failed";
   cacheId?: number;
   archive?: ReservedCacheArchive;
   error?: string;
@@ -43,6 +44,7 @@ export interface TwoPhaseCacheOptions {
   /** Layer name used in the save-policy skip line (#527). */
   layer?: string;
   enableCrossOsArchive?: boolean;
+  house?: NonNullable<Awaited<ReturnType<typeof selectHouseCache>>>;
   log?: (message: string) => void;
   produce: () => Promise<ReservedCacheArchive>;
   reserve?: () => Promise<ReservationResult>;
@@ -104,6 +106,7 @@ export interface Reservation {
   version?: string;
   cacheId?: number;
   signedUploadUrl?: string;
+  house?: HouseCacheFinalizer;
 }
 
 export type ReservationResult =
@@ -161,7 +164,14 @@ export async function reserve(
     const version = cacheUtils.getCacheVersion(options.paths, compressionMethod, enableCrossOsArchive);
     const request = { key: options.key, version };
     // Non-2xx responses throw; saveReservedCache classifies those.
-    const response = await (client
+    let house = options.house;
+    const houseResponse = await house?.reserve(request).catch((error: Error) => {
+      if (error instanceof HouseCacheHttpError && !error.retryable) throw error;
+      log(options, "house reservation unavailable before upload, retrying with GitHub Actions cache");
+      house = undefined;
+      return undefined;
+    });
+    const response = houseResponse ?? await (client
       ? client.createCacheEntry(request)
       : twirp.internalCacheTwirpClient().CreateCacheEntry(request));
     if (!response.ok) {
@@ -172,6 +182,12 @@ export async function reserve(
     if (!response.signedUploadUrl) {
       return { kind: "failed", message: "CreateCacheEntry returned ok=true without signedUploadUrl" };
     }
+    if (house && !URL.canParse(response.signedUploadUrl)) {
+      return { kind: "failed", message: "House cache returned an invalid upload URL" };
+    }
+    if (house && new URL(response.signedUploadUrl).protocol !== "https:") {
+      return { kind: "failed", message: "House cache returned a non-HTTPS upload URL" };
+    }
     return {
       kind: "reserved",
       reservation: {
@@ -179,6 +195,7 @@ export async function reserve(
         compressionMethod,
         version,
         signedUploadUrl: response.signedUploadUrl,
+        house,
       },
     };
   }
@@ -235,6 +252,7 @@ export async function saveReservedCache(options: TwoPhaseCacheOptions): Promise<
     return { status: "failed", error: error instanceof Error ? error.message : String(error) };
   }
   let uploadArchive: ActionsCacheArchive | undefined;
+  let uploadStarted = false;
   try {
     uploadArchive = options.prepareUpload
       ? await options.prepareUpload(reservation, archive)
@@ -243,6 +261,7 @@ export async function saveReservedCache(options: TwoPhaseCacheOptions): Promise<
       options,
       `prepared Actions-cache wrapper inner=${archive.archiveBytes}B outer=${uploadArchive.archiveBytes}B`,
     );
+    uploadStarted = true;
     if (options.upload) {
       const cacheId = await options.upload(reservation, uploadArchive);
       return { status: "saved", cacheId, archive };
@@ -260,14 +279,24 @@ export async function saveReservedCache(options: TwoPhaseCacheOptions): Promise<
       uploadConcurrency: 8,
       useAzureSdk: true,
     });
-    const finalized = await twirp.internalCacheTwirpClient().FinalizeCacheEntryUpload({
+    const request = {
       key: options.key,
       version: reservation.version!,
       sizeBytes: `${uploadArchive.archiveBytes}`,
-    });
-    if (!finalized.ok) throw new Error(finalized.message || "cache finalization failed");
+    };
+    const finalized = await (reservation.house
+      ? reservation.house.finalize(request)
+      : twirp.internalCacheTwirpClient().FinalizeCacheEntryUpload(request));
+    if (!finalized.ok || (reservation.house && !(Number(finalized.entryId) > 0))) {
+      const message = "message" in finalized ? String(finalized.message) : "";
+      throw new Error(message || "cache finalization failed");
+    }
     return { status: "saved", cacheId: Number.parseInt(finalized.entryId, 10), archive };
   } catch (error) {
+    if (reservation.house && uploadStarted) {
+      log(options, `warning: ambiguous house cache save for key=${options.key}, skipping`);
+      return { status: "skipped-ambiguous", archive };
+    }
     return { status: "failed", error: error instanceof Error ? error.message : String(error), archive };
   } finally {
     await fsp.rm(archive.archivePath, { force: true }).catch(() => undefined);
