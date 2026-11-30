@@ -211,12 +211,37 @@ on:
         default: "6.2.0"
 
 jobs:
+  pool-status:
+    name: Check Dell dispatcher availability
+    # The probe must run even when the Dell pool is unavailable.
+    runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
+    steps:
+      - name: Check Signal
+        id: signal
+        if: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+        env:
+          FLEET_ORG: ${{ github.repository_owner }}
+          FLEET_LABELS: ${{ vars.FORGE_POOL_LABELS }}
+        # Reuse soldr#4421. An unknown status keeps jobs queued on the pool.
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --max-time 10 -o "$RUNNER_TEMP/fleet_route.py" \
+            https://raw.githubusercontent.com/forge-ci/soldr/ba0886d12539ce9f98cd41cbe4c9ed86366a187c/.github/scripts/fleet_route.py \
+            && python3 "$RUNNER_TEMP/fleet_route.py" \
+            || echo '::warning::Dell dispatcher status unknown; queueing on forge-pool'
+
   warm:
+    needs: pool-status
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.ancestor-pilot || inputs.ancestor-pilot == 'off' }}
     name: warm (build)
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     outputs:
       target: ${{ steps.mode.outputs.target }}
+      pool-unavailable: ${{ needs.pool-status.outputs.pool-unavailable }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -319,7 +344,7 @@ jobs:
     name: fmt
     needs: warm
     if: ${{ inputs.fmt }}
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.warm.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -384,7 +409,7 @@ jobs:
     name: lint (cargo check)
     needs: warm
     if: ${{ inputs.lint }}
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.warm.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -456,7 +481,7 @@ jobs:
     name: clippy
     needs: warm
     if: ${{ inputs.clippy }}
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.warm.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -528,7 +553,7 @@ jobs:
     name: test
     needs: warm
     if: ${{ inputs.test }}
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.warm.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -600,7 +625,7 @@ jobs:
     name: dylint
     needs: warm
     if: ${{ inputs.dylint }}
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.warm.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -621,9 +646,10 @@ jobs:
         run: soldr cargo dylint --all --workspace
 
   ancestor-pilot:
+    needs: pool-status
     name: ancestor mechanics (native Linux)
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.ancestor-pilot && inputs.ancestor-pilot != 'off' }}
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: read
