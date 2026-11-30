@@ -54589,6 +54589,7 @@ exports.mirrorUrl = mirrorUrl;
 exports.withMirror = withMirror;
 const core = __importStar(__nccwpck_require__(37484));
 exports.MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
+const RUNNER_RELEASE_MIRROR_ENV = "FORGE_PUBLIC_RELEASE_MIRROR_URL";
 exports.MIRROR_STRICT_ENV = "SOLDR_DOWNLOAD_MIRROR_STRICT";
 const MIRRORED_HOSTS = new Set(["github.com"]);
 function isPrivateHost(rawHost) {
@@ -54647,13 +54648,29 @@ function mirrorUrl(url, mirror) {
         return url;
     return `${mirror.replace(/\/+$/, "")}/${parsed.hostname}${parsed.pathname}${parsed.search}`;
 }
+function runnerReleaseMirror(url, env) {
+    const candidate = env[RUNNER_RELEASE_MIRROR_ENV]?.trim();
+    if (!candidate)
+        return "";
+    try {
+        const release = new URL(url);
+        if (release.origin !== "https://github.com" || release.username || release.password ||
+            release.search || release.hash ||
+            !/^\/[^/]+\/[^/]+\/releases\/download\/[^/]+\/[^/]+$/.test(release.pathname))
+            return "";
+        return resolveDownloadMirror(candidate, {});
+    }
+    catch {
+        return "";
+    }
+}
 /**
  * Run `attempt` against the mirror URL, then against the direct URL once if it
  * throws (unless strict). The attempt must verify integrity itself, so a
  * tampered mirror response fails here and is never accepted.
  */
 async function withMirror(url, env, attempt, warn = (m) => core.warning(m)) {
-    const mirror = resolveDownloadMirror("", env);
+    const mirror = resolveDownloadMirror("", env) || runnerReleaseMirror(url, env);
     const target = mirrorUrl(url, mirror);
     if (target === url)
         return attempt(url, false);
