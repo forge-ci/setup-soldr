@@ -30,7 +30,7 @@ env:
 jobs:
   target-contract:
     name: ${{ matrix.target }} target contract
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -287,7 +287,7 @@ jobs:
 
   cold-warm:
     name: ${{ matrix.target }} cold and warm prepare
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -342,6 +342,7 @@ jobs:
 
   cache-seed:
     name: x86_64-pc-windows-msvc prepared cache seed
+    # This seed/restore pair requires the hosted Actions cache.
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout action
@@ -381,6 +382,7 @@ jobs:
   cache-hit:
     name: x86_64-pc-windows-msvc prepared cache exact hit
     needs: cache-seed
+    # This seed/restore pair requires the hosted Actions cache.
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout action
@@ -418,7 +420,7 @@ jobs:
     name: Delete run-scoped cache keys
     needs: [target-contract, cold-warm, cache-seed, cache-hit]
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
