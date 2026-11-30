@@ -51,6 +51,49 @@ function matchesPublicRequest(values: unknown, requested: string[]): boolean {
   return unique.size === new Set(requested).size && requested.every((name) => unique.has(name));
 }
 
+function publicToolchainComplete(
+  tree: string,
+  toolchain: Pick<ToolchainSpec, "profile" | "components" | "targets">,
+  client: typeof publicCacheIO,
+): boolean {
+  // The public publisher installs verified rust-installer archives for this host.
+  const host = "x86_64-unknown-linux-gnu";
+  const rustlib = path.join(tree, "lib", "rustlib");
+  const installed = new Set(client.read(path.join(rustlib, "components")).split(/\s+/));
+  const profile = toolchain.profile.trim() || "minimal";
+  const components = new Set(["cargo", "rustc", ...toolchain.components]);
+  if (profile === "default") {
+    for (const component of ["clippy", "rustfmt", "rust-docs"]) components.add(component);
+  }
+  const targets = new Set([host, ...toolchain.targets]);
+  const packages = new Set<string>();
+  for (const name of components) {
+    const aliases = [name, `${name}-${host}`, `${name}-preview`, `${name}-preview-${host}`];
+    const installedName = aliases.find((alias) => installed.has(alias));
+    if (!installedName || !/^[a-zA-Z0-9_-]+$/.test(installedName)) return false;
+    packages.add(installedName);
+  }
+  for (const target of targets) {
+    const name = `rust-std-${target}`;
+    if (!installed.has(name) || !/^[a-zA-Z0-9_-]+$/.test(name)) return false;
+    packages.add(name);
+  }
+  for (const name of packages) {
+    const manifest = client.read(path.join(rustlib, `manifest-${name}`)).trim();
+    if (!manifest) return false;
+    for (const entry of manifest.split("\n")) {
+      const installedPath = /^(?:file|dir):(.+)$/.exec(entry)?.[1];
+      if (!installedPath) return false;
+      // The publisher renames its staging payload into the public bucket.
+      const relative = installedPath.replace(/^.+\/\.public-staging\/[^/]+\/payload\//, "");
+      if (path.isAbsolute(relative)) return false;
+      const file = path.resolve(tree, relative);
+      if (!file.startsWith(tree + path.sep) || !client.exists(file)) return false;
+    }
+  }
+  return true;
+}
+
 export async function provisionForgePublicToolchain(result: {
   workspace: string;
   providedToolchain?: ResolveResult["providedToolchain"];
@@ -82,7 +125,10 @@ export async function provisionForgePublicToolchain(result: {
       : undefined;
     const { toolchain } = result;
     const channel = toolchain.channel.trim() || "stable";
-    const matches = !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"] &&
+    // Rustup treats an absolute toolchain as custom and rejects component
+    // or target operations even when the requested package is already present.
+    const matches = env["SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY"] === "1" &&
+      !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"] &&
       spec && !("path" in spec) &&
       spec["channel"] === channel &&
       (spec["profile"] ?? "default") === (toolchain.profile.trim() || "minimal") &&
@@ -104,6 +150,10 @@ export async function provisionForgePublicToolchain(result: {
     const bin = path.join(tree, "bin");
     client.checkExecutable(path.join(bin, "rustc"));
     client.checkExecutable(path.join(bin, "cargo"));
+    if (!publicToolchainComplete(tree, toolchain, client)) {
+      client.log("Forge public Rust toolchain is incomplete; continuing with normal Rust setup");
+      return false;
+    }
     client.addPath(bin);
     client.exportVariable("RUSTUP_TOOLCHAIN", tree);
     client.log(`Forge public cache hit: Rust toolchain ${channel}`);
