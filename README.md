@@ -1191,6 +1191,14 @@ archives against the published SHA-256 before extracting them. It also
 checks the installed Rust toolchain in the hook's `RUSTUP_HOME` and lets
 Soldr verify and reuse the Dylint driver for the requested version and nightly.
 
+Set `SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY=1` on the setup-soldr step to use
+the Forge public Rust toolchain for a job that only needs to run installed
+tools. Declare its full component and target list in `rust-toolchain.toml`.
+Setup verifies the published tree before adding it to PATH. By default, or
+when the tree is incomplete, setup selects the named toolchain in the
+job's writable `RUSTUP_HOME`. Jobs that run `soldr rustup component add` or
+`soldr rustup target add` against the active toolchain should use that default.
+
 ### Persistent root on self-hosted runners
 
 On a self-hosted runner whose disk (or tmpfs) outlives the job, the Actions

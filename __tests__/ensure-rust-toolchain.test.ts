@@ -300,7 +300,11 @@ test("tryDelegateToSoldrToolchainEnsure returns null when subcommand fails", asy
 const publicTree = `/opt/forge-cache/public/rustup/${"a".repeat(64)}`;
 
 for (const scenario of [
-  { name: "uses the public toolchain without rustup", hit: true },
+  { name: "uses a complete public toolchain without rustup", hit: true },
+  { name: "keeps the named toolchain for later rustup component add", mutable: true },
+  { name: "falls back when the rustfmt package is missing from the tree", missingPackage: "rustfmt-preview" },
+  { name: "falls back when the requested target is missing from the tree", missingPackage: "rust-std-wasm32-unknown-unknown" },
+  { name: "falls back when an installed package is missing its files", missingPayload: true },
   { name: "falls back when the helper fails", fail: true },
   { name: "falls back when the helper reports an error with exit zero", helperError: true },
   { name: "falls back when an action component is missing from the helper request", addComponent: true, mismatch: true },
@@ -313,6 +317,7 @@ for (const scenario of [
   test(`Forge public cache ${scenario.name}`, async () => {
     const helper = "/var/lib/forge-rollout/runtime/current/bin/forge-public-cache";
     const calls: string[] = [];
+    const helperToolchains: Array<string | undefined> = [];
     const exported: Record<string, string> = {};
     const paths: string[] = [];
     const hit = await provisionForgePublicToolchain({
@@ -320,7 +325,7 @@ for (const scenario of [
       toolchain: {
         channel: scenario.channel ?? "nightly-2026-11-01",
         profile: "minimal",
-        components: ["clippy", "rust-src", ...(scenario.addComponent ? ["rustfmt"] : [])],
+        components: ["clippy", "rust-src", "rustfmt", ...(scenario.addComponent ? ["llvm-tools-preview"] : [])],
         targets: ["wasm32-unknown-unknown", ...(scenario.addTarget ? ["aarch64-unknown-linux-gnu"] : [])],
       },
     }, {
@@ -328,17 +333,29 @@ for (const scenario of [
       arch: "x64",
       env: {
         FORGE_NODE_CACHE: scenario.unset ? undefined : "1",
+        SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: scenario.mutable ? undefined : "1",
         RUNNER_ENVIRONMENT: scenario.hosted ? "github-hosted" : "self-hosted",
       },
       which: async (name) => name === (scenario.mounted ? helper : "forge-public-cache") ? helper : null,
       exists: (name) => name === "/checkout/rust-toolchain.toml" ||
-        (scenario.mounted === true && name === "/opt/forge-cache/public"),
+        (scenario.mounted === true && name === "/opt/forge-cache/public") ||
+        (name === publicTree + "/bin/rustfmt" && !scenario.missingPayload),
       read: (name) => {
+        const rustlib = publicTree + "/lib/rustlib/";
+        if (name === rustlib + "components") {
+          return [
+            "cargo", "rustc", "rust-std-x86_64-unknown-linux-gnu",
+            "clippy-preview", "rust-src", "rustfmt-preview", "rust-std-wasm32-unknown-unknown",
+          ].filter((component) => component !== scenario.missingPackage).join("\n");
+        }
+        if (name.startsWith(rustlib + "manifest-")) {
+          return "file:/var/lib/forge-cache/.public-staging/tmp42/payload/bin/rustfmt\n";
+        }
         assert.equal(name, "/checkout/rust-toolchain.toml");
         return `[toolchain]
 channel = "nightly-2026-11-01"
 profile = "minimal"
-components = ["rust-src", "clippy"]
+components = ["rust-src", "clippy", "rustfmt"]
 targets = ["wasm32-unknown-unknown"]
 `;
       },
@@ -346,7 +363,7 @@ targets = ["wasm32-unknown-unknown"]
         calls.push(command);
         assert.equal(cwd, "/checkout");
         if (scenario.fail) throw new Error("publisher unavailable");
-        assert.equal(Boolean(env.RUSTUP_TOOLCHAIN), scenario.mismatch === true);
+        helperToolchains.push(env.RUSTUP_TOOLCHAIN);
         return { stdout: `export RUSTUP_TOOLCHAIN=${publicTree}\n`, stderr: scenario.helperError ? "forge-public-cache: failed" : "" };
       },
       checkExecutable: (name) => assert.ok([publicTree + "/bin/cargo", publicTree + "/bin/rustc"].includes(name)),
@@ -356,6 +373,8 @@ targets = ["wasm32-unknown-unknown"]
     });
     assert.equal(hit, scenario.hit === true);
     assert.deepEqual(calls, scenario.hosted || scenario.unset ? [] : [helper]);
+    assert.deepEqual(helperToolchains, scenario.hosted || scenario.unset || scenario.fail ? []
+      : [scenario.mismatch || scenario.mutable ? scenario.channel ?? "nightly-2026-11-01" : undefined]);
     assert.deepEqual(exported, scenario.hit ? { RUSTUP_TOOLCHAIN: publicTree } : {});
     assert.deepEqual(paths, scenario.hit ? [publicTree + "/bin"] : []);
   });
