@@ -208,3 +208,19 @@ test("ensure-soldr probes and downloads through the mirror, tampered bytes fail 
     globalThis.fetch = original;
   }
 });
+
+test("runner public release mirror is action-local and yields to the explicit mirror", async () => {
+  const runner = "http://127.0.0.1:7879";
+  const env = { FORGE_PUBLIC_RELEASE_MIRROR_URL: runner };
+  const attempt = async (url: string, mirrored: boolean) => ({ url, mirrored });
+  assert.deepEqual(await withMirror(RELEASE, env, attempt), {
+    url: mirrorUrl(RELEASE, runner), mirrored: true,
+  });
+  assert.deepEqual(await withMirror(RELEASE, { ...env, SOLDR_DOWNLOAD_MIRROR: MIRROR }, attempt), {
+    url: mirrorUrl(RELEASE, MIRROR), mirrored: true,
+  });
+  for (const url of ["https://github.com/example/repo/archive/main.zip", RELEASE + "?token=fixture"]) {
+    assert.deepEqual(await withMirror(url, env, attempt), { url, mirrored: false });
+  }
+  assert.equal(resolveDownloadMirror("", env), "");
+});

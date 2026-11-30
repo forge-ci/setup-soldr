@@ -10,6 +10,7 @@
 import * as core from "@actions/core";
 
 export const MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
+const RUNNER_RELEASE_MIRROR_ENV = "FORGE_PUBLIC_RELEASE_MIRROR_URL";
 export const MIRROR_STRICT_ENV = "SOLDR_DOWNLOAD_MIRROR_STRICT";
 
 type Env = Record<string, string | undefined>;
@@ -71,6 +72,22 @@ export function mirrorUrl(url: string, mirror: string): string {
   return `${mirror.replace(/\/+$/, "")}/${parsed.hostname}${parsed.pathname}${parsed.search}`;
 }
 
+function runnerReleaseMirror(url: string, env: Env): string {
+  const candidate = env[RUNNER_RELEASE_MIRROR_ENV]?.trim();
+  if (!candidate) return "";
+  try {
+    const release = new URL(url);
+    if (
+      release.origin !== "https://github.com" || release.username || release.password ||
+      release.search || release.hash ||
+      !/^\/[^/]+\/[^/]+\/releases\/download\/[^/]+\/[^/]+$/.test(release.pathname)
+    ) return "";
+    return resolveDownloadMirror(candidate, {});
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Run `attempt` against the mirror URL, then against the direct URL once if it
  * throws (unless strict). The attempt must verify integrity itself, so a
@@ -82,7 +99,7 @@ export async function withMirror<T>(
   attempt: (url: string, viaMirror: boolean) => Promise<T>,
   warn: (message: string) => void = (m) => core.warning(m),
 ): Promise<T> {
-  const mirror = resolveDownloadMirror("", env);
+  const mirror = resolveDownloadMirror("", env) || runnerReleaseMirror(url, env);
   const target = mirrorUrl(url, mirror);
   if (target === url) return attempt(url, false);
   try {
