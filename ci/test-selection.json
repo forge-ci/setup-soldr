@@ -205,6 +205,7 @@
         "src/lib/cargo-registry-archive.ts",
         "src/lib/ensure-shims.ts",
         "src/lib/ensure-soldr.ts",
+        "src/lib/extract-cache.ts",
         "src/lib/github-api.ts",
         "src/lib/release-readiness.ts",
         "src/lib/soldr-*.ts",

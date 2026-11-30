@@ -4,6 +4,8 @@ import * as path from "node:path";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import * as tc from "@actions/tool-cache";
+import { findFile, forgeNodeCacheRoot, publishNodeArchive, restoreNodeArchive } from "./ensure-soldr.js";
+import { archiveSha256, extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 import { withMirror } from "./download-mirror.js";
 
 const LOCAL_DIR_ENV = "SOLDR_ZCCACHE_LOCAL_DIR";
@@ -27,6 +29,8 @@ export interface SeedZccacheOptions {
   warn?: (msg: string) => void;
   execFn?: typeof exec.exec;
   downloadFn?: typeof downloadManagedRelease;
+  digestFn?: typeof managedReleaseDigest;
+  extractFn?: typeof extractManagedRelease;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -167,16 +171,62 @@ export async function downloadManagedRelease(
   target: ZccacheHostTarget,
   env: NodeJS.ProcessEnv = process.env,
   download: (url: string, dest: string) => Promise<string> = (u, d) => tc.downloadTool(u, d),
+  digest?: string,
 ): Promise<string> {
   const runnerTemp = env["RUNNER_TEMP"]?.trim() || os.tmpdir();
   const tempDir = fs.mkdtempSync(path.join(runnerTemp, "setup-soldr-zccache-"));
   const suffix = target.archiveExt === "zip" ? ".zip" : ".tar.gz";
   const archivePath = path.join(tempDir, `zccache-managed${suffix}`);
   // #717: SOLDR_DOWNLOAD_MIRROR rewrites the github.com URL; direct fallback once.
-  return await withMirror(url, env, async (candidate) => {
-    fs.rmSync(archivePath, { force: true });
-    return download(candidate, archivePath);
-  });
+  try {
+    const nodeRoot = forgeNodeCacheRoot(env);
+    const cached = nodeRoot && digest && /^[a-f0-9]{64}$/.test(digest)
+      ? path.join(nodeRoot, "release-archives", digest)
+      : undefined;
+    if (cached && digest && restoreNodeArchive(cached, archivePath, digest)) return archivePath;
+    const verified = await withMirror(url, env, async (candidate) => {
+      fs.rmSync(archivePath, { force: true });
+      const file = await download(candidate, archivePath);
+      if (digest && await archiveSha256(file) !== digest) {
+        throw new Error("zccache archive SHA-256 mismatch");
+      }
+      return file;
+    });
+    if (cached) publishNodeArchive(verified, cached);
+    return verified;
+  } catch (error) {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function managedReleaseDigest(url: string): Promise<string | undefined> {
+  const match = /\/download\/([^/]+)\/([^/]+)$/.exec(url);
+  if (!match) return;
+  try {
+    const response = await fetch(
+      `https://api.github.com/repos/zackees/zccache/releases/tags/${encodeURIComponent(match[1]!)}`,
+      { signal: AbortSignal.timeout(5_000) },
+    );
+    if (!response.ok) return;
+    const release = await response.json() as { assets?: Array<{ name: string; digest?: string }> };
+    return parseAssetDigest(release.assets?.find((asset) => asset.name === match[2])?.digest);
+  } catch {
+    // Older or unavailable release metadata leaves the compatibility path usable.
+  }
+}
+
+async function extractManagedRelease(archive: string, dir: string, target: ZccacheHostTarget): Promise<void> {
+  const unpacked = fs.mkdtempSync(path.join(path.dirname(archive), "unpacked-"));
+  if (target.archiveExt === "zip") await tc.extractZip(archive, unpacked);
+  else await tc.extractTar(archive, unpacked, "xz");
+  for (const name of requiredBinaryNames(target.binaryExt)) {
+    const binary = findFile(unpacked, name);
+    if (!binary) throw new Error(`zccache archive is missing ${name}`);
+    const destination = path.join(dir, name);
+    fs.copyFileSync(binary, destination);
+    fs.chmodSync(destination, 0o755);
+  }
 }
 
 async function runCaptured(
@@ -323,47 +373,68 @@ export async function seedZccache(opts: SeedZccacheOptions): Promise<void> {
 
   const sourceKind = vendored ? "vendored" : bundled ? "soldr-release" : "managed-release";
   let tempRoot = "";
-  let source = vendored ?? bundled ?? "";
-  try {
-    if (!source) {
-      opts.log(`zccache-seed: downloading managed zccache release ${managedUrl}`);
-      try {
-        source = await downloadFn(managedUrl, target, env);
-      } catch (err) {
-        const detail = errorDetail(err);
-        failOrWarn(
-          opts.strict
-            ? "setup-soldr: zccache seed failed; refusing to continue because the managed " +
-                "zccache release could not be downloaded and later isolated SOLDR_CACHE_DIR roots " +
-                "would fall back to cargo-installing zccache" +
-                (detail ? `: ${detail}` : "")
-            : "setup-soldr: zccache seed failed; managed zccache release could not be downloaded; " +
-                "later isolated SOLDR_CACHE_DIR roots may fetch zccache again" +
-                (detail ? `: ${detail}` : ""),
-        );
-        return;
-      }
-      tempRoot = path.dirname(source);
-    }
-
-    opts.log(`zccache-seed: installing pinned zccache from ${sourceKind} source ${source}`);
-    let install: CapturedExec;
+  let archive = "";
+  const source = vendored ?? bundled;
+  const installFrom = async (input: string): Promise<CapturedExec | undefined> => {
+    opts.log(`zccache-seed: installing pinned zccache from ${sourceKind} source ${input}`);
     try {
-      install = await runCaptured(execFn, opts.soldrPath, ["install-zccache", source, "--json"]);
+      return await runCaptured(execFn, opts.soldrPath, ["install-zccache", input, "--json"]);
     } catch (err) {
       const detail = errorDetail(err);
       failOrWarn(
         opts.strict
           ? "setup-soldr: zccache seed failed; refusing to continue because pinned zccache " +
               "installation errored and later isolated SOLDR_CACHE_DIR roots would fall back to " +
-              "cargo-installing zccache" +
-              (detail ? `: ${detail}` : "")
+              "cargo-installing zccache" + (detail ? `: ${detail}` : "")
           : "setup-soldr: zccache seed failed; pinned zccache installation errored; later isolated " +
-              "SOLDR_CACHE_DIR roots may fetch zccache again" +
-              (detail ? `: ${detail}` : ""),
+              "SOLDR_CACHE_DIR roots may fetch zccache again" + (detail ? `: ${detail}` : ""),
       );
-      return;
     }
+  };
+  try {
+    let install: CapturedExec | undefined;
+    if (source) {
+      install = await installFrom(source);
+    } else {
+      const root = extractCacheRoot(env);
+      const digest = root
+        ? releaseDigest(root, managedUrl) ?? await (opts.digestFn ?? managedReleaseDigest)(managedUrl)
+        : undefined;
+      // On the compatibility path soldr still installs the archive directly.
+      const fallback = path.join(env["RUNNER_TEMP"] || os.tmpdir(), "setup-soldr-zccache-unused");
+      const result = await withExtractedTree({
+        root, sha256: digest, extractor: `setup-soldr-zccache-${target.archiveExt}/1`, fallback, warn,
+        extract: async (dir) => {
+          opts.log(`zccache-seed: downloading managed zccache release ${managedUrl}`);
+          archive = await downloadFn(managedUrl, target, env, undefined, digest);
+          tempRoot = path.dirname(archive);
+          if (digest && await archiveSha256(archive) !== digest) throw new Error("zccache archive SHA-256 mismatch");
+          if (dir !== fallback) await (opts.extractFn ?? extractManagedRelease)(archive, dir, target);
+        },
+        use: async (tree, stamp) => {
+          if (stamp && root && digest) rememberReleaseDigest(root, managedUrl, digest);
+          try {
+            return { install: await installFrom(stamp ? tree : archive) };
+          } catch (error) {
+            return { error };
+          }
+        },
+      }).catch((err: unknown) => {
+        const detail = errorDetail(err);
+        failOrWarn(
+          opts.strict
+            ? "setup-soldr: zccache seed failed; refusing to continue because the managed " +
+                "zccache release could not be downloaded and later isolated SOLDR_CACHE_DIR roots " +
+                "would fall back to cargo-installing zccache" + (detail ? `: ${detail}` : "")
+            : "setup-soldr: zccache seed failed; managed zccache release could not be downloaded; " +
+                "later isolated SOLDR_CACHE_DIR roots may fetch zccache again" + (detail ? `: ${detail}` : ""),
+        );
+      });
+      if (!result) return;
+      if ("error" in result) throw result.error;
+      install = result.install;
+    }
+    if (!install) return;
     if (install.code !== 0) {
       const detail = (install.stderr || install.stdout).trim();
       failOrWarn(

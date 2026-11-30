@@ -134,3 +134,40 @@ test("bootstrap production download recovers from HTTP 504 before checking the d
     globalThis.fetch = original;
   }
 });
+
+test("concurrent Forge bootstraps extract once and repair a corrupt v1 tree", { skip: process.platform !== "linux" }, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr bootstrap tree "));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const trees = path.join(root, "trees");
+  const asset = bootstrapAssetFor("linux", "x64", "glibc");
+  let downloads = 0;
+  let extracts = 0;
+  const deps = {
+    download: async () => { downloads++; },
+    digest: async () => asset.sha256,
+    extract: async (_archive: string, _ext: "tar.zst", name: string, out: string) => {
+      extracts++;
+      fs.mkdirSync(out, { recursive: true });
+      const binary = path.join(out, name);
+      fs.writeFileSync(binary, "fixture", { mode: 0o755 });
+      return binary;
+    },
+    version: async () => "0.9.41",
+  };
+  const install = () => ensureBootstrap(root, asset, deps, undefined, undefined, { SOLDR_EXTRACT_CACHE_DIR: trees });
+  const [first, second] = await Promise.all([install(), install()]);
+  assert.deepEqual([downloads, extracts], [1, 1]);
+  assert.equal(fs.readFileSync(first, "utf8"), fs.readFileSync(second, "utf8"));
+  const [key] = fs.readdirSync(path.join(trees, "v1"));
+  const tree = path.join(trees, "v1", key!);
+  const cachedBinary = path.join(tree, "tree", "soldr");
+  assert.equal(fs.statSync(cachedBinary).mode & 0o222, 0);
+  if (process.getuid?.() !== 0) {
+    assert.throws(() => fs.writeFileSync(cachedBinary, "modified"), { code: "EACCES" });
+  }
+  fs.rmSync(path.join(tree, "stamp.json"));
+  await install();
+  assert.deepEqual([downloads, extracts], [2, 2]);
+  await install();
+  assert.deepEqual([downloads, extracts], [2, 2]);
+});
