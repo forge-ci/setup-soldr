@@ -19,6 +19,7 @@ import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
 import { fetchToolchainJson } from "./soldr-toolchain-origins.cjs";
 import { withMirror } from "./download-mirror.js";
+import { extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 
 type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 
@@ -433,10 +434,8 @@ function selectReleaseAsset(
       const url = a["browser_download_url"];
       if (typeof url !== "string") continue;
       const candidate: InstallAsset = { name, url, archiveExt: ext, source: "github-release" };
-      if (includeDigest && typeof a["digest"] === "string") {
-        const digest = /^sha256:([a-f0-9]{64})$/i.exec(a["digest"]);
-        if (digest?.[1]) candidate.expectedSha256 = digest[1].toLowerCase();
-      }
+      const digest = includeDigest ? parseAssetDigest(a["digest"]) : undefined;
+      if (digest) candidate.expectedSha256 = digest;
       if (exactName && name === exactName) return candidate;
       fallback ??= candidate;
     }
@@ -568,6 +567,10 @@ function prepareZipArchivePath(archivePath: string, archiveExt: ArchiveExt): str
   const zipPath = `${archivePath}.zip`;
   fs.copyFileSync(archivePath, zipPath);
   return zipPath;
+}
+
+export function releaseTreeExtractor(extension: ArchiveExt): string {
+  return `setup-soldr-${extension}/1`;
 }
 
 export async function extractBinary(
@@ -704,7 +707,7 @@ function extractTarBuffer(tarData: Uint8Array, outDir: string): void {
   }
 }
 
-function findFile(root: string, name: string): string | null {
+export function findFile(root: string, name: string): string | null {
   const stack: string[] = [root];
   while (stack.length > 0) {
     const dir = stack.pop() as string;
@@ -1117,6 +1120,16 @@ export function forgeNodeCacheRoot(env: NodeJS.ProcessEnv): string | undefined {
   }
 }
 
+function pinnedReleaseAsset(root: string, repo: string, tag: string, target: string): InstallAsset | null {
+  for (const archiveExt of ["tar.zst", "tar.gz", "zip"] as const) {
+    const name = `soldr-${tag}-${target}.${archiveExt}`;
+    const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
+    const expectedSha256 = releaseDigest(root, url);
+    if (expectedSha256) return { name, url, archiveExt, expectedSha256, source: "github-release" };
+  }
+  return null;
+}
+
 async function releaseChecksum(repo: string, tag: string, filename: string): Promise<string | undefined> {
   const manifest = `soldr-${tag}-SHA256SUMS.txt`;
   const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${manifest}`;
@@ -1133,7 +1146,7 @@ async function releaseChecksum(repo: string, tag: string, filename: string): Pro
   }
 }
 
-function restoreNodeArchive(cached: string, destination: string, digest: string): boolean {
+export function restoreNodeArchive(cached: string, destination: string, digest: string): boolean {
   try {
     if (!fs.lstatSync(cached).isFile()) return false;
     fs.copyFileSync(cached, destination, fs.constants.COPYFILE_EXCL);
@@ -1145,7 +1158,7 @@ function restoreNodeArchive(cached: string, destination: string, digest: string)
   }
 }
 
-function publishNodeArchive(source: string, cached: string): void {
+export function publishNodeArchive(source: string, cached: string): void {
   const parent = path.dirname(cached);
   let staging: string | undefined;
   try {
@@ -1426,37 +1439,77 @@ export async function ensureSoldr(opts: {
   }
 
   log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
-  const release = await fetchRelease(repo, resolvedVersion, githubToken, target, Boolean(nodeCacheRoot));
-  const tagName = typeof release["tag_name"] === "string" ? (release["tag_name"] as string) : resolvedVersion;
-  if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
-    throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
-  }
-  const releaseAsset = selectReleaseAsset(release, target, Boolean(nodeCacheRoot));
-  if (nodeCacheRoot && releaseAsset && !releaseAsset.expectedSha256 && tagName) {
-    releaseAsset.expectedSha256 = await releaseChecksum(repo, tagName, releaseAsset.name);
+  const treeRoot = extractCacheRoot();
+  // Cache tag-to-digest pins only for exact official releases.
+  const pinRoot = treeRoot && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;
+  let tagName = resolvedVersion.startsWith("v") ? resolvedVersion : `v${resolvedVersion}`;
+  let releaseAsset = pinRoot && resolvedVersion ? pinnedReleaseAsset(pinRoot, repo, tagName, target) : null;
+  if (!releaseAsset) {
+    const preferDigest = Boolean(nodeCacheRoot || treeRoot);
+    const release = await fetchRelease(repo, resolvedVersion, githubToken, target, preferDigest);
+    tagName = typeof release["tag_name"] === "string" ? release["tag_name"] : resolvedVersion;
+    if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
+      throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
+    }
+    releaseAsset = selectReleaseAsset(release, target, preferDigest);
+    if (preferDigest && releaseAsset && !releaseAsset.expectedSha256 && tagName) {
+      releaseAsset.expectedSha256 = await releaseChecksum(repo, tagName, releaseAsset.name);
+    }
   }
   let asset: InstallAsset;
-  let assetName: string;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-release-"));
   try {
-    const downloaded = await downloadReleaseAsset({
+    const fallback = path.join(tmp, "extract");
+    const download = () => downloadReleaseAsset({
       asset: releaseAsset, version: tagName, target, repo,
       directory: tmp, githubToken, log: core.info, nodeCacheRoot,
     });
-    asset = downloaded.asset;
-    assetName = asset.name;
-    const archivePath = downloaded.archivePath;
-    const archiveExt = asset.archiveExt;
-    const extractDir = path.join(tmp, "extract");
-    const sourceBinary = await extractBinary(archivePath, archiveExt, binaryName, extractDir);
-    clearBundledReleasePayload(installDir, binaryName);
-    fs.copyFileSync(sourceBinary, binaryPath);
-    if (process.platform !== "win32") {
-      fs.chmodSync(binaryPath, 0o755);
+    const install = (selected: InstallAsset, tree: string, fromCache = false): string[] => {
+      const sourceBinary = findFile(tree, binaryName);
+      if (!sourceBinary) throw new Error(`downloaded archive did not contain ${binaryName}`);
+      clearBundledReleasePayload(installDir, binaryName);
+      fs.copyFileSync(sourceBinary, binaryPath);
+      if (process.platform !== "win32") fs.chmodSync(binaryPath, 0o755);
+      if (selected.source === "pypi-wheel") return [ensureMulticallRuntimeAlias(installDir, binaryName)];
+      const copied = copyBundledReleasePayload(tree, installDir, binaryName);
+      if (fromCache && copied.includes("manifest.json")) fs.chmodSync(path.join(installDir, "manifest.json"), 0o644);
+      return copied;
+    };
+    let copied: string[] | undefined;
+    let alternate: Awaited<ReturnType<typeof download>> | undefined;
+    const switchedSource = new Error("release download switched source");
+    if (treeRoot && releaseAsset?.expectedSha256) {
+      const selected = releaseAsset;
+      const sha256 = releaseAsset.expectedSha256;
+      try {
+        copied = await withExtractedTree({
+          root: treeRoot, sha256, extractor: releaseTreeExtractor(selected.archiveExt), fallback, warn: core.warning,
+          extract: async (dir) => {
+            const downloaded = await download();
+            if (downloaded.asset !== selected) {
+              alternate = downloaded;
+              throw switchedSource;
+            }
+            await extractBinary(downloaded.archivePath, selected.archiveExt, binaryName, dir);
+          },
+          use: (tree, stamp) => {
+            const installed = install(selected, tree, Boolean(stamp));
+            if (stamp && pinRoot && resolvedVersion) rememberReleaseDigest(pinRoot, selected.url, sha256);
+            return installed;
+          },
+        });
+      } catch (error) {
+        if (error !== switchedSource) throw error;
+      }
     }
-    const copied = asset.source === "pypi-wheel"
-      ? [ensureMulticallRuntimeAlias(installDir, binaryName)]
-      : copyBundledReleasePayload(extractDir, installDir, binaryName);
+    if (copied && releaseAsset) {
+      asset = releaseAsset;
+    } else {
+      const downloaded = alternate ?? await download();
+      asset = downloaded.asset;
+      await extractBinary(downloaded.archivePath, asset.archiveExt, binaryName, fallback);
+      copied = install(asset, fallback);
+    }
     const cargoChefVersion = asset.source === "pypi-wheel"
       ? bundledCargoChefVersionForSoldr(tagName)
       : null;
@@ -1500,13 +1553,14 @@ export async function ensureSoldr(opts: {
     source: asset.source,
     version: tagName,
     target,
-    asset_name: assetName,
+    asset_name: asset.name,
   });
   log(`Installed soldr ${tagName} at ${binaryPath}`);
   core.setOutput("installed_version", tagName);
 }
 
 export const _internal = {
+  detectTarget,
   fetchRelease,
   installCargoChefSupport,
   downloadReleaseAsset,

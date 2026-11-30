@@ -65,7 +65,7 @@ import {
   timeSubPhase,
 } from "./lib/phase-timing.js";
 import { ensureRustToolchain, provisionForgePublicToolchain } from "./lib/ensure-rust-toolchain.js";
-import { provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
+import { READONLY_PATHS_ENV, provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
 import { forgeNodeCache, forgeNodeMount } from "./lib/forge-node-cache.js";
 import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
 import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
@@ -81,6 +81,7 @@ import { installPassthrough } from "./lib/install-passthrough.js";
 import { normalizeSourceMtime } from "./lib/normalize-source-mtime.js";
 import { detectSharedTargetWarning } from "./lib/detect-shared-target-warning.js";
 import { ensureShims } from "./lib/ensure-shims.js";
+import { sharedExtractCachePath } from "./lib/extract-cache.js";
 import { seedZccache } from "./lib/zccache-seed.js";
 import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
 import { restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
@@ -515,10 +516,18 @@ export async function run(): Promise<void> {
   forgeNodeCache.captureMounts(ctx.env);
   const nodeCacheRoot = forgeNodeCacheRoot(ctx.env);
   if (setupEnabled(inputs.enable)) {
+    const sharedTrees = sharedExtractCachePath(ctx.env);
+    if (sharedTrees) {
+      const readOnly = new Set((ctx.env[READONLY_PATHS_ENV] ?? "").split(path.delimiter).map((entry) => entry.trim()).filter(Boolean));
+      readOnly.add(path.resolve(sharedTrees));
+      const paths = [...readOnly].join(path.delimiter);
+      ctx.env[READONLY_PATHS_ENV] = paths;
+      core.exportVariable(READONLY_PATHS_ENV, paths);
+    }
     let bootstrap: Promise<string> | undefined;
     ctx.getBootstrapSoldr = () => {
       const toolCache = nodeCacheRoot ?? (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
-      bootstrap ??= ensureBootstrap(ctx.runnerTemp, bootstrapAssetFor(process.platform, process.arch, detectLibc()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim());
+      bootstrap ??= ensureBootstrap(ctx.runnerTemp, bootstrapAssetFor(process.platform, process.arch, detectLibc()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim(), ctx.env);
       return bootstrap;
     };
   }

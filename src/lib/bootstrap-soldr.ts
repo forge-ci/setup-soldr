@@ -2,7 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { downloadWithHeaders, extractBinary } from "./ensure-soldr.js";
+import { downloadWithHeaders, extractBinary, findFile, releaseTreeExtractor } from "./ensure-soldr.js";
+import { extractCacheRoot, withExtractedTree } from "./extract-cache.js";
 import { withMirror } from "./download-mirror.js";
 
 /** Immutable official bootstrap used before any managed Rust command is available. */
@@ -101,96 +102,115 @@ export async function ensureBootstrap(
   }
   fs.mkdirSync(runnerTemp, { recursive: true });
   const root = fs.mkdtempSync(path.join(runnerTemp, "setup-soldr-bootstrap-"));
-  const archiveDigest = async (archive: string): Promise<string> => {
-    if (deps.digest) return await deps.digest(archive);
-    const hash = createHash("sha256");
-    for await (const chunk of fs.createReadStream(archive)) hash.update(chunk as Buffer);
-    return hash.digest("hex");
-  };
-  const snapshotArchive = (source: string, snapshot: string): void => {
-    // Reject special files before opening, and use nonblocking/no-follow flags
-    // where available so a path swapped to a FIFO or symlink cannot stall us.
-    if (!fs.lstatSync(source).isFile()) throw new Error("invalid Soldr bootstrap archive");
-    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
-    const fd = fs.openSync(source, flags);
-    try {
-      const stat = fs.fstatSync(fd);
-      if (!stat.isFile() || stat.size > 256 * 1024 * 1024) throw new Error("invalid Soldr bootstrap archive");
-      // Bound the read even if the source grows after fstat. One extra byte
-      // detects growth instead of silently accepting a truncated snapshot.
-      const bytes = Buffer.allocUnsafe(stat.size + 1);
-      let offset = 0;
-      while (offset < bytes.length) {
-        const count = fs.readSync(fd, bytes, offset, bytes.length - offset, null);
-        if (count === 0) break;
-        offset += count;
-      }
-      if (offset !== stat.size) throw new Error("Soldr bootstrap archive changed during read");
-      fs.writeFileSync(snapshot, bytes.subarray(0, offset), { flag: "wx", mode: 0o600 });
-    } finally {
-      fs.closeSync(fd);
-    }
-  };
-  let archive: string | undefined;
-  if (prefilledArchive) {
-    if (!path.isAbsolute(prefilledArchive)) throw new Error("Soldr bootstrap archive path must be absolute");
-    archive = path.join(root, "prefilled.tar.zst");
-    snapshotArchive(prefilledArchive, archive);
-    verifyBootstrapDigest(await archiveDigest(archive), expected);
-  }
-  const cacheRoot = cacheDir ? path.join(cacheDir, BOOTSTRAP_VERSION, asset.target) : undefined;
-  if (!archive && cacheRoot) {
-    try {
-      for (const [index, entry] of fs.readdirSync(cacheRoot, { withFileTypes: true }).entries()) {
-        if (!entry.isDirectory() || (env["FORGE_NODE_CACHE"] === "1" && entry.name.startsWith(".pending-"))) continue;
-        const candidateDir = path.join(cacheRoot, entry.name);
-        const candidate = path.join(candidateDir, asset.filename);
-        const snapshot = path.join(root, `cached-${index}.tar.zst`);
-        try {
-          if (!fs.lstatSync(path.join(candidateDir, "complete")).isFile()) continue;
-          // Open once without following a final symlink. Copy into a private
-          // per-run directory, then hash and extract only that same snapshot.
-          snapshotArchive(candidate, snapshot);
-          verifyBootstrapDigest(await archiveDigest(snapshot), expected);
-          archive = snapshot;
-          break;
-        } catch {
-          // Ignore incomplete, corrupt, or concurrently populated entries.
-        }
-      }
-    } catch {
-      // A missing or unreadable persistent cache is not itself fatal.
-    }
-  }
-  if (!archive) {
-    archive = path.join(root, asset.filename);
-    const url = `https://github.com/forge-ci/soldr/releases/download/v${BOOTSTRAP_VERSION}/${asset.filename}`;
-    const downloaded = archive;
-    // #717: the pinned digest is checked inside the attempt, so a tampered
-    // mirror response is rejected (and retried direct unless strict).
-    await withMirror(url, env, async (candidate) => {
-      await deps.download(candidate, downloaded);
-      verifyBootstrapDigest(await archiveDigest(downloaded), expected);
-    });
-    if (cacheRoot) {
+  const extractVerified = async (dest: string): Promise<void> => {
+    const archiveDigest = async (archive: string): Promise<string> => {
+      if (deps.digest) return await deps.digest(archive);
+      const hash = createHash("sha256");
+      for await (const chunk of fs.createReadStream(archive)) hash.update(chunk as Buffer);
+      return hash.digest("hex");
+    };
+    const snapshotArchive = (source: string, snapshot: string): void => {
+      // Reject special files before opening, and use nonblocking/no-follow flags
+      // where available so a path swapped to a FIFO or symlink cannot stall us.
+      if (!fs.lstatSync(source).isFile()) throw new Error("invalid Soldr bootstrap archive");
+      const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+      const fd = fs.openSync(source, flags);
       try {
-        fs.mkdirSync(cacheRoot, { recursive: true });
-        const nodeCache = env["FORGE_NODE_CACHE"] === "1";
-        const directory = fs.mkdtempSync(path.join(cacheRoot, nodeCache ? ".pending-" : "archive-"));
-        try {
-          fs.copyFileSync(archive, path.join(directory, asset.filename), fs.constants.COPYFILE_EXCL);
-          // Publish only after the complete, verified archive has been copied.
-          fs.writeFileSync(path.join(directory, "complete"), "", { flag: "wx" });
-          if (nodeCache) fs.renameSync(directory, path.join(cacheRoot, `archive-${randomUUID()}`));
-        } finally {
-          if (nodeCache) fs.rmSync(directory, { recursive: true, force: true });
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile() || stat.size > 256 * 1024 * 1024) throw new Error("invalid Soldr bootstrap archive");
+        // Bound the read even if the source grows after fstat. One extra byte
+        // detects growth instead of silently accepting a truncated snapshot.
+        const bytes = Buffer.allocUnsafe(stat.size + 1);
+        let offset = 0;
+        while (offset < bytes.length) {
+          const count = fs.readSync(fd, bytes, offset, bytes.length - offset, null);
+          if (count === 0) break;
+          offset += count;
+        }
+        if (offset !== stat.size) throw new Error("Soldr bootstrap archive changed during read");
+        fs.writeFileSync(snapshot, bytes.subarray(0, offset), { flag: "wx", mode: 0o600 });
+      } finally {
+        fs.closeSync(fd);
+      }
+    };
+    let archive: string | undefined;
+    if (prefilledArchive) {
+      if (!path.isAbsolute(prefilledArchive)) throw new Error("Soldr bootstrap archive path must be absolute");
+      archive = path.join(root, "prefilled.tar.zst");
+      snapshotArchive(prefilledArchive, archive);
+      verifyBootstrapDigest(await archiveDigest(archive), expected);
+    }
+    const cacheRoot = cacheDir ? path.join(cacheDir, BOOTSTRAP_VERSION, asset.target) : undefined;
+    if (!archive && cacheRoot) {
+      try {
+        for (const [index, entry] of fs.readdirSync(cacheRoot, { withFileTypes: true }).entries()) {
+          if (!entry.isDirectory() || (env["FORGE_NODE_CACHE"] === "1" && entry.name.startsWith(".pending-"))) continue;
+          const candidateDir = path.join(cacheRoot, entry.name);
+          const candidate = path.join(candidateDir, asset.filename);
+          const snapshot = path.join(root, `cached-${index}.tar.zst`);
+          try {
+            if (!fs.lstatSync(path.join(candidateDir, "complete")).isFile()) continue;
+            // Open once without following a final symlink. Copy into a private
+            // per-run directory, then hash and extract only that same snapshot.
+            snapshotArchive(candidate, snapshot);
+            verifyBootstrapDigest(await archiveDigest(snapshot), expected);
+            archive = snapshot;
+            break;
+          } catch {
+            // Ignore incomplete, corrupt, or concurrently populated entries.
+          }
         }
       } catch {
-        // The verified private copy still works when persistent caching fails.
+        // A missing or unreadable persistent cache is not itself fatal.
       }
     }
-  }
-  const binary = await deps.extract(archive, "tar.zst", asset.binaryName, path.join(root, "extract"));
+    if (!archive) {
+      archive = path.join(root, asset.filename);
+      const url = `https://github.com/forge-ci/soldr/releases/download/v${BOOTSTRAP_VERSION}/${asset.filename}`;
+      const downloaded = archive;
+      // #717: the pinned digest is checked inside the attempt, so a tampered
+      // mirror response is rejected (and retried direct unless strict).
+      await withMirror(url, env, async (candidate) => {
+        await deps.download(candidate, downloaded);
+        verifyBootstrapDigest(await archiveDigest(downloaded), expected);
+      });
+      if (cacheRoot) {
+        try {
+          fs.mkdirSync(cacheRoot, { recursive: true });
+          const nodeCache = env["FORGE_NODE_CACHE"] === "1";
+          const directory = fs.mkdtempSync(path.join(cacheRoot, nodeCache ? ".pending-" : "archive-"));
+          try {
+            fs.copyFileSync(archive, path.join(directory, asset.filename), fs.constants.COPYFILE_EXCL);
+            // Publish only after the complete, verified archive has been copied.
+            fs.writeFileSync(path.join(directory, "complete"), "", { flag: "wx" });
+            if (nodeCache) fs.renameSync(directory, path.join(cacheRoot, `archive-${randomUUID()}`));
+          } finally {
+            if (nodeCache) fs.rmSync(directory, { recursive: true, force: true });
+          }
+        } catch {
+          // The verified private copy still works when persistent caching fails.
+        }
+      }
+    }
+    await deps.extract(archive, "tar.zst", asset.binaryName, dest);
+  };
+  const binary = await withExtractedTree({
+    // An explicit prefill must still be checked on every invocation.
+    root: prefilledArchive ? undefined : extractCacheRoot(env),
+    sha256: expected,
+    extractor: releaseTreeExtractor("tar.zst"),
+    fallback: path.join(root, "extract"),
+    warn: (message) => process.stderr.write(`${message}\n`),
+    extract: extractVerified,
+    use: (tree, stamp) => {
+      const source = findFile(tree, binaryName);
+      if (!source) throw new Error(`Soldr bootstrap archive did not contain ${binaryName}`);
+      if (!stamp) return source;
+      const privateTree = path.join(root, "extract");
+      fs.cpSync(tree, privateTree, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
+      return path.join(privateTree, path.relative(tree, source));
+    },
+  });
   const version = await deps.version(binary);
   if (version !== BOOTSTRAP_VERSION) throw new Error(`unexpected Soldr bootstrap version: ${version}`);
   return binary;

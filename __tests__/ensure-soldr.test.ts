@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -888,3 +889,52 @@ for (const scenario of ["hit", "corrupt", "unset"] as const) {
     }
   });
 }
+
+test("Forge soldr release installs reuse the verified tree without release or mirror requests", { skip: process.platform !== "linux" }, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-release-tree-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const treeRoot = path.join(root, "trees");
+  const mirror = "http://127.0.0.1:25368";
+  for (const [key, value] of Object.entries({
+    SOLDR_EXTRACT_CACHE_DIR: treeRoot, SOLDR_DOWNLOAD_MIRROR: mirror, SOLDR_DOWNLOAD_MIRROR_STRICT: "1",
+  })) {
+    const original = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+  }
+  const { target } = _internal.detectTarget();
+  const tag = "v0.7.18";
+  const name = `soldr-${tag}-${target}.tar.gz`;
+  const url = `https://github.com/forge-ci/soldr/releases/download/${tag}/${name}`;
+  const archive = gzipSync(tarArchive([tarEntry("soldr", "fixture")]));
+  const digest = createHash("sha256").update(archive).digest("hex");
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string | URL) => {
+    const request = String(input);
+    requests.push(request);
+    if (request === `${mirror}/github.com${new URL(url).pathname}`) return new Response(new Uint8Array(archive));
+    return Response.json({ tag_name: tag, assets: [{ name, browser_download_url: url, digest: `sha256:${digest}` }] });
+  });
+  const install = async (job: string) => {
+    const soldrPath = path.join(root, job, "soldr");
+    await ensureSoldr({
+      githubToken: "",
+      nodeCacheRoot: "",
+      resolveResult: {
+        soldrPath, soldrRepo: "forge-ci/soldr", soldrRef: "", soldrSourcePath: "",
+        soldrSourceIdentity: "", soldrVersionRequested: tag, soldrVersionResolved: tag,
+      } as Parameters<typeof ensureSoldr>[0]["resolveResult"],
+    });
+    assert.equal(fs.readFileSync(soldrPath, "utf8"), "fixture");
+  };
+  await install("first");
+  assert.equal(requests.length, 2);
+  await install("second");
+  assert.equal(requests.length, 2);
+  const stats = JSON.parse(fs.readFileSync(path.join(treeRoot, "stats.json"), "utf8")) as Record<string, number>;
+  assert.equal(stats["extract_misses"], 1);
+  assert.equal(stats["extract_hits"], 1);
+});

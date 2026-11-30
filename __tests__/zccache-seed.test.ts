@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -477,4 +478,52 @@ test("seedZccache does not override SOLDR_ZCCACHE_LOCAL_DIR", async () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("Forge zccache seed reuses the verified tree across fresh installs", { skip: process.platform !== "linux" }, async (t) => {
+  const root = mkTmp("zccache-tree-");
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = { RUNNER_TEMP: root, SOLDR_EXTRACT_CACHE_DIR: path.join(root, "trees") };
+  const target = detectHostZccacheTarget();
+  const archive = "verified fixture";
+  const digest = createHash("sha256").update(archive).digest("hex");
+  let requests = 0;
+  let extracts = 0;
+  let payload = archive;
+  const calls: Array<{ cmd: string; args: string[] }> = [];
+  const opts = {
+    soldrPath: path.join(root, "bin", "soldr"),
+    actionRoot: root,
+    enabled: true,
+    strict: true,
+    log: () => {},
+    env,
+    execFn: makeExec(calls, { managed_version: "1.11.2", pinned_present: false }),
+    digestFn: async () => { requests++; return digest; },
+    downloadFn: async () => {
+      requests++;
+      const file = path.join(fs.mkdtempSync(path.join(root, "archive-")), "file.tar.gz");
+      fs.writeFileSync(file, payload);
+      return file;
+    },
+    extractFn: async (_archive: string, dir: string) => {
+      extracts++;
+      writeFakeZccacheDir(dir, target.binaryExt);
+    },
+  };
+  payload = "tampered fixture";
+  await assert.rejects(() => seedZccache(opts), /SHA-256 mismatch/);
+  assert.equal(extracts, 0);
+  assert.deepEqual(fs.readdirSync(path.join(env.SOLDR_EXTRACT_CACHE_DIR, "v1")), []);
+  payload = archive;
+  requests = 0;
+  await seedZccache(opts);
+  const first = [requests, extracts];
+  assert.deepEqual(first, [2, 1]);
+  await seedZccache(opts);
+  assert.deepEqual([requests, extracts], first);
+  const installs = calls.filter(({ args }) => args[0] === "install-zccache" && !args.includes("--status"));
+  assert.equal(installs.length, 2);
+  assert.equal(installs[0]?.args[1], installs[1]?.args[1]);
+  assert.match(installs[0]?.args[1] ?? "", /\/v1\/[a-f0-9]{64}\/tree$/);
 });

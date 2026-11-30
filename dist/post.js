@@ -51593,8 +51593,11 @@ const fs = __importStar(__nccwpck_require__(51455));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
 const node_crypto_1 = __nccwpck_require__(77598);
+const core = __importStar(__nccwpck_require__(37484));
 const io = __importStar(__nccwpck_require__(94994));
 const tc = __importStar(__nccwpck_require__(33472));
+const cache_encrypt_js_1 = __nccwpck_require__(67173);
+const extract_cache_js_1 = __nccwpck_require__(67541);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const download_mirror_js_1 = __nccwpck_require__(69640);
 const run_pipe_js_1 = __nccwpck_require__(35791);
@@ -51865,51 +51868,76 @@ async function saveCargoRegistryArchive(input) {
 }
 async function restoreCargoRegistryArchive(input) {
     const started = Date.now();
+    const root = (0, extract_cache_js_1.extractCacheRoot)(input.env);
+    const registry = path.join(input.cargoHome, "registry");
+    const restore = async (archive, format, destination, extract) => {
+        // Encrypted archive contents must stay in the job's own cache.
+        if (!root || await (0, cache_encrypt_js_1.isEncryptedArchive)(archive))
+            return extract(destination);
+        const sha256 = await (0, extract_cache_js_1.archiveSha256)(archive);
+        let result = {};
+        const payload = path.basename(destination);
+        return (0, extract_cache_js_1.withExtractedTree)({
+            root, sha256, extractor: `setup-soldr-registry-${format}/1`, fallback: destination, warn: core.warning,
+            extract: async (directory) => {
+                result = await extract(directory === destination ? directory : path.join(directory, payload));
+            },
+            use: (tree, stamp) => {
+                if (!stamp)
+                    return result;
+                // An empty legacy restore is treated as a miss by the caller.
+                if (stamp.files)
+                    (0, extract_cache_js_1.copyWritableTree)(path.join(tree, payload), destination);
+                return { restoredBytes: stamp.bytes, restoredFiles: stamp.files };
+            },
+        });
+    };
+    const { registryArchivePath, extrasArchivePath } = input.plan;
     if (input.plan.format === "legacy-v1") {
-        const result = await (0, cache_compress_js_1.decompressCache)({
-            archivePath: input.plan.registryArchivePath,
-            targetDir: path.join(input.cargoHome, "registry"),
-            cacheKey: input.cacheKey,
-            debug: input.debug,
-            log: input.log,
+        const archiveBytes = (await fs.stat(registryArchivePath)).size;
+        const result = await restore(registryArchivePath, "legacy-v1", registry, async (directory) => {
+            const unpacked = await (0, cache_compress_js_1.decompressCache)({
+                archivePath: registryArchivePath,
+                targetDir: directory,
+                cacheKey: input.cacheKey,
+                debug: input.debug,
+                log: input.log,
+            });
+            return { restoredBytes: unpacked.inflatedBytes, restoredFiles: unpacked.fileCount };
         });
         return {
-            used: true,
-            codecPath: "legacy-v1",
-            archiveBytes: result.archiveBytes,
-            restoredBytes: result.inflatedBytes,
-            restoredFiles: result.fileCount,
+            used: true, codecPath: "legacy-v1", archiveBytes,
+            restoredBytes: result.restoredBytes ?? 0, restoredFiles: result.restoredFiles ?? 0,
             durationMs: Date.now() - started,
         };
     }
     if (!(0, soldr_load_shim_js_1.semverGte)(input.soldrVersion, soldr_load_shim_js_1.MIN_SOLDR_VERSION_FOR_SAVE_ROUNDTRIP)) {
         return { used: false, codecPath: "unsupported", archiveBytes: 0, restoredBytes: 0, restoredFiles: 0, durationMs: 0 };
     }
-    const registryRestore = input.operations?.restoreRegistry
-        ? await input.operations.restoreRegistry(input.plan.registryArchivePath, path.join(input.cargoHome, "registry"))
-        : await (0, soldr_load_shim_js_1.tryLoadViaSoldr)({
-            archivePath: input.plan.registryArchivePath,
-            targetDir: path.join(input.cargoHome, "registry"),
-            soldrPath: input.soldrPath,
-            soldrVersion: input.soldrVersion,
-            autoDefenderExclude: input.autoDefenderExclude,
-            debug: input.debug,
-            log: input.log,
+    const registryRestore = await restore(registryArchivePath, "soldr-v2", registry, async (targetDir) => {
+        const result = input.operations?.restoreRegistry
+            ? await input.operations.restoreRegistry(registryArchivePath, targetDir)
+            : await (0, soldr_load_shim_js_1.tryLoadViaSoldr)({
+                archivePath: registryArchivePath, targetDir, soldrPath: input.soldrPath,
+                soldrVersion: input.soldrVersion, autoDefenderExclude: input.autoDefenderExclude, debug: input.debug, log: input.log,
+            });
+        if (!result.used)
+            throw new Error("Soldr v2 cargo-registry archive is corrupt or incompatible");
+        const files = result.restoredFiles;
+        if (typeof files !== "number" || !Number.isInteger(files) || files <= 0) {
+            throw new Error("Soldr v2 cargo-registry archive is unusable: restore reported no files");
+        }
+        return result;
+    });
+    const restoredFiles = registryRestore.restoredFiles ?? 0;
+    if (await exists(extrasArchivePath)) {
+        await restore(extrasArchivePath, "extras-v1", input.cargoHome, async (directory) => {
+            if (input.operations?.restoreExtras)
+                await input.operations.restoreExtras(directory, extrasArchivePath);
+            else
+                await extractCargoRegistryExtrasArchive(directory, extrasArchivePath);
+            return {};
         });
-    if (!registryRestore.used) {
-        throw new Error("Soldr v2 cargo-registry archive is corrupt or incompatible");
-    }
-    const restoredFiles = registryRestore.restoredFiles;
-    if (typeof restoredFiles !== "number" || !Number.isInteger(restoredFiles) || restoredFiles <= 0) {
-        throw new Error("Soldr v2 cargo-registry archive is unusable: restore reported no files");
-    }
-    if (await exists(input.plan.extrasArchivePath)) {
-        if (input.operations?.restoreExtras) {
-            await input.operations.restoreExtras(input.cargoHome, input.plan.extrasArchivePath);
-        }
-        else {
-            await extractCargoRegistryExtrasArchive(input.cargoHome, input.plan.extrasArchivePath);
-        }
     }
     const registryBytes = (await fs.stat(input.plan.registryArchivePath)).size;
     const extrasBytes = await exists(input.plan.extrasArchivePath)
@@ -54851,11 +54879,15 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports._internal = exports.DOWNLOAD_RETRY_BUDGET_MS = exports.DOWNLOAD_ATTEMPTS = void 0;
 exports.probeReleaseWithoutApi = probeReleaseWithoutApi;
 exports.installedSoldrReleaseIsUsable = installedSoldrReleaseIsUsable;
+exports.releaseTreeExtractor = releaseTreeExtractor;
 exports.extractBinary = extractBinary;
+exports.findFile = findFile;
 exports.cargoChefForSourceBuild = cargoChefForSourceBuild;
 exports.isRetryableDownloadError = isRetryableDownloadError;
 exports.downloadWithHeaders = downloadWithHeaders;
 exports.forgeNodeCacheRoot = forgeNodeCacheRoot;
+exports.restoreNodeArchive = restoreNodeArchive;
+exports.publishNodeArchive = publishNodeArchive;
 exports.downloadReleaseAsset = downloadReleaseAsset;
 exports.ensureSoldr = ensureSoldr;
 const fs = __importStar(__nccwpck_require__(73024));
@@ -54872,6 +54904,7 @@ const github_api_js_1 = __nccwpck_require__(33757);
 const verify_soldr_js_1 = __nccwpck_require__(82947);
 const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(66820);
 const download_mirror_js_1 = __nccwpck_require__(69640);
+const extract_cache_js_1 = __nccwpck_require__(67541);
 const CARGO_CHEF_VERSION_BY_SOLDR = {
     "0.9.0": "0.1.73",
     "0.9.1": "0.1.73",
@@ -55215,11 +55248,9 @@ function selectReleaseAsset(release, target, includeDigest = false) {
             if (typeof url !== "string")
                 continue;
             const candidate = { name, url, archiveExt: ext, source: "github-release" };
-            if (includeDigest && typeof a["digest"] === "string") {
-                const digest = /^sha256:([a-f0-9]{64})$/i.exec(a["digest"]);
-                if (digest?.[1])
-                    candidate.expectedSha256 = digest[1].toLowerCase();
-            }
+            const digest = includeDigest ? (0, extract_cache_js_1.parseAssetDigest)(a["digest"]) : undefined;
+            if (digest)
+                candidate.expectedSha256 = digest;
             if (exactName && name === exactName)
                 return candidate;
             fallback ??= candidate;
@@ -55352,6 +55383,9 @@ function prepareZipArchivePath(archivePath, archiveExt) {
     const zipPath = `${archivePath}.zip`;
     fs.copyFileSync(archivePath, zipPath);
     return zipPath;
+}
+function releaseTreeExtractor(extension) {
+    return `setup-soldr-${extension}/1`;
 }
 async function extractBinary(archivePath, archiveExt, binaryName, outDir) {
     fs.mkdirSync(outDir, { recursive: true });
@@ -55827,6 +55861,16 @@ function forgeNodeCacheRoot(env) {
         return path.join(root, "setup-soldr");
     }
 }
+function pinnedReleaseAsset(root, repo, tag, target) {
+    for (const archiveExt of ["tar.zst", "tar.gz", "zip"]) {
+        const name = `soldr-${tag}-${target}.${archiveExt}`;
+        const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
+        const expectedSha256 = (0, extract_cache_js_1.releaseDigest)(root, url);
+        if (expectedSha256)
+            return { name, url, archiveExt, expectedSha256, source: "github-release" };
+    }
+    return null;
+}
 async function releaseChecksum(repo, tag, filename) {
     const manifest = `soldr-${tag}-SHA256SUMS.txt`;
     const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${manifest}`;
@@ -56104,37 +56148,85 @@ async function ensureSoldr(opts) {
         }
     }
     log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
-    const release = await fetchRelease(repo, resolvedVersion, githubToken, target, Boolean(nodeCacheRoot));
-    const tagName = typeof release["tag_name"] === "string" ? release["tag_name"] : resolvedVersion;
-    if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
-        throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
-    }
-    const releaseAsset = selectReleaseAsset(release, target, Boolean(nodeCacheRoot));
-    if (nodeCacheRoot && releaseAsset && !releaseAsset.expectedSha256 && tagName) {
-        releaseAsset.expectedSha256 = await releaseChecksum(repo, tagName, releaseAsset.name);
+    const treeRoot = (0, extract_cache_js_1.extractCacheRoot)();
+    // Cache tag-to-digest pins only for exact official releases.
+    const pinRoot = treeRoot && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;
+    let tagName = resolvedVersion.startsWith("v") ? resolvedVersion : `v${resolvedVersion}`;
+    let releaseAsset = pinRoot && resolvedVersion ? pinnedReleaseAsset(pinRoot, repo, tagName, target) : null;
+    if (!releaseAsset) {
+        const preferDigest = Boolean(nodeCacheRoot || treeRoot);
+        const release = await fetchRelease(repo, resolvedVersion, githubToken, target, preferDigest);
+        tagName = typeof release["tag_name"] === "string" ? release["tag_name"] : resolvedVersion;
+        if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
+            throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
+        }
+        releaseAsset = selectReleaseAsset(release, target, preferDigest);
+        if (preferDigest && releaseAsset && !releaseAsset.expectedSha256 && tagName) {
+            releaseAsset.expectedSha256 = await releaseChecksum(repo, tagName, releaseAsset.name);
+        }
     }
     let asset;
-    let assetName;
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-release-"));
     try {
-        const downloaded = await downloadReleaseAsset({
+        const fallback = path.join(tmp, "extract");
+        const download = () => downloadReleaseAsset({
             asset: releaseAsset, version: tagName, target, repo,
             directory: tmp, githubToken, log: core.info, nodeCacheRoot,
         });
-        asset = downloaded.asset;
-        assetName = asset.name;
-        const archivePath = downloaded.archivePath;
-        const archiveExt = asset.archiveExt;
-        const extractDir = path.join(tmp, "extract");
-        const sourceBinary = await extractBinary(archivePath, archiveExt, binaryName, extractDir);
-        clearBundledReleasePayload(installDir, binaryName);
-        fs.copyFileSync(sourceBinary, binaryPath);
-        if (process.platform !== "win32") {
-            fs.chmodSync(binaryPath, 0o755);
+        const install = (selected, tree, fromCache = false) => {
+            const sourceBinary = findFile(tree, binaryName);
+            if (!sourceBinary)
+                throw new Error(`downloaded archive did not contain ${binaryName}`);
+            clearBundledReleasePayload(installDir, binaryName);
+            fs.copyFileSync(sourceBinary, binaryPath);
+            if (process.platform !== "win32")
+                fs.chmodSync(binaryPath, 0o755);
+            if (selected.source === "pypi-wheel")
+                return [ensureMulticallRuntimeAlias(installDir, binaryName)];
+            const copied = copyBundledReleasePayload(tree, installDir, binaryName);
+            if (fromCache && copied.includes("manifest.json"))
+                fs.chmodSync(path.join(installDir, "manifest.json"), 0o644);
+            return copied;
+        };
+        let copied;
+        let alternate;
+        const switchedSource = new Error("release download switched source");
+        if (treeRoot && releaseAsset?.expectedSha256) {
+            const selected = releaseAsset;
+            const sha256 = releaseAsset.expectedSha256;
+            try {
+                copied = await (0, extract_cache_js_1.withExtractedTree)({
+                    root: treeRoot, sha256, extractor: releaseTreeExtractor(selected.archiveExt), fallback, warn: core.warning,
+                    extract: async (dir) => {
+                        const downloaded = await download();
+                        if (downloaded.asset !== selected) {
+                            alternate = downloaded;
+                            throw switchedSource;
+                        }
+                        await extractBinary(downloaded.archivePath, selected.archiveExt, binaryName, dir);
+                    },
+                    use: (tree, stamp) => {
+                        const installed = install(selected, tree, Boolean(stamp));
+                        if (stamp && pinRoot && resolvedVersion)
+                            (0, extract_cache_js_1.rememberReleaseDigest)(pinRoot, selected.url, sha256);
+                        return installed;
+                    },
+                });
+            }
+            catch (error) {
+                if (error !== switchedSource)
+                    throw error;
+            }
         }
-        const copied = asset.source === "pypi-wheel"
-            ? [ensureMulticallRuntimeAlias(installDir, binaryName)]
-            : copyBundledReleasePayload(extractDir, installDir, binaryName);
+        if (copied && releaseAsset) {
+            asset = releaseAsset;
+        }
+        else {
+            const downloaded = alternate ?? await download();
+            asset = downloaded.asset;
+            await extractBinary(downloaded.archivePath, asset.archiveExt, binaryName, fallback);
+            copied = install(asset, fallback);
+        }
         const cargoChefVersion = asset.source === "pypi-wheel"
             ? bundledCargoChefVersionForSoldr(tagName)
             : null;
@@ -56177,12 +56269,13 @@ async function ensureSoldr(opts) {
         source: asset.source,
         version: tagName,
         target,
-        asset_name: assetName,
+        asset_name: asset.name,
     });
     log(`Installed soldr ${tagName} at ${binaryPath}`);
     core.setOutput("installed_version", tagName);
 }
 exports._internal = {
+    detectTarget,
     fetchRelease,
     installCargoChefSupport,
     downloadReleaseAsset,
@@ -56210,6 +56303,305 @@ exports._internal = {
     verifyDownloadedAsset,
     versionAtLeast,
 };
+
+
+/***/ }),
+
+/***/ 67541:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.extractCacheRoot = extractCacheRoot;
+exports.sharedExtractCachePath = sharedExtractCachePath;
+exports.archiveSha256 = archiveSha256;
+exports.parseAssetDigest = parseAssetDigest;
+exports.copyWritableTree = copyWritableTree;
+exports.withExtractedTree = withExtractedTree;
+exports.releaseDigest = releaseDigest;
+exports.rememberReleaseDigest = rememberReleaseDigest;
+const node_child_process_1 = __nccwpck_require__(31421);
+const node_crypto_1 = __nccwpck_require__(77598);
+const fs = __importStar(__nccwpck_require__(73024));
+const os = __importStar(__nccwpck_require__(48161));
+const path = __importStar(__nccwpck_require__(76760));
+const DIGEST = /^[0-9a-f]{64}$/;
+function extractCacheRoot(env = process.env) {
+    // Forge nodes are Linux and provide the same flock primitive as soldr.
+    if (process.platform !== "linux")
+        return;
+    const explicit = env["SOLDR_EXTRACT_CACHE_DIR"];
+    if (explicit === "off" || explicit === "0")
+        return;
+    if (explicit)
+        return explicit;
+    if (env["FORGE_NODE_CACHE"] === "1") {
+        return path.join(env["SOLDR_CACHE_DIR"] || path.join(os.homedir(), ".soldr"), "proxy", "trees");
+    }
+}
+function sharedExtractCachePath(env) {
+    if (env["SOLDR_EXTRACT_CACHE_DIR"] || (env["FORGE_NODE_CACHE"] === "1" && env["SOLDR_CACHE_DIR"])) {
+        return extractCacheRoot(env);
+    }
+}
+async function archiveSha256(file) {
+    const hash = (0, node_crypto_1.createHash)("sha256");
+    for await (const chunk of fs.createReadStream(file))
+        hash.update(chunk);
+    return hash.digest("hex");
+}
+function parseAssetDigest(value) {
+    return typeof value === "string" ? /^sha256:([a-f0-9]{64})$/i.exec(value)?.[1]?.toLowerCase() : undefined;
+}
+function* regularFiles(root, relative = "") {
+    for (const name of fs.readdirSync(path.join(root, relative))) {
+        const key = relative ? `${relative}/${name}` : name;
+        const file = path.join(root, key);
+        const stat = fs.lstatSync(file);
+        if (stat.isDirectory())
+            yield* regularFiles(root, key);
+        else if (stat.isFile())
+            yield [key, file, stat];
+        else if (!stat.isSymbolicLink())
+            throw new Error(`unsupported archive member: ${key}`);
+    }
+}
+/** Registry jobs need their own writable files, independent of the shared tree. */
+function copyWritableTree(source, destination) {
+    fs.cpSync(source, destination, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
+    for (const [relative, , stat] of regularFiles(source)) {
+        fs.chmodSync(path.join(destination, relative), stat.mode | 0o200);
+    }
+}
+function sortedRows(rows) {
+    return rows.sort(([left], [right]) => Buffer.compare(Buffer.from(left), Buffer.from(right)));
+}
+function readStamp(entry, profile) {
+    const stampPath = path.join(entry, "stamp.json");
+    const tree = path.join(entry, "tree");
+    if (!fs.lstatSync(entry).isDirectory() || !fs.lstatSync(tree).isDirectory() || !fs.lstatSync(stampPath).isFile()) {
+        throw new Error("invalid tree or stamp type");
+    }
+    const stamp = JSON.parse(fs.readFileSync(stampPath, "utf8"));
+    if (stamp.archive_sha256 !== profile.archive_sha256 || stamp.extractor !== profile.extractor ||
+        stamp.options !== profile.options || !Number.isSafeInteger(stamp.created_at) ||
+        !Number.isSafeInteger(stamp.last_access) || !Array.isArray(stamp.manifest)) {
+        throw new Error("stamp does not match the cache key");
+    }
+    const actual = [];
+    for (const [key, , stat] of regularFiles(tree)) {
+        if (stat.mode & 0o222)
+            throw new Error(`cache file is writable: ${key}`);
+        actual.push([key, stat.size, ""]);
+    }
+    sortedRows(actual);
+    if (stamp.files !== actual.length || stamp.bytes !== actual.reduce((total, [, size]) => total + size, 0) ||
+        stamp.manifest.length !== actual.length || actual.some(([key, size], i) => {
+        const row = stamp.manifest[i];
+        return !Array.isArray(row) || row[0] !== key || row[1] !== size || typeof row[2] !== "string" || !DIGEST.test(row[2]);
+    })) {
+        throw new Error("cache manifest does not match the extracted tree");
+    }
+    return stamp;
+}
+/** Lock the same inode as soldr. The child locks our inherited file description. */
+async function lock(file) {
+    const fd = fs.openSync(file, "a+");
+    try {
+        await new Promise((resolve, reject) => {
+            const child = (0, node_child_process_1.spawn)("flock", ["--exclusive", "--timeout", "600", "3"], {
+                stdio: ["ignore", "ignore", "ignore", fd],
+            });
+            child.once("error", reject);
+            child.once("close", (code) => code === 0 ? resolve() : reject(new Error(`flock exited with ${code}`)));
+        });
+        return () => fs.closeSync(fd);
+    }
+    catch (error) {
+        fs.closeSync(fd);
+        throw error;
+    }
+}
+function writeJson(file, value) {
+    const temporary = path.join(path.dirname(file), `.stamp-${(0, node_crypto_1.randomUUID)()}`);
+    try {
+        fs.writeFileSync(temporary, JSON.stringify(value), { flag: "wx", mode: 0o644 });
+        fs.renameSync(temporary, file);
+    }
+    finally {
+        fs.rmSync(temporary, { force: true });
+    }
+}
+function now() {
+    return Math.floor(Date.now() / 1000);
+}
+async function stampTree(tree, profile) {
+    const manifest = [];
+    for (const [key, file, stat] of regularFiles(tree)) {
+        manifest.push([key, stat.size, await archiveSha256(file)]);
+        fs.chmodSync(file, stat.mode & ~0o222);
+    }
+    const time = now();
+    return {
+        ...profile, bytes: manifest.reduce((total, [, size]) => total + size, 0), files: manifest.length,
+        manifest: sortedRows(manifest), created_at: time, last_access: time,
+    };
+}
+async function recordStats(root, update) {
+    try {
+        const release = await lock(path.join(root, "locks", "stats.lock"));
+        try {
+            const file = path.join(root, "stats.json");
+            let stats = {};
+            try {
+                stats = JSON.parse(fs.readFileSync(file, "utf8"));
+            }
+            catch { /* missing stats */ }
+            for (const [key, amount] of Object.entries(update))
+                stats[key] = (Number(stats[key]) || 0) + amount;
+            writeJson(file, stats);
+        }
+        finally {
+            release();
+        }
+    }
+    catch {
+        // Statistics are advisory.
+    }
+}
+/** The caller verifies the archive inside extract. A hit never invokes extract. */
+async function withExtractedTree(input) {
+    const { root, sha256, extractor, extract, use, warn } = input;
+    const fallback = async () => {
+        await extract(input.fallback);
+        return use(input.fallback);
+    };
+    if (!root || !sha256 || !DIGEST.test(sha256))
+        return fallback();
+    const options = input.options ?? "";
+    const profile = { archive_sha256: sha256, extractor, options };
+    const key = (0, node_crypto_1.createHash)("sha256").update(`${sha256}\n${extractor}\n${options}`).digest("hex");
+    const entry = path.join(root, "v1", key);
+    const tmp = path.join(root, "tmp");
+    let release;
+    try {
+        for (const directory of ["v1", "tmp", "locks"])
+            fs.mkdirSync(path.join(root, directory), { recursive: true });
+        release = await lock(path.join(root, "locks", `${key}.lock`));
+    }
+    catch (error) {
+        warn(`soldr: extracted-tree cache unavailable at ${root}: ${String(error)}`);
+        return fallback();
+    }
+    try {
+        if (fs.lstatSync(entry, { throwIfNoEntry: false })) {
+            let stamp;
+            try {
+                stamp = readStamp(entry, profile);
+            }
+            catch (error) {
+                warn(`soldr: quarantining corrupt extracted tree ${entry}: ${String(error)}`);
+                const quarantine = fs.mkdtempSync(path.join(tmp, "quarantine-"));
+                try {
+                    fs.renameSync(entry, path.join(quarantine, "entry"));
+                }
+                finally {
+                    fs.rmSync(quarantine, { recursive: true, force: true });
+                }
+                await recordStats(root, { quarantined: 1 });
+            }
+            if (stamp) {
+                const result = await use(path.join(entry, "tree"), stamp);
+                stamp.last_access = Math.max(stamp.last_access, now());
+                writeJson(path.join(entry, "stamp.json"), stamp);
+                await recordStats(root, { extract_hits: 1, bytes_materialized: stamp.bytes });
+                return result;
+            }
+        }
+        const staging = fs.mkdtempSync(path.join(tmp, "tree-"));
+        try {
+            const tree = path.join(staging, "tree");
+            fs.mkdirSync(tree);
+            await extract(tree);
+            const stamp = await stampTree(tree, profile);
+            writeJson(path.join(staging, "stamp.json"), stamp);
+            fs.chmodSync(staging, 0o755);
+            try {
+                fs.renameSync(staging, entry);
+            }
+            catch (error) {
+                warn(`soldr: could not publish extracted tree ${entry}: ${String(error)}`);
+                return await use(tree, stamp);
+            }
+            const result = await use(path.join(entry, "tree"), stamp);
+            await recordStats(root, { extract_misses: 1, bytes_materialized: stamp.bytes });
+            return result;
+        }
+        finally {
+            fs.rmSync(staging, { recursive: true, force: true });
+        }
+    }
+    finally {
+        release();
+    }
+}
+// Exact public releases need a digest before looking up their v1 entry.
+function releaseDigest(root, asset) {
+    const file = releaseDigestPath(root, asset);
+    try {
+        if (!fs.lstatSync(file).isFile())
+            return;
+        const digest = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (typeof digest === "string" && DIGEST.test(digest))
+            return digest;
+    }
+    catch { /* no cached pin */ }
+}
+function releaseDigestPath(root, asset) {
+    return path.join(root, "setup-soldr-pins", (0, node_crypto_1.createHash)("sha256").update(asset).digest("hex"));
+}
+function rememberReleaseDigest(root, asset, digest) {
+    try {
+        const file = releaseDigestPath(root, asset);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        writeJson(file, digest);
+    }
+    catch { /* The tree stays usable when release metadata is fetched again. */ }
+}
 
 
 /***/ }),

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import { ForgeNodeCache } from "../src/lib/forge-node-cache.js";
 
 import {
   cargoRegistryArchiveFormat,
@@ -262,4 +263,63 @@ test("#475 v2 restore rejects missing or zero authoritative file reports before 
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test("Forge registry seed reuses the extracted tree and restores writable copies", { skip: process.platform !== "linux" }, async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "registry-tree-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const env = {
+    SOLDR_EXTRACT_CACHE_DIR: path.join(root, "trees"),
+    FORGE_NODE_CACHE: "1",
+    CARGO_HOME: path.join(root, "node-cargo"),
+  };
+  await fs.mkdir(env.CARGO_HOME);
+  const plan = planCargoRegistryArchive({
+    format: "soldr-v2", cargoHome: root, runnerTemp: root,
+  });
+  let requests = 0;
+  let extracts = 0;
+  const fetchSeed = async () => {
+    const state = new Map<string, string>();
+    const cache = new ForgeNodeCache(env, {
+      get: (key) => state.get(key) ?? "",
+      set: (key, value) => { state.set(key, value); },
+    });
+    assert.equal(await cache.restore({
+      layer: "cargo-registry-cache", paths: plan.restorePaths, key: "registry",
+      restore: async (paths) => {
+        requests++;
+        const file = paths[0]!;
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, "registry archive");
+        return "registry";
+      },
+    }), "registry");
+    cache.finish(true);
+  };
+  const restore = (cargoHome: string, cacheEnv: NodeJS.ProcessEnv = env) => restoreCargoRegistryArchive({
+    plan, cargoHome, soldrPath: "soldr", soldrVersion: "99.0.0", cacheKey: "registry",
+    env: cacheEnv,
+    operations: {
+      restoreRegistry: async (_archive, destination) => {
+        extracts++;
+        await fs.mkdir(destination, { recursive: true });
+        await fs.writeFile(path.join(destination, "crate"), "fixture");
+        return { used: true, restoredFiles: 1, restoredBytes: 7 };
+      },
+    },
+  });
+  const first = path.join(root, "first");
+  const second = path.join(root, "second");
+  await fetchSeed();
+  await restore(first);
+  await fs.writeFile(path.join(first, "registry", "crate"), "job edit");
+  await fs.rm(plan.registryArchivePath);
+  await fetchSeed();
+  assert.equal((await restore(second)).restoredFiles, 1);
+  assert.equal(requests, 1);
+  assert.equal(await fs.readFile(path.join(second, "registry", "crate"), "utf8"), "fixture");
+  assert.equal(extracts, 1);
+  await restore(path.join(root, "hosted"), { SOLDR_EXTRACT_CACHE_DIR: "off" });
+  assert.equal(extracts, 2);
 });
