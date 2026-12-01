@@ -669,7 +669,8 @@ export async function resolveSetup(
   const cacheRoot = requestedCacheDir
     ? resolveAbsolute(requestedCacheDir, env)
     : path.resolve(path.join(scopeRoot(runnerTemp, scope), "setup-soldr"));
-  const soldrRoot = path.join(path.dirname(cacheRoot), `${path.basename(cacheRoot)}-soldr`);
+  const defaultSoldrRoot = path.join(path.dirname(cacheRoot), `${path.basename(cacheRoot)}-soldr`);
+  const soldrRoot = nodeSoldrRoot ?? defaultSoldrRoot;
   const cargoHomeInput = nodeCargoHome ?? (env["CARGO_HOME"] ?? "").trim();
   const cargoHome = cargoHomeInput
     ? resolveAbsolute(cargoHomeInput, env)
@@ -677,7 +678,7 @@ export async function resolveSetup(
   const binDir = path.join(cacheRoot, "bin");
   const setupCachePath = cacheRoot;
   const soldrBinCachePath = path.join(soldrRoot, "bin");
-  const defaultZccacheDir = path.join(soldrRoot, "cache", "zccache");
+  const defaultZccacheDir = path.join(defaultSoldrRoot, "cache", "zccache");
   const zccacheCacheDir = nodeZccacheDir && path.basename(nodeZccacheDir) !== "zccache"
     ? path.join(nodeZccacheDir, "zccache")
     : nodeZccacheDir ?? defaultZccacheDir;
@@ -728,7 +729,7 @@ export async function resolveSetup(
     log(`${TOOLCHAIN_LOWER_ENV}=${lowerDir} has no stamped toolchain for ${toolchain.channel}; installing normally`);
   }
   if (providedToolchain) {
-    rustupHome = path.join(soldrRoot, "rustup-overlay");
+    rustupHome = path.join(defaultSoldrRoot, "rustup-overlay");
     rustupStrategy = "explicit";
     prepareToolchainOverlay(rustupHome, providedToolchain);
     log(`${TOOLCHAIN_LOWER_ENV}: provided toolchain ${providedToolchain.name}; RUSTUP_HOME overlay ${rustupHome}`);
@@ -1516,7 +1517,7 @@ export async function resolveSetup(
     setEnv("NEXTEST_TEST_THREADS", env["NEXTEST_TEST_THREADS"]?.trim() || "1");
     setEnv("SETUP_SOLDR_CI_TESTS", "true");
   }
-  setEnv("SOLDR_CACHE_DIR", nodeSoldrRoot ?? soldrRoot);
+  setEnv("SOLDR_CACHE_DIR", soldrRoot);
   if (scope) setEnv(SCOPE_ENV, scope);
   setEnv("CARGO_HOME", cargoHome);
   setEnv("RUSTUP_HOME", rustupHome);

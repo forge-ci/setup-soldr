@@ -103,6 +103,26 @@ test("Dylint mode delegates preparation to Soldr and exports managed tool direct
   assert.deepEqual(added, paths);
 });
 
+test("#743/#744: prepareDylint passes soldrRoot as SOLDR_CACHE_DIR to soldr dylint prepare", async () => {
+  const seenCacheDirs: Array<string | undefined> = [];
+  await prepareDylint({
+    enabled: true,
+    soldrPath: "/tools/soldr",
+    soldrRoot: "/opt/forge-cache/soldr",
+    workspace: "/workspace",
+    cargoDylintVersion: "6.2.0",
+    dylintLinkVersion: "6.2.0",
+    crossTargets: ["x86_64-pc-windows-msvc"],
+    execCommand: async (_command, _args, options) => {
+      seenCacheDirs.push(options.env["SOLDR_CACHE_DIR"]);
+      return 0;
+    },
+    exists: () => true,
+    addPath: () => undefined,
+  });
+  assert.deepEqual(seenCacheDirs, ["/opt/forge-cache/soldr", "/opt/forge-cache/soldr"]);
+});
+
 test("Dylint mode fails closed when setup pins do not match Soldr's materialized tools", async () => {
   await assert.rejects(
     () =>

@@ -51,12 +51,14 @@ export async function prepareDylint(options: PrepareDylintOptions): Promise<stri
   if (!options.enabled) return [];
 
   const run = options.execCommand ?? exec.exec;
+  const childEnv = {
+    ...processEnvironment(),
+    SOLDR_CACHE_DIR: options.soldrRoot,
+    SOLDR_FORCE_MANAGED_CARGO_SUBCOMMANDS: "1",
+  };
   const code = await run(options.soldrPath, ["dylint", "prepare"], {
     cwd: options.workspace,
-    env: {
-      ...processEnvironment(),
-      SOLDR_FORCE_MANAGED_CARGO_SUBCOMMANDS: "1",
-    },
+    env: childEnv,
     ignoreReturnCode: true,
   });
   if (code !== 0) {
@@ -66,10 +68,7 @@ export async function prepareDylint(options: PrepareDylintOptions): Promise<stri
   for (const target of options.crossTargets ?? []) {
     const crossCode = await run(options.soldrPath, ["dylint", "prepare", "--target", target], {
       cwd: options.workspace,
-      env: {
-        ...processEnvironment(),
-        SOLDR_FORCE_MANAGED_CARGO_SUBCOMMANDS: "1",
-      },
+      env: childEnv,
       ignoreReturnCode: true,
     });
     if (crossCode !== 0) {

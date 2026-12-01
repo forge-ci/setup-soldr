@@ -18,6 +18,7 @@ import {
 } from "../src/lib/resolve-setup.js";
 import { createLogger } from "../src/lib/log-utils.js";
 import { supportsLayeredCookCache } from "../src/lib/cook-cache.js";
+import { prepareDylint } from "../src/lib/prepare-dylint.js";
 import type { ActionContext, RawInputs, ResolveResult } from "../src/lib/types.js";
 
 const tmpDirs: string[] = [];
@@ -172,6 +173,8 @@ test("#743: FORGE_NODE_CACHE=1 takes precedence over persistentRoot for shared r
     ...nodeRoots,
   });
   assert.equal(result.persistentRoot, persistentRoot);
+  assert.equal(result.soldrRoot, nodeRoots.SOLDR_CACHE_DIR);
+  assert.equal(result.soldrBinCachePath, path.join(nodeRoots.SOLDR_CACHE_DIR, "bin"));
   assert.equal(result.cargoHome, nodeRoots.CARGO_HOME);
   assert.equal(result.rustupHome, nodeRoots.RUSTUP_HOME);
   assert.equal(result.rustupStrategy, "explicit");
@@ -345,10 +348,77 @@ test("#743: stamped SOLDR_TOOLCHAIN_LOWER still wins over node RUSTUP_HOME while
     INPUT_TOOLCHAIN: "1.88.0",
   });
   assert.equal(result.providedToolchain?.name, "1.88.0-x86_64-unknown-linux-gnu");
-  assert.equal(result.rustupHome, path.join(result.soldrRoot, "rustup-overlay"));
+  assert.equal(result.rustupHome, path.join(persistentRoot, "setup-soldr-soldr", "rustup-overlay"));
+  assert.equal(result.soldrRoot, path.join(mountRoot, "soldr"));
+  assert.equal(result.soldrBinCachePath, path.join(mountRoot, "soldr", "bin"));
   assert.equal(result.cargoHome, path.join(mountRoot, "cargo"));
   assert.equal(result.envExports["SOLDR_CACHE_DIR"], path.join(mountRoot, "soldr"));
   assert.equal(result.envExports["ZCCACHE_CACHE_DIR"], path.join(mountRoot, "zccache"));
+});
+
+test("#743/#744: prepareDylint uses host-shared nodeSoldrRoot when FORGE_NODE_CACHE=1 and persistentRoot are both set", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-744-dylint-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  const nodeRoots = {
+    SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+    ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+    CARGO_HOME: path.join(mountRoot, "cargo"),
+    RUSTUP_HOME: path.join(mountRoot, "rustup"),
+  };
+  for (const dir of Object.values(nodeRoots)) fs.mkdirSync(dir, { recursive: true });
+  const resolveNightly = async () => ({
+    channel: "nightly-2026-03-26",
+    rustVersion: "1.96.0-nightly",
+    rustcRelease: "1.96.0-nightly",
+    rustcCommitHash: "abcdef0123456789",
+  });
+  const { result } = await run({}, {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+    INPUT_DYLINT: "true",
+    "INPUT_DYLINT-TOOLCHAIN": "nightly-2026-03-26",
+    ...nodeRoots,
+  }, undefined, resolveNightly);
+
+  assert.equal(result.soldrRoot, nodeRoots.SOLDR_CACHE_DIR);
+  assert.equal(result.soldrBinCachePath, path.join(nodeRoots.SOLDR_CACHE_DIR, "bin"));
+
+  const addedPaths: string[] = [];
+  const exe = process.platform === "win32" ? ".exe" : "";
+  const dirs = await prepareDylint({
+    enabled: result.dylintCache.cacheIdentity !== "",
+    soldrPath: result.soldrPath,
+    soldrRoot: result.soldrRoot,
+    workspace: result.workspace,
+    cargoDylintVersion: result.dylintCache.cargoDylintVersion,
+    dylintLinkVersion: result.dylintCache.dylintLinkVersion,
+    crossTargets: result.dylintCache.crossTargets,
+    execCommand: async (_cmd, _args, opts) => {
+      // Simulate real `soldr dylint prepare` writing tools into SOLDR_CACHE_DIR/bin.
+      const cacheDir = opts.env["SOLDR_CACHE_DIR"] ?? result.envExports["SOLDR_CACHE_DIR"]!;
+      for (const [tool, ver] of [
+        ["cargo-dylint", result.dylintCache.cargoDylintVersion],
+        ["dylint-link", result.dylintCache.dylintLinkVersion],
+      ] as const) {
+        const dir = path.join(cacheDir, "bin", `${tool}-${ver}`);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${tool}${exe}`), "#!/bin/sh\n");
+      }
+      return 0;
+    },
+    addPath: (dir) => addedPaths.push(dir),
+  });
+
+  const expected = [
+    path.join(nodeRoots.SOLDR_CACHE_DIR, "bin", `cargo-dylint-${result.dylintCache.cargoDylintVersion}`),
+    path.join(nodeRoots.SOLDR_CACHE_DIR, "bin", `dylint-link-${result.dylintCache.dylintLinkVersion}`),
+  ];
+  assert.deepEqual(dirs, expected);
+  assert.deepEqual(addedPaths, expected);
+  assert.equal(fs.existsSync(path.join(persistentRoot, "setup-soldr-soldr", "bin", `cargo-dylint-${result.dylintCache.cargoDylintVersion}`)), false);
 });
 
 // --- pruning inputs ---
