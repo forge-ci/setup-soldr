@@ -1,13 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import {
+  checkToolchainReadyOnDisk,
+  ensureRustToolchain,
   provisionForgePublicToolchain,
   rustupProfileMatches,
   shouldRefreshToolchain,
   shouldSkipRefreshForExactHit,
   tryDelegateToSoldrToolchainEnsure,
+  type WarmToolchainIO,
 } from "../src/lib/ensure-rust-toolchain.js";
 import { resolveRustupStrategy } from "../src/lib/resolve-setup.js";
+import type { ResolveResult } from "../src/lib/types.js";
 
 test("rustup profile check recognizes the existing profile", async () => {
   const matches = await rustupProfileMatches("rustup", "minimal", async (command, args) => {
@@ -379,3 +386,310 @@ targets = ["wasm32-unknown-unknown"]
     assert.deepEqual(paths, scenario.hit ? [publicTree + "/bin"] : []);
   });
 }
+
+// --- Warm filesystem readiness fast-path (forge-ci/soldr#4519) ---
+
+function makeWarmToolchainFixture(overrides?: {
+  settingsProfile?: string;
+  defaultHostTriple?: string;
+  toolchainDirName?: string;
+  components?: string[];
+  missingFiles?: string[];
+  nonExecutable?: string[];
+  targetLibs?: Record<string, string[]>;
+  pathTools?: Record<string, string | null>;
+  platform?: NodeJS.Platform;
+  arch?: string;
+}): { rustupHome: string; io: WarmToolchainIO } {
+  const platform = overrides?.platform ?? "linux";
+  const arch = overrides?.arch ?? "x64";
+  const exe = platform === "win32" ? ".exe" : "";
+  const host = overrides?.defaultHostTriple ?? (platform === "win32" ? "x86_64-pc-windows-msvc" : "x86_64-unknown-linux-gnu");
+  const rustupHome = "/opt/forge/soldr/linux-x64-u1001/rustup";
+  const tcDir = path.join(rustupHome, "toolchains", overrides?.toolchainDirName ?? `1.95.0-${host}`);
+  const rustlib = path.join(tcDir, "lib", "rustlib");
+  const missing = new Set(overrides?.missingFiles ?? []);
+  const nonExec = new Set(overrides?.nonExecutable ?? []);
+
+  const registeredComponents = overrides?.components ?? [
+    `cargo-${host}`,
+    `rustc-${host}`,
+    `rust-std-${host}`,
+    `rustfmt-preview-${host}`,
+    `clippy-preview-${host}`,
+    `llvm-tools-preview-${host}`,
+    "rust-src",
+    "rust-std-wasm32-unknown-unknown",
+  ];
+  const files = new Map<string, string>([
+    [
+      path.join(rustupHome, "settings.toml"),
+      [
+        'version = "12"',
+        ...(overrides?.settingsProfile !== undefined ? [`profile = "${overrides.settingsProfile}"`] : ['profile = "minimal"']),
+        ...(overrides?.defaultHostTriple ? [`default_host_triple = "${overrides.defaultHostTriple}"`] : []),
+      ].join("\n") + "\n",
+    ],
+    [path.join(rustlib, "components"), registeredComponents.join("\n") + "\n"],
+    [path.join(tcDir, "bin", `rustc${exe}`), "elf"],
+    [path.join(tcDir, "bin", `cargo${exe}`), "elf"],
+    [path.join(tcDir, "bin", `rustfmt${exe}`), "elf"],
+    [path.join(tcDir, "bin", `clippy-driver${exe}`), "elf"],
+    [path.join(tcDir, "bin", `cargo-clippy${exe}`), "elf"],
+    [path.join(rustlib, "src", "rust", "library", "Cargo.toml"), "[package]\n"],
+  ]);
+  for (const pkg of registeredComponents) {
+    files.set(path.join(rustlib, `manifest-${pkg}`), "file:bin/placeholder\n");
+  }
+  const targetLibs: Record<string, string[]> = overrides?.targetLibs ?? {
+    [host]: ["libcore-abc123.rlib", "libstd-def456.rlib"],
+    "wasm32-unknown-unknown": ["libcore-7890ab.rlib"],
+  };
+  const pathTools: Record<string, string | null> = overrides?.pathTools ?? {
+    cargo: "/home/runner/.cargo/bin/cargo",
+    rustc: "/home/runner/.cargo/bin/rustc",
+  };
+  const norm = (p: string): string => path.normalize(p);
+  const fileMap = new Map([...files.entries()].map(([k, v]) => [norm(k), v]));
+  const missingNorm = new Set([...missing].map(norm));
+  const nonExecNorm = new Set([...nonExec].map(norm));
+
+  const warmIO: WarmToolchainIO = {
+    platform,
+    arch,
+    which: async (cmd) => pathTools[cmd] ?? null,
+    isDir: (p) => norm(p) === norm(tcDir) && !missingNorm.has(norm(tcDir)),
+    isFile: (p) => fileMap.has(norm(p)) && !missingNorm.has(norm(p)),
+    isExecutable: (p) => fileMap.has(norm(p)) && !missingNorm.has(norm(p)) && !nonExecNorm.has(norm(p)),
+    readFile: (p) => {
+      const content = fileMap.get(norm(p));
+      if (content === undefined || missingNorm.has(norm(p))) throw new Error(`ENOENT: ${p}`);
+      return content;
+    },
+    readdir: (p) => {
+      for (const [target, libs] of Object.entries(targetLibs)) {
+        if (norm(p) === norm(path.join(rustlib, target, "lib"))) {
+          return libs;
+        }
+      }
+      throw new Error(`ENOENT: ${p}`);
+    },
+    fileSize: (p) => {
+      const content = fileMap.get(norm(p));
+      if (content === undefined || missingNorm.has(norm(p))) return 0;
+      return Buffer.byteLength(content);
+    },
+  };
+  return { rustupHome, io: warmIO };
+}
+
+test("checkToolchainReadyOnDisk hits for a complete warm pinned toolchain", async () => {
+  const { rustupHome, io } = makeWarmToolchainFixture();
+  const res = await checkToolchainReadyOnDisk(
+    {
+      rustupHome,
+      channel: "1.95.0",
+      profile: "minimal",
+      components: ["rustfmt", "clippy", "rust-src", "llvm-tools-preview"],
+      targets: ["wasm32-unknown-unknown"],
+    },
+    io,
+  );
+  assert.equal(res.ready, true);
+  assert.equal(res.toolchainDir, path.join(rustupHome, "toolchains", "1.95.0-x86_64-unknown-linux-gnu"));
+});
+
+test("checkToolchainReadyOnDisk rejects rolling channels", async () => {
+  const { rustupHome, io } = makeWarmToolchainFixture();
+  for (const channel of ["stable", "nightly", "beta", "stable-x86_64-unknown-linux-gnu"]) {
+    const res = await checkToolchainReadyOnDisk(
+      { rustupHome, channel, profile: "minimal", components: [], targets: [] },
+      io,
+    );
+    assert.equal(res.ready, false);
+    assert.equal(res.reason, "rolling-channel");
+  }
+});
+
+test("checkToolchainReadyOnDisk rejects profile mismatch or missing settings.toml", async () => {
+  const mismatched = makeWarmToolchainFixture({ settingsProfile: "default" });
+  assert.deepEqual(
+    await checkToolchainReadyOnDisk(
+      { rustupHome: mismatched.rustupHome, channel: "1.95.0", profile: "minimal", components: [], targets: [] },
+      mismatched.io,
+    ),
+    { ready: false, reason: "profile-mismatch" },
+  );
+
+  const missingSettings = makeWarmToolchainFixture({
+    missingFiles: ["/opt/forge/soldr/linux-x64-u1001/rustup/settings.toml"],
+  });
+  assert.deepEqual(
+    await checkToolchainReadyOnDisk(
+      { rustupHome: missingSettings.rustupHome, channel: "1.95.0", profile: "minimal", components: [], targets: [] },
+      missingSettings.io,
+    ),
+    { ready: false, reason: "settings-missing" },
+  );
+});
+
+test("checkToolchainReadyOnDisk rejects missing components, binaries, targets, libcore, or PATH proxies", async () => {
+  const host = "x86_64-unknown-linux-gnu";
+  const tcDir = `/opt/forge/soldr/linux-x64-u1001/rustup/toolchains/1.95.0-${host}`;
+
+  const missingComp = makeWarmToolchainFixture({
+    components: [`cargo-${host}`, `rustc-${host}`, `rust-std-${host}`],
+  });
+  assert.equal(
+    (await checkToolchainReadyOnDisk(
+      { rustupHome: missingComp.rustupHome, channel: "1.95.0", profile: "minimal", components: ["rustfmt"], targets: [] },
+      missingComp.io,
+    )).reason,
+    "component-missing:rustfmt",
+  );
+
+  const missingBin = makeWarmToolchainFixture({
+    nonExecutable: [path.join(tcDir, "bin", "rustfmt")],
+  });
+  assert.equal(
+    (await checkToolchainReadyOnDisk(
+      { rustupHome: missingBin.rustupHome, channel: "1.95.0", profile: "minimal", components: ["rustfmt"], targets: [] },
+      missingBin.io,
+    )).reason,
+    "component-payload-missing:rustfmt",
+  );
+
+  const missingTarget = makeWarmToolchainFixture({
+    components: [`cargo-${host}`, `rustc-${host}`, `rust-std-${host}`],
+  });
+  assert.equal(
+    (await checkToolchainReadyOnDisk(
+      { rustupHome: missingTarget.rustupHome, channel: "1.95.0", profile: "minimal", components: [], targets: ["wasm32-unknown-unknown"] },
+      missingTarget.io,
+    )).reason,
+    "target-missing:wasm32-unknown-unknown",
+  );
+
+  const missingLibcore = makeWarmToolchainFixture({
+    targetLibs: {
+      [host]: ["libcore-abc123.rlib"],
+      "wasm32-unknown-unknown": ["liballoc-123.rlib"],
+    },
+  });
+  assert.equal(
+    (await checkToolchainReadyOnDisk(
+      { rustupHome: missingLibcore.rustupHome, channel: "1.95.0", profile: "minimal", components: [], targets: ["wasm32-unknown-unknown"] },
+      missingLibcore.io,
+    )).reason,
+    "target-libcore-missing:wasm32-unknown-unknown",
+  );
+
+  const missingProxy = makeWarmToolchainFixture({
+    pathTools: { cargo: "/home/runner/.cargo/bin/cargo", rustc: null },
+  });
+  assert.equal(
+    (await checkToolchainReadyOnDisk(
+      { rustupHome: missingProxy.rustupHome, channel: "1.95.0", profile: "minimal", components: [], targets: [] },
+      missingProxy.io,
+    )).reason,
+    "path-proxies-missing",
+  );
+});
+
+test("checkToolchainReadyOnDisk supports host-suffixed channel and default_host_triple", async () => {
+  const musl = makeWarmToolchainFixture({
+    defaultHostTriple: "x86_64-unknown-linux-musl",
+    toolchainDirName: "1.95.0-x86_64-unknown-linux-musl",
+  });
+  const res = await checkToolchainReadyOnDisk(
+    {
+      rustupHome: musl.rustupHome,
+      channel: "1.95.0-x86_64-unknown-linux-musl",
+      profile: "minimal",
+      components: ["rustfmt"],
+      targets: [],
+    },
+    musl.io,
+  );
+  assert.equal(res.ready, true);
+});
+
+test("ensureRustToolchain warm fast-path skips rustup and lazy bootstrapSoldr on a ready persistent root", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-warm-fastpath-"));
+  const cargoHome = path.join(root, "cargo");
+  const rustupHome = path.join(root, "rustup");
+  const soldrRoot = path.join(root, "soldr");
+  const host = process.platform === "win32"
+    ? "x86_64-pc-windows-msvc"
+    : process.platform === "darwin"
+      ? `${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`
+      : `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`;
+  const exe = process.platform === "win32" ? ".exe" : "";
+  const tcDir = path.join(rustupHome, "toolchains", `1.95.0-${host}`);
+  const rustlib = path.join(tcDir, "lib", "rustlib");
+
+  fs.mkdirSync(path.join(cargoHome, "bin"), { recursive: true });
+  fs.mkdirSync(path.join(tcDir, "bin"), { recursive: true });
+  fs.mkdirSync(path.join(rustlib, host, "lib"), { recursive: true });
+  fs.writeFileSync(path.join(rustupHome, "settings.toml"), `version = "12"\nprofile = "minimal"\ndefault_host_triple = "${host}"\n`);
+  const pkgs = [`cargo-${host}`, `rustc-${host}`, `rust-std-${host}`, `rustfmt-preview-${host}`];
+  fs.writeFileSync(path.join(rustlib, "components"), pkgs.join("\n") + "\n");
+  for (const pkg of pkgs) {
+    fs.writeFileSync(path.join(rustlib, `manifest-${pkg}`), "file:bin/rustc\n");
+  }
+  fs.writeFileSync(path.join(rustlib, host, "lib", "libcore-deadbeef.rlib"), "rlib");
+  for (const bin of [
+    path.join(tcDir, "bin", `rustc${exe}`),
+    path.join(tcDir, "bin", `cargo${exe}`),
+    path.join(tcDir, "bin", `rustfmt${exe}`),
+    path.join(cargoHome, "bin", `rustc${exe}`),
+    path.join(cargoHome, "bin", `cargo${exe}`),
+  ]) {
+    fs.writeFileSync(bin, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  }
+
+  let bootstrapCalled = false;
+  const prevEnv = {
+    CARGO_HOME: process.env["CARGO_HOME"],
+    RUSTUP_HOME: process.env["RUSTUP_HOME"],
+    RUSTUP_TOOLCHAIN: process.env["RUSTUP_TOOLCHAIN"],
+    PATH: process.env["PATH"],
+  };
+  try {
+    const resolveResult = {
+      enabled: true,
+      persistentRoot: root,
+      cargoHome,
+      rustupHome,
+      soldrRoot,
+      soldrPath: path.join(soldrRoot, "bin", `soldr${exe}`),
+      toolchain: {
+        channel: "1.95.0",
+        cacheChannel: "1.95.0",
+        profile: "minimal",
+        components: ["rustfmt"],
+        targets: [],
+        source: "input",
+        fileHash: "none",
+      },
+    } as unknown as ResolveResult;
+
+    await ensureRustToolchain({
+      resolveResult,
+      setupCacheExactHit: false,
+      getBootstrapSoldr: async () => {
+        bootstrapCalled = true;
+        throw new Error("bootstrapSoldr must not be fetched on warm fast-path hit");
+      },
+      skipVersionSmokeProbe: true,
+    });
+    assert.equal(bootstrapCalled, false);
+    assert.equal(process.env["RUSTUP_TOOLCHAIN"], "1.95.0");
+  } finally {
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -96,6 +96,22 @@ export interface DirProbe {
 }
 
 /**
+ * Shallow directory probe: reads only top-level entry names without walking
+ * the subtree. Used for before-phase snapshots where `persistentLayerStatus`
+ * only compares `exists` and `entries`, avoiding a redundant recursive walk
+ * across multi-gigabyte persistent caches (forge-ci/soldr#4519).
+ */
+export function probeDirEntries(dir: string): DirProbe {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(dir).sort();
+  } catch {
+    return { exists: false, entries: [], bytes: 0, truncated: false };
+  }
+  return { exists: true, entries, bytes: 0, truncated: false };
+}
+
+/**
  * Walk `dir` summing file sizes, bounded by `maxFiles` so a huge cache never
  * stalls the step. `entries` are the top-level names (sorted).
  */

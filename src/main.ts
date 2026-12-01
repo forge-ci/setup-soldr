@@ -33,6 +33,7 @@ import {
   ledgerLayersFromRestores,
   persistentLayerStatus,
   probeDir,
+  probeDirEntries,
   summarizeLedger,
   type DirProbe,
   type LedgerLayer,
@@ -526,7 +527,10 @@ export async function run(): Promise<void> {
     }
     let bootstrap: Promise<string> | undefined;
     ctx.getBootstrapSoldr = () => {
-      const toolCache = nodeCacheRoot ?? (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
+      const toolCache =
+        nodeCacheRoot ??
+        (persistent.root ? path.join(persistent.root, "bootstrap-cache") : undefined) ??
+        (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
       bootstrap ??= ensureBootstrap(ctx.runnerTemp, bootstrapAssetFor(process.platform, process.arch, detectLibc()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim(), ctx.env);
       return bootstrap;
     };
@@ -587,7 +591,7 @@ export async function run(): Promise<void> {
     zccache: result.buildCache.path,
   } as const;
   const ledgerBefore: Record<string, DirProbe> | null = persistent.root
-    ? Object.fromEntries(Object.entries(ledgerDirs).map(([k, d]) => [k, probeDir(d)]))
+    ? Object.fromEntries(Object.entries(ledgerDirs).map(([k, d]) => [k, probeDirEntries(d)]))
     : null;
   // #691: ledger layers a cold root filled read-only from the Actions cache.
   const seededLayers = new Set<keyof typeof ledgerDirs>();
@@ -1768,9 +1772,10 @@ export async function run(): Promise<void> {
       ensureRustToolchain({
         resolveResult: result,
         setupCacheExactHit,
-        bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
+        getBootstrapSoldr: ctx.getBootstrapSoldr,
         forceRepair: forceToolchainRepair,
         reuseNodeToolchain: Boolean(nodeCacheRoot && nodeRustup && result.rustupStrategy === "explicit"),
+        skipVersionSmokeProbe: result.enabled,
       }),
     );
     if (rustupStore) publishRustupToolCache({ rustupHome: result.rustupHome, plan: rustupStore, logger: storeLogger });
@@ -1799,8 +1804,9 @@ export async function run(): Promise<void> {
           reinstall: async () => ensureRustToolchain({
             resolveResult: result,
             setupCacheExactHit: false,
-            bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
+            getBootstrapSoldr: ctx.getBootstrapSoldr,
             forceRepair: true,
+            skipVersionSmokeProbe: result.enabled,
           }),
           verify: async () => verifyRestoredToolchain({
             expectedRelease: result.toolchain.cacheChannel.trim(),
