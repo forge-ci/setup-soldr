@@ -218,7 +218,13 @@ export async function withExtractedTree<T>(input: {
         return result;
       }
     }
-    const staging = fs.mkdtempSync(path.join(tmp, "tree-"));
+    let staging: string;
+    try {
+      staging = fs.mkdtempSync(path.join(tmp, "tree-"));
+    } catch (error) {
+      warn(`soldr: extracted-tree cache unavailable at ${tmp}: ${String(error)}`);
+      return fallback();
+    }
     try {
       const tree = path.join(staging, "tree");
       fs.mkdirSync(tree);
