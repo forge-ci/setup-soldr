@@ -67,7 +67,10 @@ def test_release_lane_has_the_strict_public_interface() -> None:
 def test_release_lane_uses_soldr_capabilities_and_safe_release_arguments() -> None:
     workflow = _load(WORKFLOW_PATH)
     job = workflow["jobs"]["release"]
-    assert job["runs-on"] == "ubuntu-24.04"
+    assert "pool-status" in workflow["jobs"]
+    assert job["needs"] == "pool-status"
+    assert "fromJSON(vars.FORGE_POOL_LABELS)" in str(job["runs-on"])
+    assert "'ubuntu-24.04'" in str(job["runs-on"])
     assert (
         job["outputs"]["prepared-target"]
         == "${{ steps.setup-soldr.outputs.prepared-target }}"
@@ -192,7 +195,9 @@ def test_release_lane_smoke_builds_downloads_and_executes_exact_artifact() -> No
     )
 
     verify = workflow["jobs"]["verify-musl"]
-    assert verify["needs"] == "build-musl"
+    assert verify["needs"] == ["build-musl", "pool-status"]
+    assert "fromJSON(vars.FORGE_POOL_LABELS)" in str(verify["runs-on"])
+    assert "'ubuntu-24.04'" in str(verify["runs-on"])
     download = _step(verify, "Download exact release artifact")
     assert download["uses"] == "actions/download-artifact@v4"
     assert download["with"]["name"] == "${{ needs.build-musl.outputs.artifact-name }}"
@@ -207,7 +212,9 @@ def test_release_lane_smoke_builds_downloads_and_executes_exact_artifact() -> No
     assert "release lane smoke" in script
 
     contract = workflow["jobs"]["windows-msvc-contract"]
-    assert contract["runs-on"] == "ubuntu-24.04"
+    assert contract["needs"] == "pool-status"
+    assert "fromJSON(vars.FORGE_POOL_LABELS)" in str(contract["runs-on"])
+    assert "'ubuntu-24.04'" in str(contract["runs-on"])
     resolve = _step(contract, "Resolve Windows artifact contract")
     assert "scripts/resolve-release-artifacts.py" in resolve["run"]
     assert resolve["env"]["PREPARED_TARGET"] == "x86_64-pc-windows-msvc"

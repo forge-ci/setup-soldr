@@ -109,9 +109,10 @@ def test_toolchain_origin_resolver_carries_the_redirect_contract() -> None:
 def test_install_smoke_runs_every_platform_that_uses_the_default_wheel_fallback() -> (
     None
 ):
-    workflow = (REPO_ROOT / ".github/workflows/setup-soldr-contract.yml").read_text(
-        encoding="utf-8"
-    )
+    import yaml
+
+    workflow_path = REPO_ROOT / ".github/workflows/setup-soldr-contract.yml"
+    workflow = workflow_path.read_text(encoding="utf-8")
 
     for runner in (
         "ubuntu-24.04",
@@ -120,7 +121,11 @@ def test_install_smoke_runs_every_platform_that_uses_the_default_wheel_fallback(
         "windows-11-arm",
     ):
         assert f"- {runner}" in workflow
-    assert "runs-on: ${{ matrix.runner }}" in workflow
+    parsed = yaml.safe_load(workflow)
+    smoke_runs_on = str(parsed["jobs"]["wheel-fallback-smoke"]["runs-on"])
+    assert "matrix.runner == 'ubuntu-24.04'" in smoke_runs_on
+    assert "fromJSON(vars.FORGE_POOL_LABELS)" in smoke_runs_on
+    assert "|| matrix.runner" in smoke_runs_on
     assert "cargo-chef 0.1.73" in workflow
     assert "soldr-daemon --help" in workflow
 
