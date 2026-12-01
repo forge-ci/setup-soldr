@@ -7,8 +7,8 @@ import tempfile
 import urllib.error
 import zipfile
 from email.message import Message
-from typing import Any
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -24,9 +24,14 @@ SHA = "a" * 40
 
 
 def evidence(
-    *, contract=True, canary_status="success", pinned_sha=SHA,
-    canary_path=".github/workflows/ci-minimal.yml", full_job_status="success",
-    contract_repository_id=101, alias_repository_id=101,
+    *,
+    contract=True,
+    canary_status="success",
+    pinned_sha=SHA,
+    canary_path=".github/workflows/ci-minimal.yml",
+    full_job_status="success",
+    contract_repository_id=101,
+    alias_repository_id=101,
 ):
     run = {
         "id": 42,
@@ -36,7 +41,10 @@ def evidence(
         "conclusion": "success",
         "event": "push",
         "path": ".github/workflows/setup-soldr-contract.yml",
-        "repository": {"id": contract_repository_id, "full_name": "forge-ci/setup-soldr"},
+        "repository": {
+            "id": contract_repository_id,
+            "full_name": "forge-ci/setup-soldr",
+        },
         "html_url": "https://github.com/zackees/setup-soldr/actions/runs/42",
     }
     canary = {
@@ -54,8 +62,7 @@ def evidence(
     }
     pin = f"zackees/setup-soldr@{pinned_sha}"
     blob = (
-        f"Download action repository '{pin}' (SHA:{pinned_sha})\n"
-        f"##[group]Run {pin}\n"
+        f"Download action repository '{pin}' (SHA:{pinned_sha})\n##[group]Run {pin}\n"
     ).encode()
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as archive:
@@ -74,8 +81,16 @@ def evidence(
             return {
                 "total_count": 2,
                 "jobs": [
-                    {"name": "CI selected coverage", "status": "completed", "conclusion": "success"},
-                    {"name": "full / Full coverage", "status": "completed", "conclusion": full_job_status},
+                    {
+                        "name": "CI selected coverage",
+                        "status": "completed",
+                        "conclusion": "success",
+                    },
+                    {
+                        "name": "full / Full coverage",
+                        "status": "completed",
+                        "conclusion": full_job_status,
+                    },
                 ],
             }
         if path.endswith("/logs"):
@@ -100,27 +115,39 @@ def evidence(
 )
 def test_bad_evidence_fails_closed(api, error):
     with tempfile.TemporaryDirectory() as runner_temp:
-        with patch.object(promotion, "api", api), patch.object(
-            promotion.subprocess, "check_output", return_value=SHA
-        ), patch.dict(promotion.os.environ, {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"}):
+        with (
+            patch.object(promotion, "api", api),
+            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.dict(
+                promotion.os.environ,
+                {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
+            ),
+        ):
             with pytest.raises(ValueError, match=error):
                 promotion.verify(SHA, "43")
 
 
 @pytest.mark.parametrize("repository_id", ["", "0", "101x", "١٠١"])
 def test_invalid_workflow_repository_identity_fails_closed(repository_id):
-    with patch.object(promotion, "api", evidence()), patch.object(
-        promotion.subprocess, "check_output", return_value=SHA
-    ), patch.dict(promotion.os.environ, {"GITHUB_REPOSITORY_ID": repository_id}):
+    with (
+        patch.object(promotion, "api", evidence()),
+        patch.object(promotion.subprocess, "check_output", return_value=SHA),
+        patch.dict(promotion.os.environ, {"GITHUB_REPOSITORY_ID": repository_id}),
+    ):
         with pytest.raises(ValueError, match="repository"):
             promotion.verify(SHA, "43")
 
 
 def test_exact_sha_success_returns_contract_run():
     with tempfile.TemporaryDirectory() as runner_temp:
-        with patch.object(promotion, "api", evidence()), patch.object(
-            promotion.subprocess, "check_output", return_value=SHA
-        ), patch.dict(promotion.os.environ, {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"}):
+        with (
+            patch.object(promotion, "api", evidence()),
+            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.dict(
+                promotion.os.environ,
+                {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
+            ),
+        ):
             assert promotion.verify(SHA, "43") == 42
             assert Path(runner_temp, "v0-contract-run-id").read_text() == "42"
 
@@ -146,9 +173,14 @@ def test_rerun_canary_reads_every_attempts_logs():
         return result
 
     with tempfile.TemporaryDirectory() as runner_temp:
-        with patch.object(promotion, "api", fake_api), patch.object(
-            promotion.subprocess, "check_output", return_value=SHA
-        ), patch.dict(promotion.os.environ, {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"}):
+        with (
+            patch.object(promotion, "api", fake_api),
+            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.dict(
+                promotion.os.environ,
+                {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
+            ),
+        ):
             assert promotion.verify(SHA, "43") == 42
     assert "FastLED/fbuild/actions/runs/43/attempts/1/logs" in requested
 
@@ -169,11 +201,25 @@ def test_incomplete_archive_read_retries_with_bounded_backoff():
                 raise self.result
             return self.result
 
-    results = iter([http.client.IncompleteRead(b"partial"), http.client.IncompleteRead(b"partial"), b"zip"])
-    with patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}), patch.object(
-        promotion.urllib.request, "urlopen", side_effect=lambda *_args, **_kwargs: Response(next(results))
-    ) as urlopen, patch.object(promotion.time, "sleep") as sleep:
-        assert promotion.api("FastLED/fbuild/actions/runs/43/logs", archive=True) == b"zip"
+    results = iter(
+        [
+            http.client.IncompleteRead(b"partial"),
+            http.client.IncompleteRead(b"partial"),
+            b"zip",
+        ]
+    )
+    with (
+        patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}),
+        patch.object(
+            promotion.urllib.request,
+            "urlopen",
+            side_effect=lambda *_args, **_kwargs: Response(next(results)),
+        ) as urlopen,
+        patch.object(promotion.time, "sleep") as sleep,
+    ):
+        assert (
+            promotion.api("FastLED/fbuild/actions/runs/43/logs", archive=True) == b"zip"
+        )
     assert urlopen.call_count == 3
     assert [call.args[0] for call in sleep.call_args_list] == [1, 2]
 
@@ -189,9 +235,13 @@ def test_archive_retry_exhaustion_and_metadata_read_fail_closed():
         def read(self):
             raise http.client.IncompleteRead(b"partial")
 
-    with patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}), patch.object(
-        promotion.urllib.request, "urlopen", return_value=BrokenResponse()
-    ) as urlopen, patch.object(promotion.time, "sleep") as sleep:
+    with (
+        patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}),
+        patch.object(
+            promotion.urllib.request, "urlopen", return_value=BrokenResponse()
+        ) as urlopen,
+        patch.object(promotion.time, "sleep") as sleep,
+    ):
         with pytest.raises(http.client.IncompleteRead):
             promotion.api("FastLED/fbuild/actions/runs/43/logs", archive=True)
         assert urlopen.call_count == 4
@@ -215,18 +265,34 @@ def test_transport_error_and_5xx_retry_but_4xx_does_not():
         def read(self):
             return b"complete"
 
-    with patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}), patch.object(
-        promotion.urllib.request, "urlopen",
-        side_effect=[urllib.error.URLError("connection dropped"), Response()],
-    ) as urlopen, patch.object(promotion.time, "sleep") as sleep:
-        assert promotion.api("FastLED/fbuild/actions/runs/43/logs", archive=True) == b"complete"
+    with (
+        patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}),
+        patch.object(
+            promotion.urllib.request,
+            "urlopen",
+            side_effect=[urllib.error.URLError("connection dropped"), Response()],
+        ) as urlopen,
+        patch.object(promotion.time, "sleep") as sleep,
+    ):
+        assert (
+            promotion.api("FastLED/fbuild/actions/runs/43/logs", archive=True)
+            == b"complete"
+        )
         assert urlopen.call_count == 2
         sleep.assert_called_once_with(1)
 
-    error = urllib.error.HTTPError("https://example.com", 404, "missing", Message(), None)
-    with patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}), patch.object(
-        promotion.urllib.request, "urlopen", side_effect=error,
-    ) as urlopen, patch.object(promotion.time, "sleep") as sleep:
+    error = urllib.error.HTTPError(
+        "https://example.com", 404, "missing", Message(), None
+    )
+    with (
+        patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}),
+        patch.object(
+            promotion.urllib.request,
+            "urlopen",
+            side_effect=error,
+        ) as urlopen,
+        patch.object(promotion.time, "sleep") as sleep,
+    ):
         with pytest.raises(urllib.error.HTTPError):
             promotion.api("FastLED/fbuild/actions/runs/43/logs", archive=True)
         assert urlopen.call_count == 1
@@ -244,10 +310,18 @@ def test_gateway_502_retries_on_metadata_calls():
         def read(self):
             return b'{"ok": true}'
 
-    bad_gateway = urllib.error.HTTPError("https://example.com", 502, "Bad Gateway", Message(), None)
-    with patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}), patch.object(
-        promotion.urllib.request, "urlopen", side_effect=[bad_gateway, Response()],
-    ) as urlopen, patch.object(promotion.time, "sleep") as sleep:
+    bad_gateway = urllib.error.HTTPError(
+        "https://example.com", 502, "Bad Gateway", Message(), None
+    )
+    with (
+        patch.dict(promotion.os.environ, {"GH_TOKEN": "test"}),
+        patch.object(
+            promotion.urllib.request,
+            "urlopen",
+            side_effect=[bad_gateway, Response()],
+        ) as urlopen,
+        patch.object(promotion.time, "sleep") as sleep,
+    ):
         assert promotion.api("FastLED/fbuild/actions/runs/43/jobs") == {"ok": True}
         assert urlopen.call_count == 2
         sleep.assert_called_once_with(1)
@@ -266,20 +340,32 @@ def test_gateway_502_retries_on_metadata_calls():
     ],
 )
 def test_cancelled_duplicate_requires_newer_exact_workflow_success(
-    conclusion, newer, other_workflow, wrong_sha, accepted, seed_status,
+    conclusion,
+    newer,
+    other_workflow,
+    wrong_sha,
+    accepted,
+    seed_status,
 ):
     fake = evidence(canary_status=seed_status)
     seed = fake("/runs/43")
     sibling = {
-        **seed, "id": 44, "run_number": 2 if newer else 0,
+        **seed,
+        "id": 44,
+        "run_number": 2 if newer else 0,
         "conclusion": conclusion,
         "name": "Formatting" if other_workflow else seed["name"],
         "workflow_id": 999 if other_workflow else seed["workflow_id"],
         "head_sha": "c" * 40 if wrong_sha else seed["head_sha"],
     }
-    with patch.object(promotion, "api", return_value={
-        "workflow_runs": [seed, sibling], "total_count": 2,
-    }):
+    with patch.object(
+        promotion,
+        "api",
+        return_value={
+            "workflow_runs": [seed, sibling],
+            "total_count": 2,
+        },
+    ):
         if accepted:
             assert promotion.select_canary(seed)["id"] == 44
         else:
@@ -303,9 +389,14 @@ def test_resolved_canary_jobs_and_logs_use_successful_replacement():
         return base(path, archive=archive)
 
     with tempfile.TemporaryDirectory() as runner_temp:
-        with patch.object(promotion, "api", fake_api), patch.object(
-            promotion.subprocess, "check_output", return_value=SHA
-        ), patch.dict(promotion.os.environ, {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"}):
+        with (
+            patch.object(promotion, "api", fake_api),
+            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.dict(
+                promotion.os.environ,
+                {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
+            ),
+        ):
             assert promotion.verify(SHA, "43") == 42
             assert Path(runner_temp, "v0-canary-run-id").read_text() == "44"
     assert any("/runs/44/jobs?" in path for path in requested)

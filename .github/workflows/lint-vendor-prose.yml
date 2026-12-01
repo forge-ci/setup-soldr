@@ -8,11 +8,6 @@ name: Vendor-prose lint
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
-      - "**/*.md"
-      - scripts/lint-vendor-prose.mjs
-      - .github/workflows/lint-vendor-prose.yml
 
 # One live run per workflow per ref: a new push to a branch or PR cancels the
 # superseded run instead of queuing behind it in the shared account-wide runner

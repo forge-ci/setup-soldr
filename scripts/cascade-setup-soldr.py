@@ -87,9 +87,7 @@ def run(
     if check and result.returncode != 0:
         sys.stderr.write(result.stdout or "")
         sys.stderr.write(result.stderr or "")
-        raise SystemExit(
-            f"command failed (rc={result.returncode}): {shlex.join(cmd)}"
-        )
+        raise SystemExit(f"command failed (rc={result.returncode}): {shlex.join(cmd)}")
     return result
 
 
@@ -135,9 +133,8 @@ def parse_args(argv: list[str]) -> CascadeArgs:
     p.add_argument("--main-branch", default="main")
     args = p.parse_args(argv)
     pr_body = args.pr_body or args.pr_body_file.read_text(encoding="utf-8")
-    commit_msg = (
-        args.commit_message
-        or args.commit_message_file.read_text(encoding="utf-8")
+    commit_msg = args.commit_message or args.commit_message_file.read_text(
+        encoding="utf-8"
     )
     return CascadeArgs(
         consumer_repo=args.consumer_repo,
@@ -229,9 +226,7 @@ def edit_workflow_files(args: CascadeArgs) -> int:
         check=False,
     )
     if leftover.stdout.strip():
-        raise SystemExit(
-            f"sed-replace incomplete; still matching: {leftover.stdout}"
-        )
+        raise SystemExit(f"sed-replace incomplete; still matching: {leftover.stdout}")
     return len(files)
 
 
@@ -242,7 +237,9 @@ def stage_and_commit_safe(args: CascadeArgs) -> str:
     for attempt in range(1, max_attempts + 1):
         head_before = git_head_sha(cwd)
         ref_before = git_head_ref(cwd)
-        log(f"commit attempt {attempt}/{max_attempts} on {ref_before} @ {head_before[:7]}")
+        log(
+            f"commit attempt {attempt}/{max_attempts} on {ref_before} @ {head_before[:7]}"
+        )
         # Stage ONLY .github/workflows changes.
         run(["git", "add", ".github/"], cwd)
         # Re-check HEAD before commit.

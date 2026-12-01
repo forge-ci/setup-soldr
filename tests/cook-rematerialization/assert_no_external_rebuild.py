@@ -114,7 +114,9 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         "workspace_fresh_count": len(workspace_fresh),
         "min_external_required": min_external,
     }
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True), encoding="utf-8"
+    )
     print(json.dumps(report, indent=2, sort_keys=True))
 
     total_external = report["external_total"]

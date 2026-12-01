@@ -24,7 +24,9 @@ from urllib.request import Request, urlopen
 
 SELF = "CI summary"
 EXEMPT = frozenset({SELF, "Cancel superseded queue runs"})
-BLOCKING = frozenset({"failure", "cancelled", "timed_out", "startup_failure", "action_required"})
+BLOCKING = frozenset(
+    {"failure", "cancelled", "timed_out", "startup_failure", "action_required"}
+)
 ATTEMPTS = 6
 
 
@@ -43,7 +45,9 @@ def get(url: str) -> tuple[dict, str]:
             with urlopen(request, timeout=30) as response:
                 return json.load(response), response.headers.get("Link", "")
         except HTTPError as error:
-            if (error.code not in (403, 429) and error.code < 500) or attempt == ATTEMPTS:
+            if (
+                error.code not in (403, 429) and error.code < 500
+            ) or attempt == ATTEMPTS:
                 raise
             reason = f"HTTP {error.code}"
         except URLError as error:
@@ -51,7 +55,9 @@ def get(url: str) -> tuple[dict, str]:
                 raise
             reason = str(error.reason)
         delay = min(60, 5 * 2 ** (attempt - 1))
-        print(f"job list call failed ({reason}); retry {attempt}/{ATTEMPTS - 1} in {delay}s")
+        print(
+            f"job list call failed ({reason}); retry {attempt}/{ATTEMPTS - 1} in {delay}s"
+        )
         time.sleep(delay)
     raise AssertionError("unreachable")
 

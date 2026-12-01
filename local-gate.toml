@@ -1,0 +1,39 @@
+[gate]
+mode = "shadow"
+verify = "setup-soldr-contract.yml:ci-mode"
+run = ["node", "ci/js-static.mjs"]
+mirrors = ["setup-soldr-contract.yml:js-static"]
+# These are runner plumbing or independent integration test workflows.
+verify-exempt = [
+  "pool-status",
+  "cancel-superseded",
+  "cook-downstream-rematerialization.yml",
+  "cook-rematerialization.yml",
+  "cook-soldr-selftest.yml",
+  "cross-prepare.yml",
+  "dylint-map-smoke.yml",
+  "fleet-cache-integration.yml",
+  "release-lane-smoke.yml",
+  "setup-soldr-action.yml",
+]
+
+[gate.lanes.lint]
+tools = ["node", "npm"]
+group = "js"
+run = ["node", "ci/js-static.mjs"]
+
+[gate.lanes.py-static]
+tools = ["soldr", "uv"]
+group = "python"
+run = ["soldr", "lint", "--check"]
+
+[gate.lanes.release-readiness]
+tools = ["node"]
+group = "release"
+run = ["node", "ci/js-static.mjs", "--release-readiness"]
+
+[gate.trust]
+mode = "enforce"
+skip = ["setup-soldr-contract.yml:js-static", "setup-soldr-contract.yml:python-static", "setup-soldr-contract.yml:release-readiness"]
+covered-by = { "setup-soldr-contract.yml:js-static" = ["lint"], "setup-soldr-contract.yml:python-static" = ["py-static"], "setup-soldr-contract.yml:release-readiness" = ["release-readiness"] }
+surfaces = ["push", "Cargo.toml", "ci/ci_summary.py", "ci/js-static.mjs", "ci/test-selection.json", "ci/select-tests.mjs", "scripts/check-default-release-readiness.mjs", "scripts/lint-vendor-prose.mjs", "scripts/bundle-entrypoint.mjs", ".github/workflows/lint-vendor-prose.yml"]

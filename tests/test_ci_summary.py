@@ -1,7 +1,9 @@
 import importlib.util
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("ci_summary", Path(__file__).parents[1] / "ci" / "ci_summary.py")
+spec = importlib.util.spec_from_file_location(
+    "ci_summary", Path(__file__).parents[1] / "ci" / "ci_summary.py"
+)
 ci_summary = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci_summary)
 
@@ -12,7 +14,9 @@ def job(name, conclusion, status="completed"):
 
 def test_blocks_each_unsuccessful_conclusion():
     for conclusion in ci_summary.BLOCKING:
-        assert ci_summary.blockers([job("Contract Tests", conclusion)]) == [("Contract Tests", conclusion)]
+        assert ci_summary.blockers([job("Contract Tests", conclusion)]) == [
+            ("Contract Tests", conclusion)
+        ]
 
 
 def test_passes_success_and_skipped_and_exempts_by_exact_name():
@@ -26,14 +30,24 @@ def test_passes_success_and_skipped_and_exempts_by_exact_name():
 
 
 def test_wheel_smoke_and_unfinished_jobs_block():
-    jobs = [job("Wheel fallback smoke (windows-11-arm)", "failure"), job("Contract Tests", None, "queued")]
-    assert [name for name, _ in ci_summary.blockers(jobs)] == ["Wheel fallback smoke (windows-11-arm)", "Contract Tests"]
+    jobs = [
+        job("Wheel fallback smoke (windows-11-arm)", "failure"),
+        job("Contract Tests", None, "queued"),
+    ]
+    assert [name for name, _ in ci_summary.blockers(jobs)] == [
+        "Wheel fallback smoke (windows-11-arm)",
+        "Contract Tests",
+    ]
 
 
 def test_workflow_gate_shape():
     import yaml
 
-    wf = yaml.safe_load((Path(__file__).parents[1] / ".github/workflows/setup-soldr-contract.yml").read_text())
+    wf = yaml.safe_load(
+        (
+            Path(__file__).parents[1] / ".github/workflows/setup-soldr-contract.yml"
+        ).read_text()
+    )
     gate = wf["jobs"]["ci-summary"]
     assert gate["name"] == "CI summary"
     assert gate["if"] == "${{ always() }}"
@@ -45,15 +59,25 @@ def test_a_merge_group_run_holds_no_job_in_the_cache_janitor_group():
     """A displaced pending sweep concludes its run cancelled (run 42319023893)."""
     import yaml
 
-    wf = yaml.safe_load((Path(__file__).parents[1] / ".github/workflows/setup-soldr-contract.yml").read_text())
-    groups = [(job.get("concurrency") or {}).get("group") for job in wf["jobs"].values()]
+    wf = yaml.safe_load(
+        (
+            Path(__file__).parents[1] / ".github/workflows/setup-soldr-contract.yml"
+        ).read_text()
+    )
+    groups = [
+        (job.get("concurrency") or {}).get("group") for job in wf["jobs"].values()
+    ]
     assert "cache-janitor" not in groups
 
 
 def test_queue_traffic_is_swept_after_the_run_completes():
     import yaml
 
-    wf = yaml.safe_load((Path(__file__).parents[1] / ".github/workflows/ingest-soldr-release.yml").read_text())
+    wf = yaml.safe_load(
+        (
+            Path(__file__).parents[1] / ".github/workflows/ingest-soldr-release.yml"
+        ).read_text()
+    )
     assert wf[True]["workflow_run"] == {
         "workflows": ["Setup Soldr Contract"],
         "types": ["completed"],
@@ -65,17 +89,30 @@ def test_queue_traffic_is_swept_after_the_run_completes():
     assert wf["jobs"]["ingest"]["concurrency"]["group"] == "ingest-soldr-release"
     sweep = wf["jobs"]["queue-cache-sweep"]
     assert "github.event.workflow_run.event == 'merge_group'" in sweep["if"]
-    assert sweep["concurrency"] == {"group": "cache-janitor", "cancel-in-progress": False}
+    assert sweep["concurrency"] == {
+        "group": "cache-janitor",
+        "cancel-in-progress": False,
+    }
     assert sweep["permissions"] == {"contents": "read", "actions": "write"}
-    assert any("ci_lint cache janitor" in step.get("run", "") for step in sweep["steps"])
+    assert any(
+        "ci_lint cache janitor" in step.get("run", "") for step in sweep["steps"]
+    )
 
 
 def test_workflow_triggers_are_unfiltered():
     import yaml
 
-    wf = yaml.safe_load((Path(__file__).parents[1] / ".github/workflows/setup-soldr-contract.yml").read_text())
+    wf = yaml.safe_load(
+        (
+            Path(__file__).parents[1] / ".github/workflows/setup-soldr-contract.yml"
+        ).read_text()
+    )
     on = wf[True]  # PyYAML reads the `on:` key as boolean True
     assert "pull_request" in on and "merge_group" in on
     for event, spec in on.items():
-        assert not (spec if isinstance(spec, dict) else {}).get("paths"), f"{event} must not be path-filtered: the required check would never run"
-        assert not (spec if isinstance(spec, dict) else {}).get("paths-ignore"), f"{event} must not use paths-ignore"
+        assert not (spec if isinstance(spec, dict) else {}).get("paths"), (
+            f"{event} must not be path-filtered: the required check would never run"
+        )
+        assert not (spec if isinstance(spec, dict) else {}).get("paths-ignore"), (
+            f"{event} must not use paths-ignore"
+        )

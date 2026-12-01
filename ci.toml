@@ -10,7 +10,7 @@
 # disagree, the YAML is right and this file is the bug.
 schema  = 3
 profile = "github-action"
-linter  = "forge-ci/ci.yml@953c4e13691b10c1c4f1f9c39fa259fd732c5789"
+linter  = "forge-ci/ci.yml@eebef02a4828467adde0ab97df15c7672683c45c"
 
 # -- Platforms -----------------------------------------------------------------
 # The action's own logic runs on ubuntu-24.04. setup-soldr-contract.yml's
@@ -77,18 +77,6 @@ npm        = { prefix = "node-cache-",             max = "100MB", per = "none", 
 [cache.promote]
 mode = "off"
 
-[local.gate]
-run = ["bash", "-c", "uvx ruff==0.12.10 check . && uv run --with pytest --with pyyaml python -m pytest tests/test_action_target_cache_wiring.py tests/test_bench_cache_modes_workflow.py tests/test_cook_rematerialization_workflow.py tests/test_rust_ci_workflow.py tests/test_release_rollout_contract.py tests/test_v0_promotion_evidence.py tests/test_release_lane_workflow.py tests/test_ci_summary.py"]
-mirrors = ["setup-soldr-contract.yml:contract-tests"]
-
-# -- Local gate ----------------------------------------------------------------
-# ci/local_gate.mjs proves the lint, typecheck and unit suites on the
-# developer host and stamps the commit with the fleet's `Local-Gate:` trailer
-# plus one `Ci-Attestation:` record per gate declared in
-# `ci-attestations.yml` (forge-ci/ci.yml GATE-008/GATE-010). The `js-build`
-# job re-verifies those records and skips the steps they prove; it fails
-# closed on anything it cannot verify. There is no lane result cache yet, so
-# `cache = "off"`.
 [local]
 runner = "native"
 lanes  = ["lint", "typecheck", "tests"]
@@ -96,7 +84,7 @@ cache  = "off"
 
 # -- Allowlists ----------------------------------------------------------------
 [allow]
-actions           = ["actions/checkout", "actions/setup-node", "actions/upload-artifact", "actions/download-artifact", "actions/cache", "actions/configure-pages", "actions/deploy-pages", "actions/upload-pages-artifact", "dtolnay/rust-toolchain", "zackees/setup-soldr"]
+actions           = ["actions/checkout", "actions/setup-node", "astral-sh/setup-uv", "actions/upload-artifact", "actions/download-artifact", "actions/cache", "actions/configure-pages", "actions/deploy-pages", "actions/upload-pages-artifact", "dtolnay/rust-toolchain", "zackees/setup-soldr"]
 tools             = ["node", "npm", "python", "python3", "soldr", "git", "gh"]
 secrets           = ["SOLDR_CROSS_REPO_TOKEN"]
 platform-selector = "src/main.ts"
@@ -109,7 +97,7 @@ setup-soldr       = { only-in = "" }
 [allow.workflows]
 "setup-soldr-contract.yml"              = ["push:main", "pull_request", "merge_group", "workflow_dispatch"]
 "setup-soldr-action.yml"                = ["push:main", "pull_request", "workflow_dispatch"]
-"lint-vendor-prose.yml"                 = ["push:main", "pull_request"]
+"lint-vendor-prose.yml"                 = ["push:main"]
 "cook-soldr-selftest.yml"               = ["workflow_dispatch", "pull_request", "push:main"]
 "cook-rematerialization.yml"            = ["workflow_dispatch", "pull_request"]
 "cook-downstream-rematerialization.yml" = ["workflow_dispatch", "pull_request"]

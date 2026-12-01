@@ -74,7 +74,9 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         if not msg.get("fresh", False):
             (workspace_dirty if is_workspace else external_dirty).append(name)
 
-    stderr_text = ANSI.sub("", stderr_path.read_text(encoding="utf-8", errors="replace"))
+    stderr_text = ANSI.sub(
+        "", stderr_path.read_text(encoding="utf-8", errors="replace")
+    )
 
     hits: list[str] = []
     misses: list[str] = []
@@ -117,9 +119,11 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
     # this build belonged to a third party. If every invocation came from
     # /workspace, the miss is the project's own build.rs -- which is the one
     # thing that is supposed to rebuild.
-    build_script_misses = sorted(
-        {m for m in misses if m == "build_script_build"}
-    ) if external_build_script_owners else []
+    build_script_misses = (
+        sorted({m for m in misses if m == "build_script_build"})
+        if external_build_script_owners
+        else []
+    )
 
     report = {
         "schema_version": 1,
@@ -136,7 +140,9 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         "workspace_packages": sorted(workspace_pkgs),
         "workspace_dirty": sorted(set(workspace_dirty)),
     }
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True), encoding="utf-8"
+    )
     print(json.dumps(report, indent=2, sort_keys=True))
 
     # The cache information must actually be in the log. Without this, every
@@ -152,7 +158,9 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         )
 
     if external_dirty:
-        raise SystemExit(f"third-party packages were rebuilt, not reused: {external_dirty}")
+        raise SystemExit(
+            f"third-party packages were rebuilt, not reused: {external_dirty}"
+        )
     if third_party_misses:
         raise SystemExit(f"third-party compile-cache MISS: {third_party_misses}")
     if build_script_misses:

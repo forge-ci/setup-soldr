@@ -161,11 +161,14 @@ function parseDefinition(text, source = DEFINITION_FILE) {
       } else if (key === "gates") {
         if (value !== "") throw new GateError(`${source}:${i + 1}: 'gates:' must start a block mapping`);
         section = "gates";
+      } else if (key === "lanes" || key === "jobs") {
+        section = key;
       } else {
-        throw new GateError(`${source}:${i + 1}: unknown top-level key '${key}' (only version, gates)`);
+        throw new GateError(`${source}:${i + 1}: unknown top-level key '${key}'`);
       }
       continue;
     }
+    if (section === "lanes" || section === "jobs") continue;
     if (section !== "gates") throw new GateError(`${source}:${i + 1}: indented line outside 'gates:'`);
     const match = /^([A-Za-z0-9][A-Za-z0-9/_.-]*):\s*\{\s*lane:\s*([A-Za-z0-9_-]+)\s*\}$/.exec(body);
     if (!match) throw new GateError(`${source}:${i + 1}: not '<gate path>: {lane: <lane>}': ${body}`);
@@ -487,6 +490,10 @@ function cmdRun(argv) {
   console.log(base === null
     ? `local gate: no merge base with ${UPSTREAM}; treating the whole tree as changed (${files.length} files)`
     : `local gate: ${files.length} file(s) changed vs ${UPSTREAM} (${base.slice(0, 12)})${fullTree ? ", and a mandatory input moved" : ""}`);
+
+  if (Array.from(definition.gates.values()).some((id) => !LANES.some((lane) => lane.id === id))) {
+    return runCommand("python3", ["push", "--validate-only"], root);
+  }
 
   const laneToGates = new Map();
   for (const [gate, lane] of definition.gates) {

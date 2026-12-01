@@ -1,5 +1,5 @@
 [lint]
-select = ["C901", "RUF100"]
+select = ["C901", "I", "RUF100"]
 
 [lint.mccabe]
 max-complexity = 10

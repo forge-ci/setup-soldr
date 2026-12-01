@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 OLD = '''name = "chacha20"
 version = "0.10.1"
@@ -29,7 +29,9 @@ def main() -> None:
     new_count = contents.count(NEW)
     if old_count == 0 and new_count <= 1:
         return
-    raise SystemExit(f"expected at most one chacha20 0.10.1 or 0.10.2 lock entry in {lock_path}")
+    raise SystemExit(
+        f"expected at most one chacha20 0.10.1 or 0.10.2 lock entry in {lock_path}"
+    )
 
 
 if __name__ == "__main__":

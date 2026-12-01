@@ -29,7 +29,9 @@ def main() -> int:
         archive = artifact / f"{name}.tar.zst"
 
         if not save_json.is_file():
-            failures.append(f"{name}: no save event recorded ({save_json.name} missing)")
+            failures.append(
+                f"{name}: no save event recorded ({save_json.name} missing)"
+            )
             continue
         # `soldr save --json` prints one JSON object; tee may add nothing else.
         payload = json.loads(
@@ -39,7 +41,9 @@ def main() -> int:
                 if line.strip().startswith("{")
             )
         )
-        entries = int(payload.get("cache_files", 0)) + int(payload.get("source_files", 0))
+        entries = int(payload.get("cache_files", 0)) + int(
+            payload.get("source_files", 0)
+        )
         if entries < min_entries:
             failures.append(
                 f"{name}: archive event claims {entries} entries, expected >= {min_entries} "
@@ -53,9 +57,15 @@ def main() -> int:
         if size < min_bytes:
             failures.append(f"{name}: archive is {size} bytes, expected >= {min_bytes}")
 
-    print(json.dumps({"archives_checked": sorted(EXPECTED), "failures": failures}, indent=2))
+    print(
+        json.dumps(
+            {"archives_checked": sorted(EXPECTED), "failures": failures}, indent=2
+        )
+    )
     if failures:
-        raise SystemExit("seed archive events did not hold:\n  " + "\n  ".join(failures))
+        raise SystemExit(
+            "seed archive events did not hold:\n  " + "\n  ".join(failures)
+        )
     return 0
 
 
