@@ -1,0 +1,14 @@
+# Temporary manifest for soldr's lint extras in this TypeScript/Python repo.
+# Remove it when forge-ci/soldr#4486 supports Python without a Rust workspace.
+[workspace]
+members = []
+exclude = ["scripts/bench-workloads/demo-small", "tests/fixtures/release-lane"]
+resolver = "3"
+
+[workspace.metadata.soldr.lint]
+steps = []
+extra = [
+  ["uvx", "ruff==0.12.10", "check", "."],
+  ["uvx", "ruff==0.12.10", "format", "--check", "."],
+  ["uvx", "--with", "pyyaml", "basedpyright==1.40.2"],
+]

@@ -5,10 +5,9 @@ from __future__ import annotations
 import glob
 import json
 import os
-from pathlib import Path
 import re
 import secrets
-
+from pathlib import Path
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
@@ -45,7 +44,9 @@ def main() -> None:  # noqa: C901 - measured baseline, zackees/ci.yml#229
     if len(artifact_name) > 255:
         raise SystemExit("resolved artifact name exceeds 255 characters")
 
-    patterns = [line.strip() for line in required("ARTIFACT_PATHS").splitlines() if line.strip()]
+    patterns = [
+        line.strip() for line in required("ARTIFACT_PATHS").splitlines() if line.strip()
+    ]
     if not patterns:
         raise SystemExit("artifact-paths must contain at least one file or glob")
 
@@ -54,17 +55,23 @@ def main() -> None:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         if "\r" in pattern or "\n" in pattern or "\0" in pattern:
             raise SystemExit("artifact paths cannot contain control characters")
         if Path(pattern).is_absolute():
-            raise SystemExit(f"Artifact path must be relative to working-directory: {pattern}")
+            raise SystemExit(
+                f"Artifact path must be relative to working-directory: {pattern}"
+            )
         matches: list[Path] = []
         for candidate in glob.glob(str(root / pattern), recursive=True):
             path = Path(candidate).resolve()
             contained(path, root, f"Artifact path/glob {pattern!r}")
             if path.is_file():
                 if "\r" in str(path) or "\n" in str(path):
-                    raise SystemExit(f"Artifact filename contains a newline and cannot be uploaded safely: {path}")
+                    raise SystemExit(
+                        f"Artifact filename contains a newline and cannot be uploaded safely: {path}"
+                    )
                 matches.append(path)
         if not matches:
-            raise SystemExit(f"No release artifacts matched required path/glob: {pattern}")
+            raise SystemExit(
+                f"No release artifacts matched required path/glob: {pattern}"
+            )
         resolved.extend(matches)
 
     unique = list(dict.fromkeys(resolved))

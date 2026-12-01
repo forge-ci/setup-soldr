@@ -5,7 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ASSERTION = REPO_ROOT / "tests/cook-rematerialization/assert_no_external_rebuild.py"
 
@@ -43,8 +42,14 @@ def test_reports_registry_reverse_dependents_of_path_packages_separately(
             {
                 "packages": [
                     {"id": workspace_id, "source": None},
-                    {"id": coupled_id, "source": "registry+https://github.com/rust-lang/crates.io-index"},
-                    {"id": fresh_id, "source": "registry+https://github.com/rust-lang/crates.io-index"},
+                    {
+                        "id": coupled_id,
+                        "source": "registry+https://github.com/rust-lang/crates.io-index",
+                    },
+                    {
+                        "id": fresh_id,
+                        "source": "registry+https://github.com/rust-lang/crates.io-index",
+                    },
                 ],
                 "resolve": {
                     "nodes": [
@@ -60,7 +65,14 @@ def test_reports_registry_reverse_dependents_of_path_packages_separately(
     report = tmp_path / "report.json"
 
     completed = subprocess.run(
-        [sys.executable, str(ASSERTION), str(messages), str(report), "1", str(metadata)],
+        [
+            sys.executable,
+            str(ASSERTION),
+            str(messages),
+            str(report),
+            "1",
+            str(metadata),
+        ],
         check=False,
         capture_output=True,
         text=True,
@@ -139,7 +151,14 @@ def test_does_not_exempt_dirty_registry_package_when_path_dependency_is_fresh(
     report = tmp_path / "report.json"
 
     completed = subprocess.run(
-        [sys.executable, str(ASSERTION), str(messages), str(report), "1", str(metadata)],
+        [
+            sys.executable,
+            str(ASSERTION),
+            str(messages),
+            str(report),
+            "1",
+            str(metadata),
+        ],
         check=False,
         capture_output=True,
         text=True,

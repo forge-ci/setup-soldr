@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from pathlib import Path
 import subprocess
 import sys
-
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPAIR = REPO_ROOT / "scripts" / "repair-yanked-chacha20-lock.py"
@@ -31,8 +30,13 @@ def test_repair_replaces_the_yanked_lock_entry(tmp_path: Path) -> None:
     assert lock_path.read_text(encoding="utf-8") == NEW
 
 
-def test_repair_is_a_noop_for_unaffected_or_already_repaired_locks(tmp_path: Path) -> None:
-    for name, contents in {"unaffected": 'name = "serde"\nversion = "1.0.0"\n', "repaired": NEW}.items():
+def test_repair_is_a_noop_for_unaffected_or_already_repaired_locks(
+    tmp_path: Path,
+) -> None:
+    for name, contents in {
+        "unaffected": 'name = "serde"\nversion = "1.0.0"\n',
+        "repaired": NEW,
+    }.items():
         lock_path = tmp_path / f"{name}.lock"
         lock_path.write_text(contents, encoding="utf-8")
 

@@ -75,8 +75,77 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 ci/cancel_superseded.py
 
-  js-build:
+  ci-mode:
+    name: CI mode
     needs: pool-status
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      skip_js-static: ${{ steps.gate.outputs['skip_js-static'] }}
+      skip_python-static: ${{ steps.gate.outputs['skip_python-static'] }}
+      skip_release-readiness: ${{ steps.gate.outputs['skip_release-readiness'] }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: forge-ci/ci.yml
+          ref: eebef02a4828467adde0ab97df15c7672683c45c
+          path: .ci-lint
+          sparse-checkout: ci_lint
+          persist-credentials: false
+      - name: Verify local attestation
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=.ci-lint python3 -m ci_lint local-gate verify --repo . --trust --github-output
+
+  js-static:
+    needs: [pool-status, ci-mode]
+    if: ${{ needs.ci-mode.outputs.skip_js-static != 'true' }}
+    name: JS Static Checks
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Node 24 matches the action runtime declared in action.yml and
+          # supports `--experimental-strip-types` for the TypeScript tests.
+          node-version: 24
+          cache: npm
+
+      - name: Lint, typecheck and verify distribution bundles
+        run: node ci/js-static.mjs
+
+  python-static:
+    name: Python Static Checks
+    needs: [pool-status, ci-mode]
+    if: ${{ needs.ci-mode.outputs.skip_python-static != 'true' }}
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Check Python and CI policy
+        env:
+          UV_DEFAULT_INDEX: https://pypi.org/simple
+        run: uvx --from soldr==0.9.63 soldr lint --check
+
+  js-build:
+    needs: [pool-status, ci-mode]
     name: JS Build and Tests
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
 
@@ -100,82 +169,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # ci/local_gate.mjs, run from a pre-push hook, proves lint, typecheck
-      # and the node suite on the developer's host and stamps the commit with
-      # the fleet's tree-bound `Local-Gate:` trailer plus one
-      # `Ci-Attestation:` record per proven gate (forge-ci/ci.yml GATE-008 /
-      # GATE-010). This step re-verifies those records against the head's own
-      # tree and parents and decides which steps below are already proven.
-      #
-      # Fail-closed, every time: a non-`pull_request` event, a head that is
-      # not the merge commit's second parent, a change to a gate surface, a
-      # missing or stale or mis-stamped record, or an unreadable git state all
-      # leave every `skip_*` output false and the steps run exactly as before.
-      - id: gate
-        name: Verify local-gate attestation
-        # Everything the decision reads comes in through `env:`, never through
-        # `${{ }}` inside the script: the event payload is attacker-controlled
-        # on a fork PR, and an expression spliced into shell text is how that
-        # becomes code execution.
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          THIS_REPO: ${{ github.repository }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
-          REPORTED_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          deny() {
-            printf 'attested=false\nstate=%s\nskip_lint=false\nskip_typecheck=false\nskip_tests=false\n' "$1" >> "$GITHUB_OUTPUT"
-            printf '### Local gate attestation\n\nNot consulted (%s); every step runs as before.\n\n' "$1" >> "$GITHUB_STEP_SUMMARY"
-            echo "local gate: $1; running every step."
-            exit 0
-          }
-          # Pushes to main and merge-queue entries are the post-merge catch and
-          # the merge boundary: they never skip.
-          if [ "$EVENT_NAME" != "pull_request" ]; then
-            deny "event is $EVENT_NAME, not pull_request"
-          fi
-          # GATE-008's head-level policy. The stamp is tamper-evident, not a
-          # signature: anyone holding the script can mint a record. So only a
-          # head pushed to this repository by someone with write access may
-          # authorize a skip; a fork or an outside contributor runs everything.
-          if [ "$HEAD_REPO" != "$THIS_REPO" ]; then
-            deny "the head is on a fork"
-          fi
-          case "$AUTHOR_ASSOCIATION" in
-            OWNER|MEMBER|COLLABORATOR) ;;
-            *) deny "author association is $AUTHOR_ASSOCIATION, not a repository writer" ;;
-          esac
-          head="$(git rev-parse --verify --quiet 'HEAD^2' || true)"
-          base="$(git rev-parse --verify --quiet 'HEAD^1' || true)"
-          if [ -z "$head" ] || [ -z "$base" ]; then
-            deny "the checkout is not a two-parent merge commit"
-          fi
-          # The parent must be the head GitHub reported, or we are verifying
-          # the wrong commit.
-          if [ "$head" != "$REPORTED_HEAD" ]; then
-            deny "HEAD^2 ($head) is not the reported PR head ($REPORTED_HEAD)"
-          fi
-          # `fetch-depth: 2` must have brought both parents' objects along, or
-          # there is nothing to read the attestation out of.
-          git --no-pager log -1 --format='local gate: head %h is readable (%s)' "$head" \
-            || deny "the PR head is not in this shallow checkout"
-          node ci/local_gate.mjs verify \
-            --commit "$head" --base "$base" \
-            --github-output --summary
-
-      - name: Lint
-        if: ${{ steps.gate.outputs.skip_lint != 'true' }}
-        run: npm run lint
-
-      - name: Typecheck
-        if: ${{ steps.gate.outputs.skip_typecheck != 'true' }}
-        run: npm run typecheck
-
       - name: Select test suites
         id: select
-        if: ${{ steps.gate.outputs.skip_tests != 'true' }}
         env:
           EVENT_NAME: ${{ github.event_name }}
         # TEST-004: a pull_request runs only the suites ci/test-selection.json
@@ -185,7 +180,6 @@ jobs:
         # unresolvable path selects everything, and a map the import graph
         # contradicts fails this step (exit 3).
         run: |
-          node ci/select-tests.mjs check
           if [ "$EVENT_NAME" = "pull_request" ]; then
             node ci/select-tests.mjs plan --base HEAD^1 --head HEAD --github-output --summary
           else
@@ -194,7 +188,6 @@ jobs:
           fi
 
       - name: Unit tests
-        if: ${{ steps.gate.outputs.skip_tests != 'true' }}
         env:
           # Unit fixtures exercise the persistent-root cache path in isolation.
           FORGE_NODE_CACHE: "0"
@@ -206,50 +199,8 @@ jobs:
             npm test
           fi
 
-      - name: Build dist bundles
-        run: npm run build
-
-      - name: Verify dist/ entrypoints are up to date
-        run: |
-          set -euo pipefail
-          # #306: verify ONLY the entry-point bundles (dist/main.js,
-          # dist/post.js, cleanup/dist/index.js). Side chunks
-          # (dist/<id>.index.js) are intentionally not byte-verified
-          # — webpack module-discovery ordering inside a chunk is
-          # non-deterministic across host filesystems (Docker mounted
-          # volumes vs. CI runner ext4 vs. NTFS), making the chunk
-          # files byte-different even with identical inputs.
-          #
-          # The entry-point bundles ARE normalized deterministically
-          # by scripts/bundle-entrypoint.mjs (CRLF→LF, sortWebpackModules
-          # when no chunks), so verifying them catches the case
-          # "maintainer forgot to run npm run build."
-          #
-          # Maintainer guidance: when modifying src/, ALWAYS run
-          # `npm run build` and commit BOTH the entry-point bundles
-          # AND the side chunks together. The side chunks won't be
-          # verified by CI but MUST be present for the action to load.
-          PATHS_TO_VERIFY=(
-            "dist/main.js"
-            "dist/post.js"
-            "cleanup/dist/index.js"
-          )
-          if ! git diff --exit-code -- "${PATHS_TO_VERIFY[@]}"; then
-            echo "::error::Entry-point dist/ is out of date. Run 'npm run build' and commit dist/main.js, dist/post.js, cleanup/dist/index.js (and any side chunks dist/<id>.index.js)." >&2
-            exit 1
-          fi
-          # Sanity check: side chunks referenced by main bundles must exist on disk.
-          for f in dist/main.js dist/post.js; do
-            for chunk_id in $(grep -oE 'require\("\./([0-9]+)\.index\.js"' "$f" | grep -oE '[0-9]+' | sort -u); do
-              if [ ! -f "dist/${chunk_id}.index.js" ]; then
-                echo "::error::dist/main.js references chunk ${chunk_id}.index.js but the file is missing from dist/" >&2
-                exit 1
-              fi
-            done
-          done
-
   contract-tests:
-    needs: pool-status
+    needs: [pool-status, ci-mode]
     name: Contract Tests
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
 
@@ -269,10 +220,7 @@ jobs:
           set -euo pipefail
           python --version
           python -m pip install --upgrade pip
-          python -m pip install pytest pyyaml ruff==0.12.10
-
-      - name: Ratchet Python function complexity
-        run: python -m ruff check .
+          python -m pip install pytest pyyaml
 
       - name: Run setup-soldr contract tests
         shell: bash
@@ -289,6 +237,8 @@ jobs:
             tests/test_ci_summary.py
 
   release-readiness:
+    needs: ci-mode
+    if: ${{ needs.ci-mode.outputs.skip_release-readiness != 'true' }}
     name: Default Release Readiness
     runs-on: ubuntu-24.04
 
@@ -306,9 +256,10 @@ jobs:
         # on busy runners (2026-09-04, run 33914038321, green on rerun).
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/check-default-release-readiness.mjs
+        run: node ci/js-static.mjs --release-readiness
 
   wheel-fallback-smoke:
+    needs: ci-mode
     name: Wheel fallback smoke (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -368,7 +319,7 @@ jobs:
   # job failed or was cancelled.
   ci-summary:
     name: CI summary
-    needs: [cancel-superseded, js-build, contract-tests, release-readiness, wheel-fallback-smoke, pool-status]
+    needs: [cancel-superseded, ci-mode, js-static, python-static, js-build, contract-tests, release-readiness, wheel-fallback-smoke, pool-status]
     if: ${{ always() }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 10

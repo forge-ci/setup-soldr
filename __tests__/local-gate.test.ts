@@ -14,7 +14,6 @@ import os from "node:os";
 import path from "node:path";
 
 const GATE = path.resolve("ci", "local_gate.mjs");
-const DEFINITION = path.resolve("ci-attestations.yml");
 const GATES = ["general/all/lint", "general/all/typecheck", "general/linux-x86_64/test"];
 const posixOnly = { skip: process.platform === "win32" ? "POSIX shell stubs" : false };
 
@@ -82,7 +81,14 @@ function makeRepo(): Repo {
   fs.mkdirSync(path.join(root, "__tests__"));
   fs.writeFileSync(path.join(root, "__tests__", "register-loader.mjs"), "");
   fs.writeFileSync(path.join(root, "__tests__", "a.test.ts"), 'import { test } from "node:test";\ntest("fixture", () => {});\n');
-  fs.copyFileSync(DEFINITION, path.join(root, "ci-attestations.yml"));
+  // The compatibility gate exercises its original lint/typecheck/test lanes.
+  // The publishing policy has separate lanes and is verified by ci-lint.
+  fs.writeFileSync(path.join(root, "ci-attestations.yml"), `version: 1
+gates:
+  general/all/lint: {lane: lint}
+  general/all/typecheck: {lane: typecheck}
+  general/linux-x86_64/test: {lane: tests}
+`);
   fs.writeFileSync(path.join(root, "package.json"), `${JSON.stringify({
     name: "gate-fixture",
     private: true,

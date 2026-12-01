@@ -7,7 +7,6 @@ from pathlib import Path
 
 import yaml
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ACTION_PATH = REPO_ROOT / "action.yml"
 README_PATH = REPO_ROOT / "README.md"
@@ -52,7 +51,9 @@ def test_default_soldr_version_is_one_public_constant() -> None:
     contract = CONTRACT_PATH.read_text(encoding="utf-8")
 
     assert re.fullmatch(r"\d+\.\d+\.\d+", version)
-    baked = (ACTION_PATH.parent / "src" / "lib" / "default-soldr-version.ts").read_text(encoding="utf-8")
+    baked = (ACTION_PATH.parent / "src" / "lib" / "default-soldr-version.ts").read_text(
+        encoding="utf-8"
+    )
     assert f'export const DEFAULT_SOLDR_VERSION = "{version}";' in baked
     assert f"The default Soldr version is `{version}`." in readme
     assert f'EXPECTED_SOLDR_DEFAULT_VERSION = "{version}"' in contract
@@ -104,8 +105,12 @@ def test_cross_prepare_workflow_proves_managed_cache_seed_and_exact_hit() -> Non
     jobs = workflow["jobs"]
 
     assert jobs["cache-hit"]["needs"] == "cache-seed"
-    seed_setup = next(step for step in jobs["cache-seed"]["steps"] if step.get("id") == "setup")
-    hit_setup = next(step for step in jobs["cache-hit"]["steps"] if step.get("id") == "setup")
+    seed_setup = next(
+        step for step in jobs["cache-seed"]["steps"] if step.get("id") == "setup"
+    )
+    hit_setup = next(
+        step for step in jobs["cache-hit"]["steps"] if step.get("id") == "setup"
+    )
     for setup in (seed_setup, hit_setup):
         assert setup["uses"] == "./"
         assert setup["with"]["cross-targets"] == "x86_64-pc-windows-msvc"

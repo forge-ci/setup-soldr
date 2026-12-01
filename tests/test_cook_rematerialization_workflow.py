@@ -4,7 +4,6 @@ from pathlib import Path
 
 import yaml
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = REPO_ROOT / ".github/workflows/cook-rematerialization.yml"
 
@@ -22,7 +21,9 @@ def _step(job: dict, name: str) -> dict:
 PIPELINE_JOBS = ("baseline", "seed", "delta-seed", "warm")
 
 
-def test_rematerialization_workflow_has_isolated_baseline_seed_delta_and_warm_jobs() -> None:
+def test_rematerialization_workflow_has_isolated_baseline_seed_delta_and_warm_jobs() -> (
+    None
+):
     workflow = _load()
     jobs = workflow["jobs"]
     assert set(jobs) == {*PIPELINE_JOBS, "cleanup"}
@@ -83,7 +84,9 @@ def test_seed_and_warm_use_pinned_source_and_only_dependency_closure_caches() ->
     workflow = _load()
     for job_name in ("seed", "delta-seed", "warm"):
         setup = next(
-            step for step in workflow["jobs"][job_name]["steps"] if step.get("uses") == "./"
+            step
+            for step in workflow["jobs"][job_name]["steps"]
+            if step.get("uses") == "./"
         )
         inputs = setup["with"]
         assert inputs["source-path"] == "_vender/soldr"

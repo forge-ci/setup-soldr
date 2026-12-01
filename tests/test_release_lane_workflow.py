@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import yaml
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release-lane.yml"
@@ -69,9 +68,18 @@ def test_release_lane_uses_soldr_capabilities_and_safe_release_arguments() -> No
     workflow = _load(WORKFLOW_PATH)
     job = workflow["jobs"]["release"]
     assert job["runs-on"] == "ubuntu-24.04"
-    assert job["outputs"]["prepared-target"] == "${{ steps.setup-soldr.outputs.prepared-target }}"
-    assert job["outputs"]["soldr-version"] == "${{ steps.setup-soldr.outputs.soldr-version }}"
-    assert job["outputs"]["target-plan-json"] == "${{ steps.setup-soldr.outputs.target-plan-json }}"
+    assert (
+        job["outputs"]["prepared-target"]
+        == "${{ steps.setup-soldr.outputs.prepared-target }}"
+    )
+    assert (
+        job["outputs"]["soldr-version"]
+        == "${{ steps.setup-soldr.outputs.soldr-version }}"
+    )
+    assert (
+        job["outputs"]["target-plan-json"]
+        == "${{ steps.setup-soldr.outputs.target-plan-json }}"
+    )
 
     setup = _step(job, "Setup Soldr release target")
     assert setup["uses"] == "./.setup-soldr-release-workflow"
@@ -90,7 +98,10 @@ def test_release_lane_uses_soldr_capabilities_and_safe_release_arguments() -> No
     assert "workflow_repository" in source["run"]
     assert "workflow_sha" in source["run"]
     helpers = _step(job, "Checkout release workflow helpers")
-    assert helpers["with"]["repository"] == "${{ steps.workflow-source.outputs.repository }}"
+    assert (
+        helpers["with"]["repository"]
+        == "${{ steps.workflow-source.outputs.repository }}"
+    )
     assert helpers["with"]["ref"] == "${{ steps.workflow-source.outputs.sha }}"
 
     capability = _step(job, "Assert build capability")
@@ -101,11 +112,11 @@ def test_release_lane_uses_soldr_capabilities_and_safe_release_arguments() -> No
     build = _step(job, "Build release through Soldr")
     script = build["run"]
     assert build["working-directory"] == "${{ inputs.working-directory }}"
-    assert "args=(build --target \"$TARGET\" --release)" in script
+    assert 'args=(build --target "$TARGET" --release)' in script
     assert "args+=(--locked)" in script
-    assert "args+=(--package \"$PACKAGE\")" in script
-    assert "args+=(--bin \"$BIN\")" in script
-    assert "args+=(--features \"$FEATURES\")" in script
+    assert 'args+=(--package "$PACKAGE")' in script
+    assert 'args+=(--bin "$BIN")' in script
+    assert 'args+=(--features "$FEATURES")' in script
     assert "args+=(--no-default-features)" in script
     assert 'soldr "${args[@]}"' in script
     assert "eval" not in script
@@ -131,8 +142,14 @@ def test_release_lane_validates_allowlisted_artifacts_and_writes_provenance() ->
     assert upload["with"]["if-no-files-found"] == "error"
     assert upload["with"]["name"] == "${{ steps.artifacts.outputs.artifact-name }}"
     assert upload["with"]["retention-days"] == "${{ inputs.retention-days }}"
-    assert "release-metadata.json" in _step(job, "Write release metadata")["env"]["METADATA_PATH"]
-    assert ".setup-soldr-release/" not in _step(job, "Write release metadata")["env"]["METADATA_PATH"]
+    assert (
+        "release-metadata.json"
+        in _step(job, "Write release metadata")["env"]["METADATA_PATH"]
+    )
+    assert (
+        ".setup-soldr-release/"
+        not in _step(job, "Write release metadata")["env"]["METADATA_PATH"]
+    )
     assert "steps.artifacts.outputs.resolved-paths" in upload["with"]["path"]
 
     metadata = _step(job, "Write release metadata")
@@ -169,7 +186,10 @@ def test_release_lane_smoke_builds_downloads_and_executes_exact_artifact() -> No
     assert call["uses"] == "./.github/workflows/release-lane.yml"
     assert call["with"]["target"] == "x86_64-unknown-linux-musl"
     assert call["with"]["cache"] is False
-    assert call["with"]["artifact-paths"] == "target/x86_64-unknown-linux-musl/release/release-lane-smoke"
+    assert (
+        call["with"]["artifact-paths"]
+        == "target/x86_64-unknown-linux-musl/release/release-lane-smoke"
+    )
 
     verify = workflow["jobs"]["verify-musl"]
     assert verify["needs"] == "build-musl"
@@ -180,7 +200,10 @@ def test_release_lane_smoke_builds_downloads_and_executes_exact_artifact() -> No
     assert "cache_enabled" in script
     assert "managed_restore_enabled" in script
     assert "managed_save_enabled" in script
-    assert "github.sha" in _step(verify, "Validate metadata and execute release")["env"]["EXPECTED_SHA"]
+    assert (
+        "github.sha"
+        in _step(verify, "Validate metadata and execute release")["env"]["EXPECTED_SHA"]
+    )
     assert "release lane smoke" in script
 
     contract = workflow["jobs"]["windows-msvc-contract"]
@@ -189,7 +212,10 @@ def test_release_lane_smoke_builds_downloads_and_executes_exact_artifact() -> No
     assert "scripts/resolve-release-artifacts.py" in resolve["run"]
     assert resolve["env"]["PREPARED_TARGET"] == "x86_64-pc-windows-msvc"
     assert resolve["env"]["ARTIFACT_PATHS"].endswith("release-lane-smoke.exe")
-    assert "steps.resolve.outputs.artifact-name" in _step(contract, "Assert Windows artifact contract")["env"]["ARTIFACT_NAME"]
+    assert (
+        "steps.resolve.outputs.artifact-name"
+        in _step(contract, "Assert Windows artifact contract")["env"]["ARTIFACT_NAME"]
+    )
 
 
 def test_release_lane_documentation_is_copy_pasteable_and_explicit() -> None:
@@ -212,9 +238,7 @@ def test_metadata_writer_records_exact_release_provenance(tmp_path: Path) -> Non
         "TARGET": "x86_64-unknown-linux-musl",
         "SOLDR_VERSION": "0.8.39",
         "TARGET_CACHE_IDENTITY": "plan-v1-example",
-        "CAPABILITIES_JSON": json.dumps(
-            {"supportedOperations": ["prepare", "build"]}
-        ),
+        "CAPABILITIES_JSON": json.dumps({"supportedOperations": ["prepare", "build"]}),
         "ARGUMENTS_JSON": json.dumps(
             [
                 "build",
@@ -291,7 +315,10 @@ def test_artifact_resolver_uses_actual_windows_path_and_rejects_output_injection
     contents = output.read_text(encoding="utf-8")
     assert "artifact-name=soldr-release-x86_64-pc-windows-msvc\n" in contents
     assert "SETUP_SOLDR_RELEASE_PATHS_" in contents
-    assert 'resolved-json=["crate/target/x86_64-pc-windows-msvc/release/app.exe"]' in contents
+    assert (
+        'resolved-json=["crate/target/x86_64-pc-windows-msvc/release/app.exe"]'
+        in contents
+    )
 
     output.write_text("", encoding="utf-8")
     env["ARTIFACT_PREFIX"] = "release\ninjected=true"

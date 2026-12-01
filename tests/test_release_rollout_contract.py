@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -34,16 +33,15 @@ def test_rollout_contract_workflow_builds_and_tests_the_js_action() -> None:
     # still supports --experimental-strip-types for the TypeScript test files.
     assert "node-version: 24" in workflow
     assert "npm ci" in workflow
-    assert "npm run typecheck" in workflow
     assert "npm test" in workflow
-    assert "npm run build" in workflow
-    # #306: verify now checks entry-point bundles only (not the whole
-    # dist/), because side chunks have non-deterministic webpack-internal
-    # module ordering across hosts. Sanity check ensures referenced
-    # chunk files exist on disk.
-    assert "git diff --exit-code -- " in workflow
-    assert "dist/main.js" in workflow
-    assert "dist/post.js" in workflow
+    assert "node ci/js-static.mjs" in workflow
+    assert "skip_tests" not in workflow
+
+    static_checks = (REPO_ROOT / "ci/js-static.mjs").read_text(encoding="utf-8")
+    assert 'run(npm, ["run", "typecheck"], build)' in static_checks
+    assert 'run(npm, ["run", "build"], build)' in static_checks
+    assert '"dist/main.js"' in static_checks
+    assert '"dist/post.js"' in static_checks
 
 
 def test_rollout_contract_workflow_runs_remaining_python_contract_tests() -> None:
@@ -65,7 +63,7 @@ def test_default_release_readiness_is_part_of_the_contract() -> None:
     )
 
     assert "Default Release Readiness" in workflow
-    assert "node scripts/check-default-release-readiness.mjs" in workflow
+    assert "node ci/js-static.mjs --release-readiness" in workflow
 
     readiness = (REPO_ROOT / "scripts/check-default-release-readiness.mjs").read_text(
         encoding="utf-8"
@@ -82,7 +80,9 @@ def test_default_release_readiness_is_part_of_the_contract() -> None:
 
 
 def test_toolchain_origin_resolver_carries_the_redirect_contract() -> None:
-    resolver = (REPO_ROOT / "src/lib/soldr-toolchain-origins.cjs").read_text(encoding="utf-8")
+    resolver = (REPO_ROOT / "src/lib/soldr-toolchain-origins.cjs").read_text(
+        encoding="utf-8"
+    )
 
     assert '"https://forge-ci.github.io/soldr-redirect.v1.json"' in resolver
     forge = resolver.index('"https://forge-ci.github.io/soldr-toolchain"')
@@ -97,13 +97,18 @@ def test_toolchain_origin_resolver_carries_the_redirect_contract() -> None:
     ):
         assert f'"{env_name}"' in resolver
 
-    for consumer in ("src/lib/ensure-soldr.ts", "scripts/check-default-release-readiness.mjs"):
+    for consumer in (
+        "src/lib/ensure-soldr.ts",
+        "scripts/check-default-release-readiness.mjs",
+    ):
         source = (REPO_ROOT / consumer).read_text(encoding="utf-8")
         assert "soldr-toolchain-origins.cjs" in source, consumer
         assert "github.io/soldr-toolchain" not in source, consumer
 
 
-def test_install_smoke_runs_every_platform_that_uses_the_default_wheel_fallback() -> None:
+def test_install_smoke_runs_every_platform_that_uses_the_default_wheel_fallback() -> (
+    None
+):
     workflow = (REPO_ROOT / ".github/workflows/setup-soldr-contract.yml").read_text(
         encoding="utf-8"
     )

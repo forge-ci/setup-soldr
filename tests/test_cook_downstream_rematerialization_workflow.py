@@ -4,7 +4,6 @@ from pathlib import Path
 
 import yaml
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DRIVER = REPO_ROOT / ".github/workflows/cook-downstream-rematerialization.yml"
 REUSABLE = REPO_ROOT / ".github/workflows/_cook-consumer-rematerialization.yml"
@@ -47,8 +46,12 @@ def test_reusable_workflow_proves_a_clean_job_loaded_the_cook_base() -> None:
     assert cleanup["needs"] == ["seed", "warm"]
     assert cleanup["permissions"]["actions"] == "write"
 
-    seed_setup = next(step for step in jobs["seed"]["steps"] if step.get("id") == "setup")
-    warm_setup = next(step for step in jobs["warm"]["steps"] if step.get("id") == "setup")
+    seed_setup = next(
+        step for step in jobs["seed"]["steps"] if step.get("id") == "setup"
+    )
+    warm_setup = next(
+        step for step in jobs["warm"]["steps"] if step.get("id") == "setup"
+    )
     for job in (jobs["seed"], jobs["warm"]):
         repair = next(
             step
@@ -71,7 +74,9 @@ def test_reusable_workflow_proves_a_clean_job_loaded_the_cook_base() -> None:
         assert inputs["prebuild-deps-flags"] == "--release ${{ inputs.build_args }}"
 
     seed_guard = next(
-        step for step in jobs["seed"]["steps"] if step.get("name") == "Require a cold cook seed"
+        step
+        for step in jobs["seed"]["steps"]
+        if step.get("name") == "Require a cold cook seed"
     )
     assert 'test "$COOK_HIT" = false' in seed_guard["run"]
     assert 'test "$COOK_STATUS" = miss' in seed_guard["run"]
@@ -99,7 +104,8 @@ def test_reusable_workflow_proves_a_clean_job_loaded_the_cook_base() -> None:
     inventory = next(
         step
         for step in jobs["seed"]["steps"]
-        if step.get("name") == "Assert the cook save stayed inside the cook-time inventory"
+        if step.get("name")
+        == "Assert the cook save stayed inside the cook-time inventory"
     )
     assert inventory["shell"] == "bash"
     assert (

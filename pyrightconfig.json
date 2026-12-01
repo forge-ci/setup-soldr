@@ -1,0 +1,4 @@
+{
+  "include": [".github/scripts", "ci", "scripts", "tests"],
+  "typeCheckingMode": "basic"
+}

@@ -6,13 +6,13 @@ from __future__ import annotations
 import json
 import math
 import os
-import tomllib
 from collections import defaultdict
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from typing import Any
 
+import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = REPO_ROOT / "benchmark.toml"
@@ -217,7 +217,9 @@ def _load_results(
     payload = json.loads(input_path.read_text(encoding="utf-8"))
     raw_results = payload["results"] if isinstance(payload, dict) else payload
     native_sqlite_results = (
-        _load_native_sqlite_results(config, payload) if isinstance(payload, dict) else []
+        _load_native_sqlite_results(config, payload)
+        if isinstance(payload, dict)
+        else []
     )
 
     site = config["site"]
@@ -252,19 +254,33 @@ def _load_results(
                 "mutation_path": mutation["path"],
                 "command": _format_command(profile["command"], target),
                 "result": raw_result.get("result", "success"),
-                "cold_seconds": _round_metric(_read_float(raw_result.get("cold_seconds"))),
-                "warm_seconds": _round_metric(_read_float(raw_result.get("warm_seconds"))),
-                "saved_seconds": _round_metric(_read_float(raw_result.get("saved_seconds"))),
-                "speedup_ratio": _round_metric(_read_float(raw_result.get("speedup_ratio"))),
+                "cold_seconds": _round_metric(
+                    _read_float(raw_result.get("cold_seconds"))
+                ),
+                "warm_seconds": _round_metric(
+                    _read_float(raw_result.get("warm_seconds"))
+                ),
+                "saved_seconds": _round_metric(
+                    _read_float(raw_result.get("saved_seconds"))
+                ),
+                "speedup_ratio": _round_metric(
+                    _read_float(raw_result.get("speedup_ratio"))
+                ),
                 "cache_hit": _read_bool(raw_result.get("cache_hit")),
                 "cache_hit_detail": raw_result.get("cache_hit_detail") or None,
                 "cache_dir_bytes": _read_int(raw_result.get("cache_dir_bytes")),
                 "archive_seconds": _read_float(raw_result.get("archive_seconds")),
                 "archive_bytes": _read_int(raw_result.get("archive_bytes")),
                 "restore_seconds": _read_float(raw_result.get("restore_seconds")),
-                "restored_warm_seconds": _read_float(raw_result.get("restored_warm_seconds")),
-                "cross_pr_seed_seconds": _read_float(raw_result.get("cross_pr_seed_seconds")),
-                "cross_pr_build_seconds": _read_float(raw_result.get("cross_pr_build_seconds")),
+                "restored_warm_seconds": _read_float(
+                    raw_result.get("restored_warm_seconds")
+                ),
+                "cross_pr_seed_seconds": _read_float(
+                    raw_result.get("cross_pr_seed_seconds")
+                ),
+                "cross_pr_build_seconds": _read_float(
+                    raw_result.get("cross_pr_build_seconds")
+                ),
                 "threshold_failed": bool(raw_result.get("threshold_failed", False)),
             }
         )
@@ -304,10 +320,18 @@ def _load_native_sqlite_results(
                 "policy": raw_result.get("policy") or "unknown",
                 "command": command,
                 "result": raw_result.get("result", "success"),
-                "cold_seconds": _round_metric(_read_float(raw_result.get("cold_seconds"))),
-                "seed_seconds": _round_metric(_read_float(raw_result.get("seed_seconds"))),
-                "warm_seconds": _round_metric(_read_float(raw_result.get("warm_seconds"))),
-                "speedup_ratio": _round_metric(_read_float(raw_result.get("speedup_ratio"))),
+                "cold_seconds": _round_metric(
+                    _read_float(raw_result.get("cold_seconds"))
+                ),
+                "seed_seconds": _round_metric(
+                    _read_float(raw_result.get("seed_seconds"))
+                ),
+                "warm_seconds": _round_metric(
+                    _read_float(raw_result.get("warm_seconds"))
+                ),
+                "speedup_ratio": _round_metric(
+                    _read_float(raw_result.get("speedup_ratio"))
+                ),
                 "cache_hit_detail": raw_result.get("cache_hit_detail") or None,
                 "zccache_stats": raw_result.get("zccache_stats") or {},
             }
@@ -336,7 +360,9 @@ def _build_report(
     ]
     results_by_key: dict[tuple[str, str], dict[str, dict[str, Any]]] = defaultdict(dict)
     for result in results:
-        results_by_key[(result["profile"], result["mutation"])][result["competitor"]] = result
+        results_by_key[(result["profile"], result["mutation"])][
+            result["competitor"]
+        ] = result
 
     comparison_rows: list[dict[str, Any]] = []
     for profile in profiles:
@@ -344,7 +370,8 @@ def _build_report(
             key = (profile["id"], mutation["id"])
             competitor_results = results_by_key.get(key, {})
             visible_results = {
-                competitor["id"]: competitor_results.get(competitor["id"]) for competitor in competitors
+                competitor["id"]: competitor_results.get(competitor["id"])
+                for competitor in competitors
             }
 
             soldr_result = visible_results.get("soldr")
@@ -359,7 +386,9 @@ def _build_report(
                 and base_result["warm_seconds"] is not None
             ):
                 soldr_vs_base = _round_metric(
-                    _percent_less_time(base_result["warm_seconds"], soldr_result["warm_seconds"])
+                    _percent_less_time(
+                        base_result["warm_seconds"], soldr_result["warm_seconds"]
+                    )
                 )
 
             comparison_rows.append(
@@ -489,7 +518,9 @@ def _write_json_report(report: dict[str, Any]) -> None:
     output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
-def _comparison_result(row: dict[str, Any], competitor_id: str) -> dict[str, Any] | None:
+def _comparison_result(
+    row: dict[str, Any], competitor_id: str
+) -> dict[str, Any] | None:
     return row["competitors"].get(competitor_id)
 
 
@@ -553,7 +584,9 @@ def _build_native_sqlite_table_rows(report: dict[str, Any]) -> str:
     return "\n".join(rows)
 
 
-def _restore_phase_rows(report: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
+def _restore_phase_rows(
+    report: dict[str, Any],
+) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
     """Yield (row, soldr_result, baseline_result) when restore-phase data exists.
 
     Issue #639: PR #644 added `archive_*` / `restore_*` / `restored_warm_*`
@@ -568,7 +601,12 @@ def _restore_phase_rows(report: dict[str, Any]) -> list[tuple[dict[str, Any], di
         base = _comparison_result(row, base_competitor_id) or {}
         if any(
             soldr.get(key) is not None or base.get(key) is not None
-            for key in ("archive_seconds", "archive_bytes", "restore_seconds", "restored_warm_seconds")
+            for key in (
+                "archive_seconds",
+                "archive_bytes",
+                "restore_seconds",
+                "restored_warm_seconds",
+            )
         ):
             out.append((row, soldr, base))
     return out
@@ -630,7 +668,9 @@ def _build_restore_phase_section(report: dict[str, Any]) -> str:
 """
 
 
-def _cross_pr_rows(report: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
+def _cross_pr_rows(
+    report: dict[str, Any],
+) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
     """Yield (row, soldr_result, baseline_result) when cross-PR data exists.
 
     Issue #650: only renders when at least one row has the cross-PR fields
@@ -750,7 +790,9 @@ def _metadata_line(report: dict[str, Any]) -> str:
     metadata = report["metadata"]
     git_sha = metadata["git_sha"]
     short_sha = git_sha[:12] if git_sha != "unknown" else git_sha
-    last_executed = metadata.get("last_executed_at_human") or metadata["generated_at_utc"]
+    last_executed = (
+        metadata.get("last_executed_at_human") or metadata["generated_at_utc"]
+    )
     return (
         f"Last run {last_executed} | "
         f"SHA {short_sha} | "
@@ -942,7 +984,9 @@ def _truncate_text(draw: Any, text: str, font: Any, max_width: int) -> str:
     return (trimmed + suffix) if trimmed else suffix
 
 
-def _wrap_text(draw: Any, text: str, font: Any, max_width: int, max_lines: int) -> list[str]:
+def _wrap_text(
+    draw: Any, text: str, font: Any, max_width: int, max_lines: int
+) -> list[str]:
     words = text.split()
     lines: list[str] = []
     current = ""
@@ -1009,9 +1053,7 @@ def _write_benchmark_image(report: dict[str, Any], output_path: Path) -> None:
         y += 36
 
     y += 12
-    last_executed = (
-        f"Last run {report['metadata'].get('last_executed_at_human', report['metadata']['generated_at_utc'])}"
-    )
+    last_executed = f"Last run {report['metadata'].get('last_executed_at_human', report['metadata']['generated_at_utc'])}"
     draw.text(
         (x, y),
         _truncate_text(draw, last_executed, small_font, width - 2 * x),
@@ -1056,21 +1098,29 @@ def _write_benchmark_image(report: dict[str, Any], output_path: Path) -> None:
         outline=border,
         width=1,
     )
-    draw.rectangle((table_x, table_y, table_x + table_w, table_y + row_h), fill="#eef2f3")
+    draw.rectangle(
+        (table_x, table_y, table_x + table_w, table_y + row_h), fill="#eef2f3"
+    )
 
     cursor = table_x
     for label, col_w in columns:
         draw.text((cursor + 14, table_y + 13), label, fill=ink, font=table_header_font)
         cursor += col_w
         draw.line((cursor, table_y, cursor, table_y + row_h * 7), fill=border, width=1)
-    draw.line((table_x, table_y + row_h, table_x + table_w, table_y + row_h), fill=border, width=1)
+    draw.line(
+        (table_x, table_y + row_h, table_x + table_w, table_y + row_h),
+        fill=border,
+        width=1,
+    )
 
     rows = report["comparisons"][:6]
     base_id = report["site"]["base_competitor"]
     for idx, row in enumerate(rows):
         row_y = table_y + row_h * (idx + 1)
         if idx % 2 == 1:
-            draw.rectangle((table_x, row_y, table_x + table_w, row_y + row_h), fill="#fafcfc")
+            draw.rectangle(
+                (table_x, row_y, table_x + table_w, row_y + row_h), fill="#fafcfc"
+            )
         soldr = _comparison_result(row, "soldr") or {}
         base = _comparison_result(row, base_id) or {}
         values = [
@@ -1085,7 +1135,11 @@ def _write_benchmark_image(report: dict[str, Any], output_path: Path) -> None:
             text = _truncate_text(draw, value, table_font, col_w - 24)
             draw.text((cursor + 14, row_y + 13), text, fill=ink, font=table_font)
             cursor += col_w
-        draw.line((table_x, row_y + row_h, table_x + table_w, row_y + row_h), fill=border, width=1)
+        draw.line(
+            (table_x, row_y + row_h, table_x + table_w, row_y + row_h),
+            fill=border,
+            width=1,
+        )
 
     footer_y = height - 70
     footer = "Full report: https://zackees.github.io/soldr/ | Raw data: latest.json"
@@ -1101,7 +1155,9 @@ def _write_www_bundle(report: dict[str, Any]) -> None:
     output_dir = Path(www_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "index.html").write_text(_build_html_page(report), encoding="utf-8")
-    (output_dir / "latest.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (output_dir / "latest.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     _write_benchmark_image(report, output_dir / "benchmark.jpg")
     (output_dir / ".nojekyll").write_text("", encoding="utf-8")
 
@@ -1176,7 +1232,9 @@ def _phase1_result_label(
 
 def _phase1_issue_target(config: dict[str, Any]) -> str:
     issue_number = config["phase1"].get("issue")
-    return f"#{issue_number}" if issue_number is not None else "the Phase 1 tracker issue"
+    return (
+        f"#{issue_number}" if issue_number is not None else "the Phase 1 tracker issue"
+    )
 
 
 def _build_phase1_issue_comment_lines(
@@ -1186,7 +1244,9 @@ def _build_phase1_issue_comment_lines(
     mutation_by_id = _mutation_by_id(config)
     runner = payload.get("runner") or phase1["runner"]
     target = payload.get("target") or phase1["target"]
-    threshold = float(payload.get("threshold_ratio") or phase1["default_threshold_ratio"])
+    threshold = float(
+        payload.get("threshold_ratio") or phase1["default_threshold_ratio"]
+    )
     cache_backend = payload["cache_backend"]
     issue_comment_lines = [
         "### Phase 1 benchmark results",
@@ -1282,11 +1342,15 @@ def _write_phase1_issue_comment(lines: list[str]) -> str | None:
     return issue_comment_path
 
 
-def _build_phase1_summary_lines(config: dict[str, Any], payload: dict[str, Any]) -> list[str]:
+def _build_phase1_summary_lines(
+    config: dict[str, Any], payload: dict[str, Any]
+) -> list[str]:
     phase1 = config["phase1"]
     runner = payload.get("runner") or phase1["runner"]
     target = payload.get("target") or phase1["target"]
-    threshold = float(payload.get("threshold_ratio") or phase1["default_threshold_ratio"])
+    threshold = float(
+        payload.get("threshold_ratio") or phase1["default_threshold_ratio"]
+    )
     cache_backend = payload["cache_backend"]
     scenario = payload["scenario"]
     command = _format_command(phase1["command"], target)
@@ -1342,7 +1406,9 @@ def main() -> None:
     if os.environ.get("BENCHMARK_REPORT_MODE") == "phase1-summary":
         _append_phase1_step_summary(config)
         return
-    results, native_sqlite_results, competitors, profiles, mutations = _load_results(config)
+    results, native_sqlite_results, competitors, profiles, mutations = _load_results(
+        config
+    )
     report = _build_report(
         config,
         config_path,

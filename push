@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Validate, attest and publish through prooft. Test suites run in CI."""
+
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+PROOFT = "git+https://github.com/forge-ci/prooft@406c7f99b22fab11b8aee2b063eea33741e15fb5"
+
+with Path("ci.toml").open("rb") as config:
+    repo, ref = tomllib.load(config)["linter"].split("@", 1)
+ci_lint = f"git+https://github.com/{repo}@{ref}"
+args = sys.argv[1:]
+validate_only = args[:1] == ["--validate-only"]
+options = args[1:] if validate_only else ["--push", *args]
+os.execvp("uvx", ["uvx", "--with", ci_lint, "--from", PROOFT, "prooft", *options])

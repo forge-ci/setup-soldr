@@ -6,7 +6,6 @@ from pathlib import Path
 
 import yaml
 
-
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "cargo-registry-soldr-benchmark.yml"
 SCRIPT = ROOT / "scripts" / "bench-cargo-registry-archives.mjs"
@@ -36,7 +35,9 @@ def test_benchmark_is_manual_windows_2025_with_reproducible_inputs() -> None:
     assert "cargo-registry-archive-benchmark.csv" in text
 
 
-def test_benchmark_script_has_raw_fields_alternation_validation_and_fixed_gates() -> None:
+def test_benchmark_script_has_raw_fields_alternation_validation_and_fixed_gates() -> (
+    None
+):
     source = SCRIPT.read_text(encoding="utf-8")
     for field in (
         "runner_os",
@@ -64,10 +65,13 @@ def test_registry_download_and_post_verify_extraction_are_separate_phases() -> N
     extract = source.index('await markPhase("cargo-registry-extract")')
     cross_prepare = source.index('await markPhase("cross-prepare")')
     assert parallel < verify < extract < cross_prepare
-    parallel_block = source[parallel:source.index('await finishPhase("parallel-restore")')]
+    parallel_block = source[
+        parallel : source.index('await finishPhase("parallel-restore")')
+    ]
     registry_download = parallel_block[
-        parallel_block.index("const cargoRegistryRestorePromise"):
-        parallel_block.index("const blessedPrepareRestorePromise")
+        parallel_block.index(
+            "const cargoRegistryRestorePromise"
+        ) : parallel_block.index("const blessedPrepareRestorePromise")
     ]
     assert "restoreCacheSafe" in registry_download
     assert "tryLoadViaSoldr" not in registry_download
@@ -80,9 +84,7 @@ def test_registry_download_and_post_verify_extraction_are_separate_phases() -> N
 
 def test_post_v2_save_owns_both_archive_paths_without_generic_compression() -> None:
     source = POST.read_text(encoding="utf-8")
-    start = source.index(
-        'result.cargoRegistryCache.archive.format === "soldr-v2"'
-    )
+    start = source.index('result.cargoRegistryCache.archive.format === "soldr-v2"')
     end = source.index("cargoRegistrySave = await saveOne", start)
     block = source[start:end]
     assert "saveCargoRegistryArchive" in block

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import yaml
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "rust-ci.yml"
 README_PATH = REPO_ROOT / "README.md"
@@ -41,7 +40,10 @@ def test_rust_ci_is_cross_first_for_reusable_and_manual_runs() -> None:
     assert dispatch_inputs["compile-mode"]["type"] == "choice"
     assert dispatch_inputs["compile-mode"]["options"] == ["cross", "native"]
     assert dispatch_inputs["target"]["default"] == DEFAULT_CROSS_TARGET
-    assert dispatch_inputs["working-directory"]["default"] == "scripts/bench-workloads/demo-small"
+    assert (
+        dispatch_inputs["working-directory"]["default"]
+        == "scripts/bench-workloads/demo-small"
+    )
 
 
 def test_warm_job_resolves_cross_and_native_modes_once() -> None:
@@ -54,7 +56,7 @@ def test_warm_job_resolves_cross_and_native_modes_once() -> None:
     script = resolve["run"]
     assert 'mode="${{ inputs.compile-mode }}"' in script
     assert 'target="${{ inputs.target }}"' in script
-    assert "mode=\"cross\"" in script
+    assert 'mode="cross"' in script
     assert f'target="{DEFAULT_CROSS_TARGET}"' in script
     assert "native)" in script
     assert "compile-mode must be 'cross' or 'native'" in script
@@ -72,7 +74,11 @@ def test_jobs_pass_generated_toolchain_file_to_setup_soldr() -> None:
         setup = _step_named(job, "Setup soldr")
         assert setup["with"]["toolchain-file"] == "${{ steps.toolchain.outputs.path }}"
         assert "toolchain" not in setup["with"]
-        target_expr = "steps.mode.outputs.target" if job_name == "warm" else "needs.warm.outputs.target"
+        target_expr = (
+            "steps.mode.outputs.target"
+            if job_name == "warm"
+            else "needs.warm.outputs.target"
+        )
         assert setup["with"]["cross-targets"] == f"${{{{ {target_expr} }}}}"
         assert "cross-tool" not in setup["with"]
 
@@ -85,11 +91,17 @@ def test_jobs_pass_generated_toolchain_file_to_setup_soldr() -> None:
         job = workflow["jobs"][job_name]
         if job_name != "warm":
             setup = _step_named(job, "Setup soldr")
-            assert setup["with"]["toolchain-file"] == "${{ steps.toolchain.outputs.path }}"
+            assert (
+                setup["with"]["toolchain-file"] == "${{ steps.toolchain.outputs.path }}"
+            )
 
         run_step = _step_named(job, step_name)
         assert run_step["working-directory"] == "${{ inputs.working-directory }}"
-        target_expr = "steps.mode.outputs.target" if job_name == "warm" else "needs.warm.outputs.target"
+        target_expr = (
+            "steps.mode.outputs.target"
+            if job_name == "warm"
+            else "needs.warm.outputs.target"
+        )
         assert f'target="${{{{ {target_expr} }}}}"' in run_step["run"]
         assert 'args+=(--target "$target")' in run_step["run"]
 
@@ -108,21 +120,23 @@ def test_rust_ci_toolchain_specs_request_targets_and_components() -> None:
         write = _step_named(workflow["jobs"][job_name], "Write rust-ci toolchain spec")
         script = write["run"]
         assert 'channel="${{ inputs.toolchain }}"' in script
-        assert "channel=\"stable\"" in script
-        assert 'sed -n -E' in script
+        assert 'channel="stable"' in script
+        assert "sed -n -E" in script
         assert 'echo "[toolchain]"' in script
-        assert "profile = \"minimal\"" in script
+        assert 'profile = "minimal"' in script
         assert f'target="${{{{ {target_expr} }}}}"' in script
         assert 'targets = ["%s"]' in script
         assert "components+=(rustfmt)" in script
         assert "components+=(clippy)" in script
-        assert '${{ inputs.fmt }}' in script
-        assert '${{ inputs.clippy }}' in script
+        assert "${{ inputs.fmt }}" in script
+        assert "${{ inputs.clippy }}" in script
 
 
 def test_native_mode_preserves_host_target_behavior() -> None:
     workflow = _load_workflow()
-    resolve_script = _step_named(workflow["jobs"]["warm"], "Resolve compilation mode")["run"]
+    resolve_script = _step_named(workflow["jobs"]["warm"], "Resolve compilation mode")[
+        "run"
+    ]
 
     native_branch = resolve_script.split("native)", 1)[1].split(";;", 1)[0]
     assert 'echo "target=" >> "$GITHUB_OUTPUT"' in native_branch
@@ -160,14 +174,22 @@ def test_ancestor_pilot_is_explicit_scoped_and_readonly_for_comparisons() -> Non
     assert "ancestor-pilot" not in triggers["workflow_call"]["inputs"]
     dispatch = triggers["workflow_dispatch"]["inputs"]
     assert dispatch["ancestor-pilot"]["default"] == "off"
-    assert dispatch["ancestor-pilot"]["options"] == ["off", "seed-legacy", "seed-auto", "legacy", "auto"]
+    assert dispatch["ancestor-pilot"]["options"] == [
+        "off",
+        "seed-legacy",
+        "seed-auto",
+        "legacy",
+        "auto",
+    ]
     job = workflow["jobs"]["ancestor-pilot"]
     assert job["permissions"] == {"contents": "read", "actions": "read"}
     assert job["timeout-minutes"] == 15
     assert "workflow_dispatch" in job["if"] and "!= 'off'" in job["if"]
     assert "ancestor-pilot" in workflow["jobs"]["warm"]["if"]
     setup = _step_named(job, "Setup pilot cache")
-    assert setup["uses"] == "zackees/setup-soldr@f737b734d69e7f009f1c611320a053447943616e"
+    assert (
+        setup["uses"] == "zackees/setup-soldr@f737b734d69e7f009f1c611320a053447943616e"
+    )
     assert setup["with"]["save-cache"] == "${{ steps.pilot.outputs.save }}"
     assert setup["with"]["cache-payload-max-bytes"] == "209715200"
     assert setup["with"]["cache-payload-oversize-action"] == "skip"
@@ -179,15 +201,20 @@ def test_ancestor_pilot_is_explicit_scoped_and_readonly_for_comparisons() -> Non
 
 def test_pilot_seed_rejects_branch_scope_and_checkout_spoof(tmp_path: Path) -> None:
     import pytest
+
     from scripts.ancestor_cache_pilot import WORKLOAD, configuration
 
     lock = tmp_path / WORKLOAD / "Cargo.lock"
     lock.parent.mkdir(parents=True)
     lock.write_text("locked fixture\n", encoding="utf-8")
     sha = "a" * 40
-    env: dict[str, str] = {"PILOT_MODE": "seed-auto", "GITHUB_EVENT_NAME": "workflow_dispatch",
-                           "GITHUB_REPOSITORY": "zackees/setup-soldr", "GITHUB_SHA": sha,
-                           "GITHUB_REF": "refs/heads/experiment"}
+    env: dict[str, str] = {
+        "PILOT_MODE": "seed-auto",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REPOSITORY": "zackees/setup-soldr",
+        "GITHUB_SHA": sha,
+        "GITHUB_REF": "refs/heads/experiment",
+    }
     with pytest.raises(ValueError, match="main cache scope"):
         configuration(env, tmp_path, sha)
     env["GITHUB_REF"] = "refs/heads/main"
@@ -200,26 +227,51 @@ def test_pilot_seed_rejects_branch_scope_and_checkout_spoof(tmp_path: Path) -> N
 
 
 def test_pilot_comparisons_disable_writes(tmp_path: Path) -> None:
-    from scripts.ancestor_cache_pilot import PilotConfiguration, PilotMode, write_configuration
+    from scripts.ancestor_cache_pilot import (
+        PilotConfiguration,
+        PilotMode,
+        write_configuration,
+    )
 
     for mode in PilotMode:
         output = tmp_path / mode.value
-        write_configuration(PilotConfiguration(mode, "a" * 40, "fixture", "lock"), output)
+        write_configuration(
+            PilotConfiguration(mode, "a" * 40, "fixture", "lock"), output
+        )
         lines = output.read_text(encoding="utf-8").splitlines()
         seed = mode in (PilotMode.SEED_AUTO, PilotMode.SEED_LEGACY)
         assert f"save={'true' if seed else 'false'}" in lines
-        assert f"key={'auto' if mode in (PilotMode.SEED_AUTO, PilotMode.AUTO) else ''}" in lines
+        assert (
+            f"key={'auto' if mode in (PilotMode.SEED_AUTO, PilotMode.AUTO) else ''}"
+            in lines
+        )
 
 
 def test_pilot_candidate_does_not_prove_usable_restore() -> None:
     import json
+
     import pytest
-    from scripts.ancestor_cache_pilot import JsonValue, parse_telemetry, selected_donor_restored
+
+    from scripts.ancestor_cache_pilot import (
+        JsonValue,
+        parse_telemetry,
+        selected_donor_restored,
+    )
 
     sha = "a" * 40
-    document: dict[str, JsonValue] = {"selected_cache_id": 42, "selected_key": "donor",
-        "write_key": "write", "identity": "identity", "distance": 1, "source_sha": sha,
-        "scan_ms": 20, "api_ms": 10, "requests": 2, "rate_limit_remaining": None, "reason": "selected"}
+    document: dict[str, JsonValue] = {
+        "selected_cache_id": 42,
+        "selected_key": "donor",
+        "write_key": "write",
+        "identity": "identity",
+        "distance": 1,
+        "source_sha": sha,
+        "scan_ms": 20,
+        "api_ms": 10,
+        "requests": 2,
+        "rate_limit_remaining": None,
+        "reason": "selected",
+    }
     telemetry = parse_telemetry(json.dumps(document), sha, "write")
     assert not selected_donor_restored(telemetry, "")
     assert not selected_donor_restored(telemetry, "legacy-fallback")
@@ -234,6 +286,7 @@ def test_pilot_candidate_does_not_prove_usable_restore() -> None:
 
 def test_pilot_ignores_restored_stale_compile_statistics(tmp_path: Path) -> None:
     import os
+
     from scripts.ancestor_cache_pilot import compilation_statistics
 
     stats = tmp_path / "logs" / "archive" / "first" / "last-session-stats.json"
