@@ -173,6 +173,27 @@ test("a second publish continues the chain and both layers are applied", async (
   assert.equal(fs.readFileSync(path.join(destination, "stats"), "utf8"), "hits=99 misses=0");
 });
 
+test("a failed second layer leaves the fallback cache directory untouched", async () => {
+  const { fetchImpl: service } = fakeService();
+  const cacheDir = seedCacheDir(tempDir("broken-chain"));
+  const opts = options({ cacheDir, fetchImpl: service });
+  for (let index = 0; index < 2; index++) {
+    const opened = await restoreFleetCache(opts);
+    assert.equal((await publishFleetCache({ ...opts, session: opened.session })).published, true);
+  }
+  let downloads = 0;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    if (String(input).includes("/blobs/") && ++downloads === 2) {
+      return new Response(null, { status: 503 });
+    }
+    return service(input, init);
+  };
+  const destination = path.join(tempDir("broken-chain-target"), "ccache");
+  const restored = await restoreFleetCache(options({ cacheDir: destination, fetchImpl }));
+  assert.equal(restored.restore.hit, false);
+  assert.equal(fs.existsSync(destination), false);
+});
+
 test("an unreachable service is a degraded miss, never a thrown error", async () => {
   const cacheDir = seedCacheDir(tempDir("down"));
   const down = (async () => {
@@ -182,6 +203,18 @@ test("an unreachable service is a degraded miss, never a thrown error", async ()
   assert.equal(result.restore.hit, false);
   assert.equal(result.restore.degraded, true);
   assert.equal(result.session, null);
+});
+
+test("restore-only closes the session without uploading", async () => {
+  const { fetchImpl, sessions } = fakeService();
+  const cacheDir = seedCacheDir(tempDir("restore-only"));
+  const opts = options({ cacheDir, fetchImpl, config: { ...CONFIG, publish: false } });
+  const opened = await restoreFleetCache(opts);
+  const published = await publishFleetCache({ ...opts, session: opened.session });
+  assert.deepEqual(published, { published: false, reason: "fleet-cache-publish is off" });
+  const [session] = [...sessions.values()];
+  assert.deepEqual(session!.closed, ["closed"]);
+  assert.equal((await restoreFleetCache(opts)).restore.hit, false);
 });
 
 test("publishing with no session is a no-op with a reason", async () => {

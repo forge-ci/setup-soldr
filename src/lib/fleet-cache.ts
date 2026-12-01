@@ -9,7 +9,7 @@
  * The whole point of putting it here rather than asking each workflow to call a
  * CLI: anything a workflow author could get wrong is computed, not passed.
  *
- * - `fleet-cache: auto|off` turns the tier on; **no URL means off**, the same
+ * - `fleet-cache: auto|off` turns the tier on; a service URL and an installation token are required, the same
  *   rule that makes `s3-bucket` safe with no bucket or credentials.
  * - `fleet-cache-family` is the only thing a human names (a lane is "app", not
  *   "tier2"); getting it wrong only splits keys, it does not break correctness.
@@ -33,10 +33,12 @@ export interface FleetConfig {
   url: string;
   /** The build type: "app", "tier2", "rust-tests", ... */
   family: string;
-  /** Optional bearer token for a service that requires one. */
+  /** Bearer credential supplied by the fleet cache installation. */
   token: string;
   /** Per-request budget. A cache probe must never dominate a job. */
   timeoutMs: number;
+  /** Explicitly false for a restore-only session. */
+  publish?: boolean;
 }
 
 export interface FleetLayer {
@@ -53,6 +55,15 @@ export interface FleetRestore {
   identity: string;
   /** True when the tier was on but unusable: callers must not treat it as a verified miss. */
   degraded: boolean;
+}
+
+export function fleetRestoreSummary(restore: FleetRestore): string {
+  if (!restore.hit) return restore.degraded ? "Miss (cache unavailable)" : "Miss";
+  const count = restore.layers.length;
+  const chain = restore.layers.map(({ seq }) => Number.isSafeInteger(seq)
+    ? `s${String(seq).padStart(6, "0")}`
+    : "unknown sequence").join(" → ");
+  return `Hit (${count} ${count === 1 ? "layer" : "layers"}, ${chain})`;
 }
 
 export interface FleetPublish {
@@ -79,15 +90,18 @@ export function parseMode(raw: string | undefined): FleetMode {
  * the test seam also accepts the unhyphenated spelling.
  */
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): FleetConfig | null {
-  const mode = parseMode(env["INPUT_FLEET-CACHE"] ?? env["INPUT_FLEET_CACHE"]);
+  const mode = parseMode(env["INPUT_FLEET-CACHE"] ?? env["INPUT_FLEET_CACHE"] ?? "off");
   if (mode === "off") return null;
   const url = (env["FLEET_CACHE_URL"] ?? "").trim();
-  if (!url) return null;
+  const token = (env["FLEET_CACHE_TOKEN"] ?? "").trim();
+  if (!url || !token) return null;
   const timeout = Number.parseInt(env["FLEET_CACHE_TIMEOUT_MS"] ?? "", 10);
   return {
     url: url.replace(/\/+$/, ""),
-    family: (env["INPUT_FLEET-CACHE-FAMILY"] ?? env["INPUT_FLEET_CACHE_FAMILY"] ?? "").trim(),
-    token: (env["FLEET_CACHE_TOKEN"] ?? "").trim(),
+    family: (env["INPUT_FLEET-CACHE-FAMILY"] ?? env["INPUT_FLEET_CACHE_FAMILY"] ?? "").trim()
+      || (env["GITHUB_JOB"] ?? "").trim(),
+    token,
+    publish: parseMode(env["INPUT_FLEET-CACHE-PUBLISH"] ?? env["INPUT_FLEET_CACHE_PUBLISH"]) === "auto",
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 4000,
   };
 }

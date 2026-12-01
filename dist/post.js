@@ -56810,36 +56810,50 @@ async function restoreFleetCache(opts) {
         log(`fleet-cache: miss (${decision.reason})`);
         return { session, restore: decision, applied: 0 };
     }
-    const parent = path.dirname(opts.cacheDir);
-    fs.mkdirSync(parent, { recursive: true });
+    let staging;
     let applied = 0;
-    for (const layer of decision.layers) {
-        const staging = fs.mkdtempSync(path.join(os.tmpdir(), "fleet-layer-"));
-        const archive = path.join(staging, `${layer.seq}.tar.zst`);
-        try {
-            const bytes = await session.download(layer.digest);
-            fs.writeFileSync(archive, bytes);
-            await (0, cache_compress_js_1.decompressCache)({ archivePath: archive, targetDir: opts.cacheDir, log });
-            applied += 1;
+    try {
+        if (decision.layers.length > 0) {
+            const parent = path.dirname(opts.cacheDir);
+            fs.mkdirSync(parent, { recursive: true });
+            staging = fs.mkdtempSync(path.join(parent, ".fleet-restore-"));
+            const stagedCache = path.join(staging, "payload", path.basename(opts.cacheDir));
+            const archive = path.join(staging, "layer.tar.zst");
+            for (const layer of decision.layers) {
+                fs.writeFileSync(archive, await session.download(layer.digest));
+                await (0, cache_compress_js_1.decompressCache)({ archivePath: archive, targetDir: stagedCache, log });
+                applied += 1;
+            }
+            if (fs.existsSync(opts.cacheDir)) {
+                fs.cpSync(stagedCache, opts.cacheDir, { recursive: true, verbatimSymlinks: true });
+            }
+            else {
+                fs.renameSync(stagedCache, opts.cacheDir);
+            }
         }
-        catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            log(`fleet-cache: layer s${String(layer.seq).padStart(6, "0")} failed to apply: ${message}`);
-            return {
-                session,
-                applied: 0,
-                failure: message,
-                restore: {
-                    hit: false,
-                    reason: `layer s${String(layer.seq).padStart(6, "0")} could not be applied: ${message}`,
-                    layers: [],
-                    identity: opts.identity,
-                    degraded: true,
-                },
-            };
-        }
-        finally {
-            fs.rmSync(staging, { recursive: true, force: true });
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const layer = decision.layers[applied];
+        const reason = layer
+            ? `layer s${String(layer.seq).padStart(6, "0")} could not be applied: ${message}`
+            : `restored chain could not be installed: ${message}`;
+        log(`fleet-cache: miss (${reason})`);
+        return {
+            session,
+            applied: 0,
+            failure: message,
+            restore: { hit: false, reason, layers: [], identity: opts.identity, degraded: true },
+        };
+    }
+    finally {
+        if (staging) {
+            try {
+                fs.rmSync(staging, { recursive: true, force: true });
+            }
+            catch (error) {
+                log(`fleet-cache: staging cleanup failed: ${String(error)}`);
+            }
         }
     }
     log(`fleet-cache: hit — applied ${applied} layer(s) for ${opts.identity}`);
@@ -56859,36 +56873,32 @@ async function publishFleetCache(opts) {
     }
     const outcome = opts.outcome ?? "closed";
     try {
+        if (opts.config.publish === false) {
+            const reason = "fleet-cache-publish is off";
+            await opts.session.close(outcome, reason);
+            return { published: false, reason };
+        }
         if (!fs.existsSync(opts.cacheDir)) {
             await opts.session.close(outcome, "cache dir missing");
             return { published: false, reason: `cache dir ${opts.cacheDir} does not exist` };
         }
-        const parent = path.dirname(opts.cacheDir);
-        fs.mkdirSync(parent, { recursive: true });
-        const before = new Set(fs.readdirSync(parent));
-        await (0, cache_compress_js_1.compressCache)({
-            cacheDir: opts.cacheDir,
-            codec: opts.codec ?? "auto",
-            level: opts.level ?? "3",
-            log,
-            label: "fleet-cache",
-        });
-        // compressCache leaves one archive in the parent; find it rather than rely on
-        // its return shape, which has changed more than once.
-        const archive = fs
-            .readdirSync(parent)
-            .find((name) => !before.has(name) && /\.tar\.(zst|gz)$/.test(name));
-        if (!archive) {
-            await opts.session.close(outcome, "no archive produced");
-            return { published: false, reason: "compressCache produced no archive" };
-        }
-        const archivePath = path.join(parent, archive);
+        const staging = fs.mkdtempSync(path.join(os.tmpdir(), "fleet-publish-"));
         let result;
         try {
-            result = await opts.session.publish(fs.readFileSync(archivePath));
+            const { archivePath } = await (0, cache_compress_js_1.compressCache)({
+                cacheDir: opts.cacheDir,
+                outputArchivePath: path.join(staging, "cache.tar.zst"),
+                codec: opts.codec ?? "auto",
+                level: opts.level ?? "3",
+                log,
+                label: "fleet-cache",
+            });
+            result = archivePath
+                ? await opts.session.publish(fs.readFileSync(archivePath))
+                : { published: false, reason: "compressCache produced no archive" };
         }
         finally {
-            fs.rmSync(archivePath, { force: true });
+            fs.rmSync(staging, { recursive: true, force: true });
         }
         await opts.session.close(outcome, result.reason);
         log(`fleet-cache: ${result.reason}`);
@@ -56911,6 +56921,7 @@ async function publishFleetCache(opts) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.FleetSession = exports.SCHEMA = void 0;
+exports.fleetRestoreSummary = fleetRestoreSummary;
 exports.parseMode = parseMode;
 exports.configFromEnv = configFromEnv;
 exports.deriveIdentity = deriveIdentity;
@@ -56926,7 +56937,7 @@ exports.keyFor = keyFor;
  * The whole point of putting it here rather than asking each workflow to call a
  * CLI: anything a workflow author could get wrong is computed, not passed.
  *
- * - `fleet-cache: auto|off` turns the tier on; **no URL means off**, the same
+ * - `fleet-cache: auto|off` turns the tier on; a service URL and an installation token are required, the same
  *   rule that makes `s3-bucket` safe with no bucket or credentials.
  * - `fleet-cache-family` is the only thing a human names (a lane is "app", not
  *   "tier2"); getting it wrong only splits keys, it does not break correctness.
@@ -56941,6 +56952,15 @@ exports.keyFor = keyFor;
  */
 const node_os_1 = __nccwpck_require__(48161);
 exports.SCHEMA = 1;
+function fleetRestoreSummary(restore) {
+    if (!restore.hit)
+        return restore.degraded ? "Miss (cache unavailable)" : "Miss";
+    const count = restore.layers.length;
+    const chain = restore.layers.map(({ seq }) => Number.isSafeInteger(seq)
+        ? `s${String(seq).padStart(6, "0")}`
+        : "unknown sequence").join(" → ");
+    return `Hit (${count} ${count === 1 ? "layer" : "layers"}, ${chain})`;
+}
 /** `auto` is the default; anything unrecognised fails closed to `off`. */
 function parseMode(raw) {
     const value = (raw ?? "").trim().toLowerCase();
@@ -56955,17 +56975,20 @@ function parseMode(raw) {
  * the test seam also accepts the unhyphenated spelling.
  */
 function configFromEnv(env = process.env) {
-    const mode = parseMode(env["INPUT_FLEET-CACHE"] ?? env["INPUT_FLEET_CACHE"]);
+    const mode = parseMode(env["INPUT_FLEET-CACHE"] ?? env["INPUT_FLEET_CACHE"] ?? "off");
     if (mode === "off")
         return null;
     const url = (env["FLEET_CACHE_URL"] ?? "").trim();
-    if (!url)
+    const token = (env["FLEET_CACHE_TOKEN"] ?? "").trim();
+    if (!url || !token)
         return null;
     const timeout = Number.parseInt(env["FLEET_CACHE_TIMEOUT_MS"] ?? "", 10);
     return {
         url: url.replace(/\/+$/, ""),
-        family: (env["INPUT_FLEET-CACHE-FAMILY"] ?? env["INPUT_FLEET_CACHE_FAMILY"] ?? "").trim(),
-        token: (env["FLEET_CACHE_TOKEN"] ?? "").trim(),
+        family: (env["INPUT_FLEET-CACHE-FAMILY"] ?? env["INPUT_FLEET_CACHE_FAMILY"] ?? "").trim()
+            || (env["GITHUB_JOB"] ?? "").trim(),
+        token,
+        publish: parseMode(env["INPUT_FLEET-CACHE-PUBLISH"] ?? env["INPUT_FLEET_CACHE_PUBLISH"]) === "auto",
         timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 4000,
     };
 }

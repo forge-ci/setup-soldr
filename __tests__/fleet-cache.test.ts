@@ -9,6 +9,7 @@ import {
   SCHEMA,
   configFromEnv,
   deriveIdentity,
+  fleetRestoreSummary,
   keyFor,
   parseMode,
   type FleetConfig,
@@ -71,14 +72,30 @@ test("the tier is off with no URL, and off when the mode says so", () => {
   );
 });
 
-test("a configured tier carries the family, strips trailing slashes and defaults its budget", () => {
-  const config = configFromEnv({
-    "INPUT_FLEET-CACHE": "auto",
-    "INPUT_FLEET-CACHE-FAMILY": "app",
-    FLEET_CACHE_URL: "http://cache.test/",
-    FLEET_CACHE_TIMEOUT_MS: "not-a-number",
+test("fleet requires explicit opt-in and an installation token", () => {
+  const env = { FLEET_CACHE_URL: "https://cache.test/", FLEET_CACHE_TOKEN: "installation-token" };
+  assert.equal(configFromEnv(env), null);
+  assert.equal(configFromEnv({ ...env, "INPUT_FLEET-CACHE": "auto", FLEET_CACHE_TOKEN: "" }), null);
+  assert.deepEqual(configFromEnv({
+    ...env, "INPUT_FLEET-CACHE": "auto", GITHUB_JOB: "macos-build",
+  }), {
+    url: "https://cache.test", family: "macos-build", token: "installation-token",
+    timeoutMs: 4000, publish: true,
   });
-  assert.deepEqual(config, { url: "http://cache.test", family: "app", token: "", timeoutMs: 4000 });
+  assert.equal(configFromEnv({
+    ...env, "INPUT_FLEET-CACHE": "auto", "INPUT_FLEET-CACHE-PUBLISH": "off",
+  })?.publish, false);
+});
+
+test("the fleet summary includes the restored sequence and layer count", () => {
+  const base = { identity: "identity", reason: "", degraded: false };
+  assert.equal(fleetRestoreSummary({ ...base, hit: false, layers: [] }), "Miss");
+  assert.equal(fleetRestoreSummary({
+    ...base, hit: true, layers: [
+      { seq: 4, digest: "", bytes: 0, kind: "full" },
+      { seq: 5, digest: "", bytes: 0, kind: "delta" },
+    ],
+  }), "Hit (2 layers, s000004 → s000005)");
 });
 
 test("mode parsing accepts the spellings a workflow author will try", () => {
@@ -118,7 +135,7 @@ test("a session opens with the derived identity and the job's coordinates", asyn
   const { impl, seen } = fakeFetch({
     "POST /sessions": () => ({ status: 201, body: { id: "a".repeat(32) } }),
   });
-  const session = await FleetSession.open(CONFIG, {
+  const session = await FleetSession.open({ ...CONFIG, token: "installation-token" }, {
     repository: "obs-rust/obs-studio",
     identity: "fc-1-linux-x64-debug-1.98.1",
     fetchImpl: impl,
@@ -130,6 +147,7 @@ test("a session opens with the derived identity and the job's coordinates", asyn
   assert.ok(session);
   assert.equal(session.identity, "fc-1-linux-x64-debug-1.98.1");
   assert.equal(session.key.platform, "linux-x64");
+  assert.equal(seen[0]!.headers.Authorization, "Bearer installation-token");
   const body = JSON.parse(seen[0]!.body!);
   assert.equal(body.repo, "obs-rust/obs-studio");
   assert.equal(body.family, "app");

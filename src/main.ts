@@ -140,7 +140,7 @@ import {
   restoreMiniCache,
 } from "./lib/soldr-mini-cache.js";
 import { dumpDiagnostics, loggingEnabled } from "./lib/diagnostics.js";
-import { configFromEnv as fleetConfigFromEnv, deriveIdentity as fleetIdentity } from "./lib/fleet-cache.js";
+import { configFromEnv as fleetConfigFromEnv, deriveIdentity as fleetIdentity, fleetRestoreSummary } from "./lib/fleet-cache.js";
 import { isFleetHit, runFleetRestore } from "./lib/fleet-restore-hook.js";
 import { diagnoseShimBypass } from "./lib/shim-bypass-check.js";
 import {
@@ -970,6 +970,14 @@ export async function run(): Promise<void> {
           : `fleet-cache: miss (${fleet.reason})`);
       } else if (fleet.reason !== "fleet tier is off") {
         logger.log(`fleet-cache: skipped (${fleet.reason})`);
+      }
+      if (fleet.restore && process.env["GITHUB_STEP_SUMMARY"]) {
+        try {
+          await core.summary.addHeading("Fleet cache", 3)
+            .addRaw(fleetRestoreSummary(fleet.restore), true).write();
+        } catch (error) {
+          logger.warning(`fleet-cache: could not write step summary: ${String(error)}`);
+        }
       }
       if (fleet.hit) restore = { hit: true, matchedKey: fleet.matchedKey };
     }
