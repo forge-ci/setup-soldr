@@ -41,8 +41,23 @@ function writableMount(value: string | undefined): string | undefined {
   }
 }
 
+const NODE_MOUNT_SUBDIR: Readonly<Record<string, string>> = {
+  SOLDR_CACHE_DIR: "soldr",
+  ZCCACHE_CACHE_DIR: "zccache",
+  CARGO_HOME: "cargo",
+  RUSTUP_HOME: "rustup",
+};
+
 export function forgeNodeMount(name: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return env["FORGE_NODE_CACHE"] === "1" ? writableMount(env[name]) : undefined;
+  if (env["FORGE_NODE_CACHE"] !== "1") return undefined;
+  const direct = env[name]?.trim();
+  if (direct) return writableMount(direct);
+  const root = env["FORGE_NODE_CACHE_ROOT"]?.trim();
+  const subdir = NODE_MOUNT_SUBDIR[name];
+  if (root && path.isAbsolute(root) && subdir) {
+    return writableMount(path.join(root, subdir));
+  }
+  return undefined;
 }
 
 function exists(file: string): boolean {

@@ -18,6 +18,7 @@ import {
 } from "../src/lib/resolve-setup.js";
 import { createLogger } from "../src/lib/log-utils.js";
 import { supportsLayeredCookCache } from "../src/lib/cook-cache.js";
+import { prepareDylint } from "../src/lib/prepare-dylint.js";
 import type { ActionContext, RawInputs, ResolveResult } from "../src/lib/types.js";
 
 const tmpDirs: string[] = [];
@@ -147,6 +148,322 @@ test("Forge jobs export the four writable slot mounts as their live cache roots"
   assert.equal(result.buildCache.path, nodeRoots.ZCCACHE_CACHE_DIR);
   assert.ok(result.buildCache.archivePath);
   assert.ok(path.relative(mountRoot, result.buildCache.archivePath).startsWith(".."));
+});
+
+test("#743: FORGE_NODE_CACHE=1 shares rustup/cargo over persistentRoot and gates soldr/zccache on per-job isolation", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-743-both-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  const defaultSoldrRoot = path.join(persistentRoot, "setup-soldr-soldr");
+  const defaultZccacheDir = path.join(defaultSoldrRoot, "cache", "zccache");
+  const nodeRoots = {
+    SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+    ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+    CARGO_HOME: path.join(mountRoot, "cargo"),
+    RUSTUP_HOME: path.join(mountRoot, "rustup"),
+  };
+  for (const dir of Object.values(nodeRoots)) fs.mkdirSync(dir, { recursive: true });
+  // Pre-populate the shared cargo registry so persistentLayerCold sees it warm.
+  fs.mkdirSync(path.join(nodeRoots.CARGO_HOME, "registry", "index"), { recursive: true });
+
+  // Default Dell runner: FORGE_NODE_CACHE=1 + persistentRoot without per-job delta flags.
+  // Shares CARGO_HOME + RUSTUP_HOME, keeps SOLDR_CACHE_DIR + ZCCACHE_CACHE_DIR per-slot
+  // so concurrent soldr-daemon root-owner.lock and zccache daemons never collide across slots.
+  const baseEnv = {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    FORGE_ATTEST_DIR: path.join(base, "attest"),
+    FORGE_ATTEST_WORK: path.join(base, "attest-work"),
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+    ...nodeRoots,
+  };
+  const { result } = await run({}, baseEnv);
+  assert.equal(result.persistentRoot, persistentRoot);
+  assert.equal(result.cargoHome, nodeRoots.CARGO_HOME);
+  assert.equal(result.rustupHome, nodeRoots.RUSTUP_HOME);
+  assert.equal(result.rustupStrategy, "explicit");
+  assert.equal(result.envExports["CARGO_HOME"], nodeRoots.CARGO_HOME);
+  assert.equal(result.envExports["RUSTUP_HOME"], nodeRoots.RUSTUP_HOME);
+  assert.equal(result.soldrRoot, defaultSoldrRoot);
+  assert.equal(result.soldrBinCachePath, path.join(defaultSoldrRoot, "bin"));
+  assert.equal(result.envExports["SOLDR_CACHE_DIR"], defaultSoldrRoot);
+  assert.equal(result.envExports["ZCCACHE_CACHE_DIR"], defaultZccacheDir);
+  assert.equal(result.buildCache.path, defaultZccacheDir);
+  assert.equal(result.buildCache.archivePath, undefined);
+  assert.equal(result.cargoRegistryCache.seedFromActions, false);
+  assert.equal(fs.existsSync(path.join(persistentRoot, "cargo")), false);
+  assert.equal(fs.existsSync(path.join(persistentRoot, "rustup")), false);
+
+  // With FORGE_REPO_CACHE=1 (per-job btrfs zccache delta-layer-1): shares ZCCACHE_CACHE_DIR,
+  // still keeps SOLDR_CACHE_DIR per-slot.
+  const { result: withRepoCache } = await run({}, { ...baseEnv, FORGE_REPO_CACHE: "1" });
+  assert.equal(withRepoCache.soldrRoot, defaultSoldrRoot);
+  assert.equal(withRepoCache.envExports["SOLDR_CACHE_DIR"], defaultSoldrRoot);
+  assert.equal(withRepoCache.envExports["ZCCACHE_CACHE_DIR"], nodeRoots.ZCCACHE_CACHE_DIR);
+  assert.equal(withRepoCache.buildCache.path, nodeRoots.ZCCACHE_CACHE_DIR);
+  assert.ok(withRepoCache.buildCache.archivePath);
+  assert.ok(path.relative(mountRoot, withRepoCache.buildCache.archivePath).startsWith(".."));
+
+  // With FORGE_SOLDR_DELTA=1 (+ FORGE_REPO_CACHE=1): uses nodeSoldrRoot and nodeZccacheDir cleanly.
+  const { result: withSoldrDelta } = await run({}, {
+    ...baseEnv,
+    FORGE_REPO_CACHE: "1",
+    FORGE_SOLDR_DELTA: "1",
+  });
+  assert.equal(withSoldrDelta.soldrRoot, nodeRoots.SOLDR_CACHE_DIR);
+  assert.equal(withSoldrDelta.soldrBinCachePath, path.join(nodeRoots.SOLDR_CACHE_DIR, "bin"));
+  assert.equal(withSoldrDelta.envExports["SOLDR_CACHE_DIR"], nodeRoots.SOLDR_CACHE_DIR);
+  assert.equal(withSoldrDelta.envExports["ZCCACHE_CACHE_DIR"], nodeRoots.ZCCACHE_CACHE_DIR);
+  assert.equal(withSoldrDelta.buildCache.path, nodeRoots.ZCCACHE_CACHE_DIR);
+});
+
+test("#743: FORGE_NODE_CACHE=1 with FORGE_NODE_CACHE_ROOT resolves shared roots and preserves Dylint ABI keying", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-743-root-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  const defaultSoldrRoot = path.join(persistentRoot, "setup-soldr-soldr");
+  for (const subdir of ["soldr", "zccache", "cargo", "rustup"]) {
+    fs.mkdirSync(path.join(mountRoot, subdir), { recursive: true });
+  }
+  const resolveNightly = async () => ({
+    channel: "nightly-2026-03-26",
+    rustVersion: "1.96.0-nightly",
+    rustcRelease: "1.96.0-nightly",
+    rustcCommitHash: "abcdef0123456789",
+  });
+  const common = {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    CARGO_HOME: "",
+    RUSTUP_HOME: "",
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+    INPUT_DYLINT: "true",
+    "INPUT_DYLINT-TOOLCHAIN": "nightly-2026-03-26",
+  };
+  const first = await run({}, { ...common, "INPUT_DYLINT-DRIVER-REV": "rev-a" }, undefined, resolveNightly);
+  const second = await run({}, { ...common, "INPUT_DYLINT-DRIVER-REV": "rev-b" }, undefined, resolveNightly);
+  assert.equal(first.result.cargoHome, path.join(mountRoot, "cargo"));
+  assert.equal(first.result.rustupHome, path.join(mountRoot, "rustup"));
+  assert.equal(first.result.soldrRoot, defaultSoldrRoot);
+  assert.equal(first.result.envExports["SOLDR_CACHE_DIR"], defaultSoldrRoot);
+  assert.equal(first.result.envExports["ZCCACHE_CACHE_DIR"], path.join(defaultSoldrRoot, "cache", "zccache"));
+  assert.ok(
+    first.result.dylintCache.driverPath.startsWith(path.join(mountRoot, "soldr", "setup-soldr", "dylint-drivers") + path.sep),
+    first.result.dylintCache.driverPath,
+  );
+  assert.notEqual(first.result.dylintCache.driverPath, second.result.dylintCache.driverPath);
+  assert.notEqual(first.result.dylintCache.key, second.result.dylintCache.key);
+});
+
+test("#743: FORGE_NODE_CACHE unset preserves persistentRoot fallback even when FORGE_NODE_CACHE_ROOT exists", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-743-fallback-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  for (const subdir of ["soldr", "zccache", "cargo", "rustup"]) {
+    fs.mkdirSync(path.join(mountRoot, subdir), { recursive: true });
+  }
+  const { result } = await run({}, {
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    FORGE_REPO_CACHE: "1",
+    FORGE_SOLDR_DELTA: "1",
+    SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+    ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+    CARGO_HOME: path.join(mountRoot, "cargo"),
+    RUSTUP_HOME: path.join(mountRoot, "rustup"),
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+  });
+  assert.equal(result.cargoHome, path.join(persistentRoot, "cargo"));
+  assert.equal(result.rustupHome, path.join(persistentRoot, "rustup"));
+  assert.equal(result.envExports["SOLDR_CACHE_DIR"], path.join(persistentRoot, "setup-soldr-soldr"));
+  assert.equal(result.envExports["ZCCACHE_CACHE_DIR"], path.join(persistentRoot, "setup-soldr-soldr", "cache", "zccache"));
+  assert.equal(result.buildCache.path, path.join(persistentRoot, "setup-soldr-soldr", "cache", "zccache"));
+  assert.equal(result.buildCache.archivePath, undefined);
+});
+
+test("#743: partial node-cache dirs safely fall back missing/read-only rustup while keeping shared mounts", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-743-partial-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  const defaultSoldrRoot = path.join(persistentRoot, "setup-soldr-soldr");
+  for (const subdir of ["soldr", "zccache", "cargo"]) {
+    fs.mkdirSync(path.join(mountRoot, subdir), { recursive: true });
+  }
+  // Case 1: persistentRoot active, rustup missing from node cache -> rustup falls back to persistentRoot/rustup,
+  // cargo stays shared, soldr/zccache stay per-slot without per-job delta flags.
+  const withPersistent = await run({}, {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    CARGO_HOME: "",
+    RUSTUP_HOME: "",
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+  });
+  assert.equal(withPersistent.result.cargoHome, path.join(mountRoot, "cargo"));
+  assert.equal(withPersistent.result.envExports["SOLDR_CACHE_DIR"], defaultSoldrRoot);
+  assert.equal(withPersistent.result.envExports["ZCCACHE_CACHE_DIR"], path.join(defaultSoldrRoot, "cache", "zccache"));
+  assert.equal(withPersistent.result.rustupHome, path.join(persistentRoot, "rustup"));
+  assert.equal(withPersistent.result.rustupStrategy, "explicit");
+
+  // Case 2: persistentRoot unset, rustup missing from node cache -> node soldr/zccache/cargo all stay active
+  // and rustup uses managed strategy under cacheRoot.
+  const managedFallback = await run({}, {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    CARGO_HOME: "",
+    RUSTUP_HOME: "",
+    INPUT_TOOLCHAIN: "1.88.0",
+  }, async () => false);
+  assert.equal(managedFallback.result.cargoHome, path.join(mountRoot, "cargo"));
+  assert.equal(managedFallback.result.soldrRoot, path.join(mountRoot, "soldr"));
+  assert.equal(managedFallback.result.envExports["SOLDR_CACHE_DIR"], path.join(mountRoot, "soldr"));
+  assert.equal(managedFallback.result.envExports["ZCCACHE_CACHE_DIR"], path.join(mountRoot, "zccache"));
+  assert.equal(managedFallback.result.rustupStrategy, "managed");
+  assert.equal(managedFallback.result.rustupHome, path.join(managedFallback.result.cacheRoot, "rustup-home"));
+
+  // Case 3: persistentRoot active, RUSTUP_HOME points to a non-existent/unwritable path -> falls back to persistentRoot/rustup.
+  const unwritableRustup = path.join(base, "missing-rustup");
+  const unwritableFallback = await run({}, {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    CARGO_HOME: path.join(mountRoot, "cargo"),
+    SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+    ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+    RUSTUP_HOME: unwritableRustup,
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+  });
+  assert.equal(unwritableFallback.result.rustupHome, path.join(persistentRoot, "rustup"));
+  assert.equal(unwritableFallback.result.cargoHome, path.join(mountRoot, "cargo"));
+  assert.equal(fs.existsSync(unwritableRustup), false);
+
+  // Case 4: read-only RUSTUP_HOME dir (mode 0o555, non-root) is refused as a node mount and falls back safely.
+  if (typeof process.getuid === "function" && process.getuid() !== 0) {
+    const roRustup = path.join(base, "ro-rustup");
+    fs.mkdirSync(roRustup, { recursive: true });
+    fs.chmodSync(roRustup, 0o555);
+    try {
+      const roFallback = await run({}, {
+        FORGE_NODE_CACHE: "1",
+        FORGE_NODE_CACHE_ROOT: mountRoot,
+        CARGO_HOME: path.join(mountRoot, "cargo"),
+        SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+        ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+        RUSTUP_HOME: roRustup,
+        "INPUT_PERSISTENT-ROOT": persistentRoot,
+        INPUT_TOOLCHAIN: "1.88.0",
+      });
+      assert.equal(roFallback.result.rustupHome, path.join(persistentRoot, "rustup"));
+      assert.equal(roFallback.result.cargoHome, path.join(mountRoot, "cargo"));
+    } finally {
+      fs.chmodSync(roRustup, 0o755);
+    }
+  }
+});
+
+test("#743: stamped SOLDR_TOOLCHAIN_LOWER still wins over node RUSTUP_HOME while keeping shared cargo", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-743-lower-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  const defaultSoldrRoot = path.join(persistentRoot, "setup-soldr-soldr");
+  const lower = path.join(base, "cas-lower");
+  for (const subdir of ["soldr", "zccache", "cargo", "rustup"]) {
+    fs.mkdirSync(path.join(mountRoot, subdir), { recursive: true });
+  }
+  const tcDir = path.join(lower, "toolchains", "1.88.0-x86_64-unknown-linux-gnu");
+  fs.mkdirSync(tcDir, { recursive: true });
+  fs.writeFileSync(path.join(tcDir, ".soldr-toolchain-complete"), "ok\n");
+  const { result } = await run({}, {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    FORGE_REPO_CACHE: "1",
+    SOLDR_TOOLCHAIN_LOWER: lower,
+    CARGO_HOME: "",
+    RUSTUP_HOME: "",
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+  });
+  assert.equal(result.providedToolchain?.name, "1.88.0-x86_64-unknown-linux-gnu");
+  assert.equal(result.rustupHome, path.join(defaultSoldrRoot, "rustup-overlay"));
+  assert.equal(result.soldrRoot, defaultSoldrRoot);
+  assert.equal(result.soldrBinCachePath, path.join(defaultSoldrRoot, "bin"));
+  assert.equal(result.cargoHome, path.join(mountRoot, "cargo"));
+  assert.equal(result.envExports["SOLDR_CACHE_DIR"], defaultSoldrRoot);
+  assert.equal(result.envExports["ZCCACHE_CACHE_DIR"], path.join(mountRoot, "zccache"));
+});
+
+test("#743/#744: prepareDylint uses per-slot soldrRoot by default and nodeSoldrRoot when FORGE_SOLDR_DELTA=1", async () => {
+  const base = fs.realpathSync(mkTmp("setup-soldr-744-dylint-"));
+  const mountRoot = path.join(base, "opt", "forge-cache");
+  const persistentRoot = path.join(base, "opt", "forge", "soldr", "linux-x64-u1001");
+  const defaultSoldrRoot = path.join(persistentRoot, "setup-soldr-soldr");
+  const nodeRoots = {
+    SOLDR_CACHE_DIR: path.join(mountRoot, "soldr"),
+    ZCCACHE_CACHE_DIR: path.join(mountRoot, "zccache"),
+    CARGO_HOME: path.join(mountRoot, "cargo"),
+    RUSTUP_HOME: path.join(mountRoot, "rustup"),
+  };
+  for (const dir of Object.values(nodeRoots)) fs.mkdirSync(dir, { recursive: true });
+  const resolveNightly = async () => ({
+    channel: "nightly-2026-03-26",
+    rustVersion: "1.96.0-nightly",
+    rustcRelease: "1.96.0-nightly",
+    rustcCommitHash: "abcdef0123456789",
+  });
+  const baseEnv = {
+    FORGE_NODE_CACHE: "1",
+    FORGE_NODE_CACHE_ROOT: mountRoot,
+    "INPUT_PERSISTENT-ROOT": persistentRoot,
+    INPUT_TOOLCHAIN: "1.88.0",
+    INPUT_DYLINT: "true",
+    "INPUT_DYLINT-TOOLCHAIN": "nightly-2026-03-26",
+    ...nodeRoots,
+  };
+  const exe = process.platform === "win32" ? ".exe" : "";
+
+  for (const scenario of [
+    { name: "per-slot default", extra: {} as Record<string, string>, expectedSoldrRoot: defaultSoldrRoot },
+    { name: "FORGE_SOLDR_DELTA=1", extra: { FORGE_SOLDR_DELTA: "1" }, expectedSoldrRoot: nodeRoots.SOLDR_CACHE_DIR },
+  ]) {
+    const { result } = await run({}, { ...baseEnv, ...scenario.extra }, undefined, resolveNightly);
+    assert.equal(result.soldrRoot, scenario.expectedSoldrRoot, scenario.name);
+    assert.equal(result.soldrBinCachePath, path.join(scenario.expectedSoldrRoot, "bin"), scenario.name);
+    assert.equal(result.envExports["SOLDR_CACHE_DIR"], scenario.expectedSoldrRoot, scenario.name);
+
+    const addedPaths: string[] = [];
+    const dirs = await prepareDylint({
+      enabled: result.dylintCache.cacheIdentity !== "",
+      soldrPath: result.soldrPath,
+      soldrRoot: result.soldrRoot,
+      workspace: result.workspace,
+      cargoDylintVersion: result.dylintCache.cargoDylintVersion,
+      dylintLinkVersion: result.dylintCache.dylintLinkVersion,
+      crossTargets: result.dylintCache.crossTargets,
+      execCommand: async (_cmd, _args, opts) => {
+        const cacheDir = opts.env["SOLDR_CACHE_DIR"]!;
+        assert.equal(cacheDir, scenario.expectedSoldrRoot, scenario.name);
+        for (const [tool, ver] of [
+          ["cargo-dylint", result.dylintCache.cargoDylintVersion],
+          ["dylint-link", result.dylintCache.dylintLinkVersion],
+        ] as const) {
+          const dir = path.join(cacheDir, "bin", `${tool}-${ver}`);
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, `${tool}${exe}`), "#!/bin/sh\n");
+        }
+        return 0;
+      },
+      addPath: (dir) => addedPaths.push(dir),
+    });
+
+    const expected = [
+      path.join(scenario.expectedSoldrRoot, "bin", `cargo-dylint-${result.dylintCache.cargoDylintVersion}`),
+      path.join(scenario.expectedSoldrRoot, "bin", `dylint-link-${result.dylintCache.dylintLinkVersion}`),
+    ];
+    assert.deepEqual(dirs, expected, scenario.name);
+    assert.deepEqual(addedPaths, expected, scenario.name);
+  }
 });
 
 // --- pruning inputs ---

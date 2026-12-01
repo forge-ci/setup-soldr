@@ -1,3 +1,5 @@
+extend-exclude = ["_vender"]
+
 [lint]
 select = ["C901", "I", "RUF100"]
 

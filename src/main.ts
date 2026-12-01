@@ -1762,7 +1762,7 @@ export async function run(): Promise<void> {
         setupCacheExactHit,
         bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
         forceRepair: forceToolchainRepair,
-        reuseNodeToolchain: Boolean(nodeCacheRoot && ctx.env["RUSTUP_HOME"]?.trim() && result.rustupStrategy === "explicit"),
+        reuseNodeToolchain: Boolean(nodeCacheRoot && nodeRustup && result.rustupStrategy === "explicit"),
       }),
     );
     if (rustupStore) publishRustupToolCache({ rustupHome: result.rustupHome, plan: rustupStore, logger: storeLogger });

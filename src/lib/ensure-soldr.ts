@@ -20,6 +20,7 @@ import { parseVersionJsonOutput } from "./verify-soldr.js";
 import { fetchToolchainJson } from "./soldr-toolchain-origins.cjs";
 import { withMirror } from "./download-mirror.js";
 import { extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
+import { forgeNodeMount } from "./forge-node-cache.js";
 
 type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 
@@ -1114,9 +1115,14 @@ export async function downloadWithHeaders(
 
 /** Download the primary archive, or an exact official wheel after a transient outage. */
 export function forgeNodeCacheRoot(env: NodeJS.ProcessEnv): string | undefined {
+  if (env["FORGE_NODE_CACHE"] !== "1") return undefined;
   const root = env["SOLDR_CACHE_DIR"]?.trim();
-  if (env["FORGE_NODE_CACHE"] === "1" && root && path.isAbsolute(root)) {
+  if (root && path.isAbsolute(root)) {
     return path.join(root, "setup-soldr");
+  }
+  const mounted = forgeNodeMount("SOLDR_CACHE_DIR", env);
+  if (mounted) {
+    return path.join(mounted, "setup-soldr");
   }
 }
 

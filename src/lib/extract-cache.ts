@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { forgeNodeMount } from "./forge-node-cache.js";
 
 const DIGEST = /^[0-9a-f]{64}$/;
 
@@ -13,12 +14,16 @@ export function extractCacheRoot(env: NodeJS.ProcessEnv = process.env): string |
   if (explicit === "off" || explicit === "0") return;
   if (explicit) return explicit;
   if (env["FORGE_NODE_CACHE"] === "1") {
-    return path.join(env["SOLDR_CACHE_DIR"] || path.join(os.homedir(), ".soldr"), "proxy", "trees");
+    const soldrDir = env["SOLDR_CACHE_DIR"] || forgeNodeMount("SOLDR_CACHE_DIR", env);
+    return path.join(soldrDir || path.join(os.homedir(), ".soldr"), "proxy", "trees");
   }
 }
 
 export function sharedExtractCachePath(env: NodeJS.ProcessEnv): string | undefined {
-  if (env["SOLDR_EXTRACT_CACHE_DIR"] || (env["FORGE_NODE_CACHE"] === "1" && env["SOLDR_CACHE_DIR"])) {
+  if (
+    env["SOLDR_EXTRACT_CACHE_DIR"] ||
+    (env["FORGE_NODE_CACHE"] === "1" && (env["SOLDR_CACHE_DIR"] || forgeNodeMount("SOLDR_CACHE_DIR", env)))
+  ) {
     return extractCacheRoot(env);
   }
 }

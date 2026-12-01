@@ -568,9 +568,10 @@ export async function ensureRustToolchain(opts: {
   log(`Requested Rust components: ${components.length > 0 ? components.join(", ") : "none"}`);
   log(`Requested Rust targets: ${targets.length > 0 ? targets.join(", ") : "none"}`);
 
-  // Persistent roots commonly already use this profile. Avoid rewriting the
-  // Rustup settings on every job, while still setting missing/different values.
-  if (resolveResult.persistentRoot && await rustupProfileMatches(rustup, profile)) {
+  // Persistent roots and shared node toolchains commonly already use this
+  // profile. Avoid rewriting the Rustup settings on every job, while still
+  // setting missing/different values.
+  if ((resolveResult.persistentRoot || opts.reuseNodeToolchain) && await rustupProfileMatches(rustup, profile)) {
     log(`Using existing Rustup profile ${profile}`);
   } else {
     await exec.exec(rustup, ["set", "profile", profile]);
