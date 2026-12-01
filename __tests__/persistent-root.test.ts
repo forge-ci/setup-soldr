@@ -37,6 +37,7 @@ import {
   ledgerLayersFromRestores,
   persistentLayerStatus,
   probeDir,
+  probeDirEntries,
   summarizeLedger,
 } from "../src/lib/cache-ledger.js";
 import { allowCacheSave, allowVerdictSave, resetSavePolicyLogForTest } from "../src/lib/save-policy.js";
@@ -637,8 +638,16 @@ test("ledger: a persistent layer hits only when it held content the phase left a
   assert.equal(before.bytes, 5);
   assert.equal(persistentLayerStatus(empty, before), "miss");
   assert.equal(persistentLayerStatus(before, probeDir(path.join(dir, "toolchains"))), "hit");
+  // Shallow before-probe returns identical hit/miss status without walking subtrees.
+  const shallowBefore = probeDirEntries(path.join(dir, "toolchains"));
+  assert.equal(shallowBefore.exists, true);
+  assert.deepEqual(shallowBefore.entries, ["1.95.0"]);
+  assert.equal(shallowBefore.bytes, 0);
+  assert.equal(persistentLayerStatus(probeDirEntries(path.join(dir, "missing")), before), "miss");
+  assert.equal(persistentLayerStatus(shallowBefore, probeDir(path.join(dir, "toolchains"))), "hit");
   fs.mkdirSync(path.join(dir, "toolchains", "nightly"));
   assert.equal(persistentLayerStatus(before, probeDir(path.join(dir, "toolchains"))), "miss");
+  assert.equal(persistentLayerStatus(shallowBefore, probeDir(path.join(dir, "toolchains"))), "miss");
 });
 
 test("#691 ledger: a cold layer filled from the Actions cache reports seeded-from-actions", () => {

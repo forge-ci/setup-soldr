@@ -164,9 +164,10 @@ export async function provisionForgePublicToolchain(result: {
   }
 }
 
-function rustupInitTargetTriple(): string {
-  const system = process.platform;
-  const arch = process.arch;
+function rustupInitTargetTriple(
+  system: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): string {
   if (system === "win32") {
     if (arch === "x64") return "x86_64-pc-windows-msvc";
     if (arch === "arm64") return "aarch64-pc-windows-msvc";
@@ -180,6 +181,257 @@ function rustupInitTargetTriple(): string {
     if (arch === "ia32") return "i686-unknown-linux-gnu";
   }
   throw new Error(`unsupported platform for rustup bootstrap: ${system}/${arch}`);
+}
+
+export interface WarmToolchainIO {
+  platform: NodeJS.Platform;
+  arch: string;
+  which: (cmd: string) => Promise<string | null>;
+  isDir: (p: string) => boolean;
+  isFile: (p: string) => boolean;
+  isExecutable: (p: string) => boolean;
+  readFile: (p: string) => string;
+  readdir: (p: string) => string[];
+  fileSize: (p: string) => number;
+}
+
+export interface WarmToolchainCheckResult {
+  ready: boolean;
+  toolchainDir?: string;
+  reason?: string;
+}
+
+const defaultWarmToolchainIO: WarmToolchainIO = {
+  platform: process.platform,
+  arch: process.arch,
+  which: whichOrNull,
+  isDir: (p: string): boolean => {
+    try {
+      return fs.statSync(p).isDirectory();
+    } catch {
+      return false;
+    }
+  },
+  isFile: (p: string): boolean => {
+    try {
+      return fs.statSync(p).isFile();
+    } catch {
+      return false;
+    }
+  },
+  isExecutable: (p: string): boolean => {
+    try {
+      if (!fs.statSync(p).isFile()) return false;
+      if (process.platform !== "win32") fs.accessSync(p, fs.constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  readFile: (p: string): string => fs.readFileSync(p, "utf8"),
+  readdir: (p: string): string[] => fs.readdirSync(p),
+  fileSize: (p: string): number => {
+    try {
+      const st = fs.statSync(p);
+      return st.isFile() ? st.size : 0;
+    } catch {
+      return 0;
+    }
+  },
+};
+
+function findRegisteredComponent(installed: Set<string>, requested: string, host: string): string | null {
+  const base = requested.endsWith("-preview") ? requested.slice(0, -"-preview".length) : requested;
+  const aliases = [
+    requested,
+    `${requested}-${host}`,
+    base,
+    `${base}-${host}`,
+    `${base}-preview`,
+    `${base}-preview-${host}`,
+  ];
+  return aliases.find((alias) => installed.has(alias)) ?? null;
+}
+
+function componentPayloadReady(
+  toolchainDir: string,
+  rustlibDir: string,
+  requested: string,
+  exe: string,
+  ioClient: WarmToolchainIO,
+): boolean {
+  const base = requested.endsWith("-preview") ? requested.slice(0, -"-preview".length) : requested;
+  if (base === "rustfmt") {
+    return ioClient.isExecutable(path.join(toolchainDir, "bin", `rustfmt${exe}`));
+  }
+  if (base === "clippy") {
+    return (
+      ioClient.isExecutable(path.join(toolchainDir, "bin", `clippy-driver${exe}`)) &&
+      ioClient.isExecutable(path.join(toolchainDir, "bin", `cargo-clippy${exe}`))
+    );
+  }
+  if (base === "miri") {
+    return ioClient.isExecutable(path.join(toolchainDir, "bin", `cargo-miri${exe}`));
+  }
+  if (base === "rust-analyzer") {
+    return ioClient.isExecutable(path.join(toolchainDir, "bin", `rust-analyzer${exe}`));
+  }
+  if (base === "rust-src") {
+    return ioClient.isFile(path.join(rustlibDir, "src", "rust", "library", "Cargo.toml"));
+  }
+  return true;
+}
+
+/**
+ * Check whether a pinned Rust toolchain, its configured rustup profile, and
+ * every requested component and target are already installed and executable on
+ * disk under `rustupHome`.
+ *
+ * When this returns `{ ready: true }`, `ensureRustToolchain` can export
+ * `RUSTUP_TOOLCHAIN` directly without spawning `rustup` or downloading the
+ * bootstrap Soldr archive (forge-ci/soldr#4519). Any missing or mismatched
+ * file returns `{ ready: false, reason }` so the full rustup path runs.
+ */
+export async function checkToolchainReadyOnDisk(
+  opts: {
+    rustupHome: string;
+    channel: string;
+    profile: string;
+    components: readonly string[];
+    targets: readonly string[];
+  },
+  ioClient: WarmToolchainIO = defaultWarmToolchainIO,
+): Promise<WarmToolchainCheckResult> {
+  const channel = opts.channel.trim();
+  const profile = opts.profile.trim() || "minimal";
+  if (!channel || shouldRefreshToolchain(channel)) {
+    return { ready: false, reason: "rolling-channel" };
+  }
+  if (channel.includes("/") || channel.includes("\\") || channel.includes("..")) {
+    return { ready: false, reason: "unsafe-channel" };
+  }
+
+  const settingsPath = path.join(opts.rustupHome, "settings.toml");
+  if (!ioClient.isFile(settingsPath)) {
+    return { ready: false, reason: "settings-missing" };
+  }
+  let settings: Record<string, unknown>;
+  try {
+    settings = toml.parse(ioClient.readFile(settingsPath)) as Record<string, unknown>;
+  } catch {
+    return { ready: false, reason: "settings-unparseable" };
+  }
+  const configuredProfile = typeof settings["profile"] === "string" ? settings["profile"].trim() : "";
+  if (configuredProfile !== profile) {
+    return { ready: false, reason: "profile-mismatch" };
+  }
+
+  let defaultHost = typeof settings["default_host_triple"] === "string"
+    ? settings["default_host_triple"].trim()
+    : "";
+  if (!defaultHost) {
+    try {
+      defaultHost = rustupInitTargetTriple(ioClient.platform, ioClient.arch);
+    } catch {
+      return { ready: false, reason: "unsupported-host" };
+    }
+  }
+
+  const toolchainsDir = path.join(opts.rustupHome, "toolchains");
+  const exactDir = path.join(toolchainsDir, channel);
+  const hostDir = path.join(toolchainsDir, `${channel}-${defaultHost}`);
+  const toolchainDir = ioClient.isDir(exactDir)
+    ? exactDir
+    : ioClient.isDir(hostDir)
+      ? hostDir
+      : null;
+  if (!toolchainDir) {
+    return { ready: false, reason: "toolchain-dir-missing" };
+  }
+
+  const exe = ioClient.platform === "win32" ? ".exe" : "";
+  if (
+    !ioClient.isExecutable(path.join(toolchainDir, "bin", `rustc${exe}`)) ||
+    !ioClient.isExecutable(path.join(toolchainDir, "bin", `cargo${exe}`))
+  ) {
+    return { ready: false, reason: "core-binary-missing" };
+  }
+
+  const rustlibDir = path.join(toolchainDir, "lib", "rustlib");
+  const componentsFile = path.join(rustlibDir, "components");
+  if (!ioClient.isFile(componentsFile)) {
+    return { ready: false, reason: "components-manifest-missing" };
+  }
+  let componentsText: string;
+  try {
+    componentsText = ioClient.readFile(componentsFile);
+  } catch {
+    return { ready: false, reason: "components-manifest-unreadable" };
+  }
+  const installed = new Set(
+    componentsText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+  );
+  const rustcEntry = [...installed].find((name) => name.startsWith("rustc-"));
+  const toolchainHost = rustcEntry ? rustcEntry.slice("rustc-".length) : defaultHost;
+  if (
+    !(installed.has("rustc") || installed.has(`rustc-${toolchainHost}`)) ||
+    !(installed.has("cargo") || installed.has(`cargo-${toolchainHost}`))
+  ) {
+    return { ready: false, reason: "core-component-unregistered" };
+  }
+
+  for (const rawComponent of opts.components) {
+    const component = rawComponent.trim();
+    if (!component) continue;
+    const registered = findRegisteredComponent(installed, component, toolchainHost);
+    if (!registered || !/^[a-zA-Z0-9_-]+$/.test(registered)) {
+      return { ready: false, reason: `component-missing:${component}` };
+    }
+    if (ioClient.fileSize(path.join(rustlibDir, `manifest-${registered}`)) <= 0) {
+      return { ready: false, reason: `component-manifest-missing:${component}` };
+    }
+    if (!componentPayloadReady(toolchainDir, rustlibDir, component, exe, ioClient)) {
+      return { ready: false, reason: `component-payload-missing:${component}` };
+    }
+  }
+
+  const requiredTargets = new Set<string>([toolchainHost]);
+  for (const rawTarget of opts.targets) {
+    const target = rawTarget.trim();
+    if (target) requiredTargets.add(target);
+  }
+  for (const target of requiredTargets) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(target)) {
+      return { ready: false, reason: `target-invalid:${target}` };
+    }
+    const pkg = `rust-std-${target}`;
+    if (!installed.has(pkg)) {
+      return { ready: false, reason: `target-missing:${target}` };
+    }
+    if (ioClient.fileSize(path.join(rustlibDir, `manifest-${pkg}`)) <= 0) {
+      return { ready: false, reason: `target-manifest-missing:${target}` };
+    }
+    let hasLibcore = false;
+    try {
+      const entries = ioClient.readdir(path.join(rustlibDir, target, "lib"));
+      hasLibcore = entries.some((entry) => entry.startsWith("libcore-") && entry.endsWith(".rlib"));
+    } catch {
+      hasLibcore = false;
+    }
+    if (!hasLibcore) {
+      return { ready: false, reason: `target-libcore-missing:${target}` };
+    }
+  }
+
+  const [cargoOnPath, rustcOnPath] = await Promise.all([
+    ioClient.which("cargo"),
+    ioClient.which("rustc"),
+  ]);
+  if (!cargoOnPath || !rustcOnPath) {
+    return { ready: false, reason: "path-proxies-missing" };
+  }
+
+  return { ready: true, toolchainDir };
 }
 
 function rustupInitUrl(): string {
@@ -457,9 +709,18 @@ export async function ensureRustToolchain(opts: {
   resolveResult: ResolveResult;
   setupCacheExactHit: boolean;
   bootstrapSoldr?: string;
+  getBootstrapSoldr?: () => Promise<string>;
   /** Reinstall after a restored cache entry fails a post-restore probe. */
   forceRepair?: boolean;
   reuseNodeToolchain?: boolean;
+  /**
+   * Skip the post-install `cargo --version` / `rustc --version` smoke probe
+   * when a subsequent phase (e.g. `verifySoldr`) already verifies the
+   * installed toolchain through the requested Soldr binary.
+   */
+  skipVersionSmokeProbe?: boolean;
+  /** Test seam for overriding filesystem readiness checks. */
+  warmToolchainIO?: WarmToolchainIO;
 }): Promise<void> {
   const logger = createLogger(process.env);
   const log = (msg: string): void => logger.log(msg);
@@ -467,7 +728,16 @@ export async function ensureRustToolchain(opts: {
   const { resolveResult, setupCacheExactHit } = opts;
   let forceRepair = opts.forceRepair ?? false;
   let refreshNodeToolchain = false;
-  if (resolveResult.enabled && !opts.bootstrapSoldr) {
+  let resolvedBootstrapSoldr: string | undefined = opts.bootstrapSoldr;
+  const resolveBootstrapSoldr = async (reason: string): Promise<string> => {
+    if (resolvedBootstrapSoldr) return resolvedBootstrapSoldr;
+    if (opts.getBootstrapSoldr) {
+      resolvedBootstrapSoldr = await opts.getBootstrapSoldr();
+      return resolvedBootstrapSoldr;
+    }
+    throw new Error(`verified Soldr bootstrap required for ${reason}`);
+  };
+  if (resolveResult.enabled && !opts.bootstrapSoldr && !opts.getBootstrapSoldr) {
     throw new Error("verified Soldr bootstrap required for toolchain setup");
   }
   const cargoHome = resolveResult.cargoHome;
@@ -502,6 +772,9 @@ export async function ensureRustToolchain(opts: {
       const expectedRelease = dated?.rustcRelease ??
         /^\d+\.\d+\.\d+(?:-(?:nightly|beta)(?:\.\d+)?)?/.exec(cacheChannel)?.[0];
       if (expectedRelease) {
+        const bootstrapSoldr = resolveResult.enabled
+          ? await resolveBootstrapSoldr("toolchain setup")
+          : undefined;
         const verified = await verifyRestoredToolchain({
           channel,
           expectedRelease,
@@ -510,7 +783,7 @@ export async function ensureRustToolchain(opts: {
           checkRegisteredComponents: true,
           checkRegisteredTargets: true,
           rustupCommand: rustup,
-          bootstrapSoldr: opts.bootstrapSoldr,
+          bootstrapSoldr,
           allowUnmanagedProbe: !resolveResult.enabled,
           log,
         });
@@ -531,19 +804,44 @@ export async function ensureRustToolchain(opts: {
     }
   }
 
+  // Warm filesystem readiness fast-path (forge-ci/soldr#4519): when a pinned
+  // toolchain, its configured profile, and every requested component/target
+  // are already present and executable under RUSTUP_HOME, skip spawning rustup
+  // and downloading the bootstrap Soldr binary altogether.
+  if (!forceRepair && !refreshNodeToolchain && !opts.reuseNodeToolchain) {
+    const warmCheck = await checkToolchainReadyOnDisk(
+      { rustupHome, channel, profile, components, targets },
+      opts.warmToolchainIO,
+    );
+    if (warmCheck.ready) {
+      log(
+        `Rust toolchain ${channel} already ready on disk at ${warmCheck.toolchainDir} ` +
+          `(profile=${profile}, components=${components.length > 0 ? components.join(", ") : "none"}, ` +
+          `targets=${targets.length > 0 ? targets.join(", ") : "none"}); skipping rustup`,
+      );
+      core.exportVariable("RUSTUP_TOOLCHAIN", channel);
+      process.env["RUSTUP_TOOLCHAIN"] = channel;
+      core.setOutput("toolchain", channel);
+      void os.EOL;
+      return;
+    }
+  }
+
   // Wave 3.4 (setup-soldr#133): try delegating to `soldr toolchain ensure --json`.
   // Returns null when the binary is missing, < 0.7.35, the schema mismatches,
   // or the subcommand exits non-zero — every such case falls through to the
   // legacy in-TS rustup driver below. The delegation is *optional*: the action
   // continues to work end-to-end when pinned to an older soldr release.
-  const delegated = forceRepair || refreshNodeToolchain ? null : await tryDelegateToSoldrToolchainEnsure({
-    soldrPath: resolveResult.soldrPath,
-    channel,
-    profile,
-    components,
-    targets,
-    warn: (msg) => core.warning(msg),
-  });
+  const delegated = forceRepair || refreshNodeToolchain || !fs.existsSync(resolveResult.soldrPath)
+    ? null
+    : await tryDelegateToSoldrToolchainEnsure({
+        soldrPath: resolveResult.soldrPath,
+        channel,
+        profile,
+        components,
+        targets,
+        warn: (msg) => core.warning(msg),
+      });
   if (delegated) {
     log(
       `Delegated Rust toolchain provisioning to soldr toolchain ensure --json ` +
@@ -587,9 +885,13 @@ export async function ensureRustToolchain(opts: {
   }
 
   if (!forceRepair && shouldRefreshToolchain(channel)) {
-    const installedRelease = (await toolchainAvailable(rustup, channel))
-      ? await installedToolchainRelease(rustup, channel, opts.bootstrapSoldr)
-      : null;
+    let installedRelease: string | null = null;
+    if (await toolchainAvailable(rustup, channel)) {
+      const bootstrapSoldr = resolveResult.enabled
+        ? await resolveBootstrapSoldr("toolchain setup")
+        : undefined;
+      installedRelease = await installedToolchainRelease(rustup, channel, bootstrapSoldr);
+    }
     if (shouldSkipRefreshForExactHit(channel, cacheChannel, setupCacheExactHit, installedRelease)) {
       log(
         `Using installed rolling Rust toolchain ${channel} without refresh because the setup cache exact-hit matches release ${cacheChannel}`,
@@ -624,15 +926,16 @@ export async function ensureRustToolchain(opts: {
   if (!cargo || !rustc) {
     throw new Error("setup-soldr failed to expose cargo/rustc after rustup configured the toolchain");
   }
-  if (opts.bootstrapSoldr) {
-    const env = { ...process.env, SOLDR_NO_GLOBAL_DELEGATION: "1", SOLDR_BROKER_AUTOSPAWN: "0", SOLDR_AS: "" } as Record<string, string>;
-    await new ToolRunner(opts.bootstrapSoldr, ["--no-cache", "cargo", "--version"], { env }).exec();
-    await new ToolRunner(opts.bootstrapSoldr, ["--no-cache", "rustc", "--version"], { env }).exec();
-  } else if (!resolveResult.enabled) {
-    await exec.exec(cargo, ["--version"]);
-    await exec.exec(rustc, ["--version"]);
-  } else {
-    throw new Error("verified Soldr bootstrap required for toolchain verification");
+  if (!opts.skipVersionSmokeProbe) {
+    if (resolveResult.enabled) {
+      const bootstrapSoldr = await resolveBootstrapSoldr("toolchain verification");
+      const env = { ...process.env, SOLDR_NO_GLOBAL_DELEGATION: "1", SOLDR_BROKER_AUTOSPAWN: "0", SOLDR_AS: "" } as Record<string, string>;
+      await new ToolRunner(bootstrapSoldr, ["--no-cache", "cargo", "--version"], { env }).exec();
+      await new ToolRunner(bootstrapSoldr, ["--no-cache", "rustc", "--version"], { env }).exec();
+    } else {
+      await exec.exec(cargo, ["--version"]);
+      await exec.exec(rustc, ["--version"]);
+    }
   }
 
   core.setOutput("toolchain", channel);
