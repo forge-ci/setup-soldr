@@ -620,14 +620,21 @@ export async function resolveSetup(
   // its restore and save are bypassed by the restore and save gates.
   //
   // #743: when host-shared node cache mounts (FORGE_NODE_CACHE=1) are active,
-  // keep the shared rustup / cargo / soldr / zccache roots instead of letting
-  // a per-slot persistentRoot preempt and duplicate them under the slot.
+  // share the concurrency-safe CARGO_HOME and RUSTUP_HOME mounts instead of
+  // duplicating ~4.1 GiB/slot under persistentRoot. SOLDR_CACHE_DIR holds
+  // soldr-daemon's exclusive root-owner.lock and ZCCACHE_CACHE_DIR holds the
+  // daemon store, so under persistentRoot they stay per-slot unless the host
+  // explicitly isolates them per job (FORGE_SOLDR_DELTA=1 / FORGE_REPO_CACHE=1).
   readOnlyDirs = readOnlyPaths(env);
   const scope = resolveScope(inputs.scope, env);
   const persistentRootRaw = (inputs.persistentRoot ?? "").trim();
   const persistentRoot = persistentRootRaw && path.isAbsolute(persistentRootRaw) ? path.resolve(persistentRootRaw) : "";
-  const nodeSoldrRoot = forgeNodeMount("SOLDR_CACHE_DIR", env);
-  const nodeZccacheDir = forgeNodeMount("ZCCACHE_CACHE_DIR", env);
+  const nodeSoldrRoot = (!persistentRoot || env["FORGE_SOLDR_DELTA"] === "1")
+    ? forgeNodeMount("SOLDR_CACHE_DIR", env)
+    : undefined;
+  const nodeZccacheDir = (!persistentRoot || env["FORGE_REPO_CACHE"] === "1")
+    ? forgeNodeMount("ZCCACHE_CACHE_DIR", env)
+    : undefined;
   const nodeCargoHome = forgeNodeMount("CARGO_HOME", env);
   const nodeRustupHome = forgeNodeMount("RUSTUP_HOME", env);
   // #691: a cold root (new, evicted or quarantined) seeds its registry once,
