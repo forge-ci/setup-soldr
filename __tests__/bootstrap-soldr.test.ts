@@ -171,3 +171,28 @@ test("concurrent Forge bootstraps extract once and repair a corrupt v1 tree", { 
   await install();
   assert.deepEqual([downloads, extracts], [2, 2]);
 });
+test("bootstrap falls back to private extraction when shared cache staging is unavailable", { skip: process.platform !== "linux" }, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-bootstrap-unavailable-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const trees = path.join(root, "trees");
+  fs.mkdirSync(trees);
+  // Cache setup and locking work, but procfs refuses new staging directories.
+  fs.symlinkSync("/proc", path.join(trees, "tmp"), "dir");
+  const asset = bootstrapAssetFor("linux", "x64", "glibc");
+  const extractedTo: string[] = [];
+  const binary = await ensureBootstrap(root, asset, {
+    download: async () => {},
+    digest: async () => asset.sha256,
+    extract: async (_archive, _ext, name, out) => {
+      extractedTo.push(out);
+      fs.mkdirSync(out, { recursive: true });
+      const executable = path.join(out, name);
+      fs.writeFileSync(executable, "fixture", { mode: 0o755 });
+      return executable;
+    },
+    version: async () => "0.9.41",
+  }, undefined, undefined, { SOLDR_EXTRACT_CACHE_DIR: trees });
+  assert.deepEqual(extractedTo, [path.join(path.dirname(path.dirname(binary)), "extract")]);
+  assert.equal(fs.readFileSync(binary, "utf8"), "fixture");
+  assert.deepEqual(fs.readdirSync(path.join(trees, "v1")), []);
+});
