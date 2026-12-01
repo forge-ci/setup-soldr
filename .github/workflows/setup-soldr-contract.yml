@@ -237,10 +237,10 @@ jobs:
             tests/test_ci_summary.py
 
   release-readiness:
-    needs: ci-mode
+    needs: [pool-status, ci-mode]
     if: ${{ needs.ci-mode.outputs.skip_release-readiness != 'true' }}
     name: Default Release Readiness
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -259,7 +259,7 @@ jobs:
         run: node ci/js-static.mjs --release-readiness
 
   wheel-fallback-smoke:
-    needs: ci-mode
+    needs: [pool-status, ci-mode]
     name: Wheel fallback smoke (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -274,7 +274,7 @@ jobs:
         # merge-queue entries or main pushes.
         exclude:
           - runner: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) && 'none' || 'macos-15-intel' }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (matrix.runner == 'ubuntu-24.04' || matrix.runner == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || matrix.runner }}
     timeout-minutes: 30
 
     steps:

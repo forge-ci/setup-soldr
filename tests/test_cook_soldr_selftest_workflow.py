@@ -68,9 +68,13 @@ def test_both_jobs_default_to_linux_and_allow_dispatch_elsewhere() -> None:
         assert "inputs.runner" in str(job["runs-on"])
 
     # The #513 cleanup finalizer only calls the cache API, so it stays on
-    # fixed Linux even when a workflow_dispatch targets windows/macos.
+    # fixed Linux (Dell pool with ubuntu-24.04 fallback) even when a
+    # workflow_dispatch targets windows/macos.
     cleanup = workflow["jobs"]["cleanup"]
-    assert cleanup["runs-on"] == "ubuntu-24.04"
+    cleanup_runs_on = str(cleanup["runs-on"])
+    assert "inputs.runner" not in cleanup_runs_on
+    assert "fromJSON(vars.FORGE_POOL_LABELS)" in cleanup_runs_on
+    assert "'ubuntu-24.04'" in cleanup_runs_on
     assert cleanup["if"] == "${{ always() }}"
     assert cleanup["needs"] == ["seed", "warm"]
     assert cleanup["permissions"]["actions"] == "write"
