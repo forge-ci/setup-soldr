@@ -618,15 +618,25 @@ export async function resolveSetup(
   // under it and the GitHub Actions cache layers whose files now persist are
   // switched off. build-cache stays on so soldr keeps its zccache wrapper;
   // its restore and save are bypassed by the restore and save gates.
+  //
+  // #743: when host-shared node cache mounts (FORGE_NODE_CACHE=1) are active,
+  // keep the shared rustup / cargo / soldr / zccache roots instead of letting
+  // a per-slot persistentRoot preempt and duplicate them under the slot.
   readOnlyDirs = readOnlyPaths(env);
   const scope = resolveScope(inputs.scope, env);
   const persistentRootRaw = (inputs.persistentRoot ?? "").trim();
   const persistentRoot = persistentRootRaw && path.isAbsolute(persistentRootRaw) ? path.resolve(persistentRootRaw) : "";
+  const nodeSoldrRoot = forgeNodeMount("SOLDR_CACHE_DIR", env);
+  const nodeZccacheDir = forgeNodeMount("ZCCACHE_CACHE_DIR", env);
+  const nodeCargoHome = forgeNodeMount("CARGO_HOME", env);
+  const nodeRustupHome = forgeNodeMount("RUSTUP_HOME", env);
   // #691: a cold root (new, evicted or quarantined) seeds its registry once,
   // read-only, from the Actions cache instead of downloading every crate.
   let cargoRegistrySeed = false;
   if (persistentRoot) {
     const layout = persistentLayout(persistentRoot);
+    const effectiveCargoHome = nodeCargoHome ?? layout.cargoHome;
+    const effectiveRustupHome = nodeRustupHome ?? layout.rustupHome;
     const forcedOff: string[] = [];
     const forceOff = (name: string, value: string): string => {
       if (!isFalsy(value.trim() || "false")) forcedOff.push(name);
@@ -634,18 +644,21 @@ export async function resolveSetup(
     };
     inputs.soloToolchainCache = forceOff("solo-toolchain-cache", inputs.soloToolchainCache);
     inputs.soldrMiniCache = forceOff("soldr-mini-cache", inputs.soldrMiniCache || "true");
-    if (persistentLayerCold(path.join(layout.cargoHome, "registry")) && !isFalsy(inputs.cargoRegistryCache.trim() || "auto")) {
+    if (persistentLayerCold(path.join(effectiveCargoHome, "registry")) && !isFalsy(inputs.cargoRegistryCache.trim() || "auto")) {
       cargoRegistrySeed = true;
     } else {
       inputs.cargoRegistryCache = forceOff("cargo-registry-cache", inputs.cargoRegistryCache);
     }
     inputs.targetCache = forceOff("target-cache", inputs.targetCache);
     if (!inputs.cacheDir.trim()) inputs.cacheDir = layout.cacheDir;
-    env["CARGO_HOME"] = layout.cargoHome;
-    env["RUSTUP_HOME"] = layout.rustupHome;
+    env["CARGO_HOME"] = effectiveCargoHome;
+    env["RUSTUP_HOME"] = effectiveRustupHome;
     log(
-      `persistent-root: ${persistentRoot} (cache-dir=${inputs.cacheDir.trim()} RUSTUP_HOME=${layout.rustupHome} ` +
-        `CARGO_HOME=${layout.cargoHome}); every GitHub Actions cache save is skipped, and every restore ` +
+      `persistent-root: ${persistentRoot} (cache-dir=${inputs.cacheDir.trim()} RUSTUP_HOME=${effectiveRustupHome} ` +
+        `CARGO_HOME=${effectiveCargoHome}` +
+        (nodeSoldrRoot ? ` SOLDR_CACHE_DIR=${nodeSoldrRoot}` : "") +
+        (nodeZccacheDir ? ` ZCCACHE_CACHE_DIR=${nodeZccacheDir}` : "") +
+        `); every GitHub Actions cache save is skipped, and every restore ` +
         `except a read-only seed of a cold layer (#691)` +
         (forcedOff.length > 0 ? `; disabled ${forcedOff.join(", ")}` : ""),
     );
@@ -657,7 +670,7 @@ export async function resolveSetup(
     ? resolveAbsolute(requestedCacheDir, env)
     : path.resolve(path.join(scopeRoot(runnerTemp, scope), "setup-soldr"));
   const soldrRoot = path.join(path.dirname(cacheRoot), `${path.basename(cacheRoot)}-soldr`);
-  const cargoHomeInput = (env["CARGO_HOME"] ?? "").trim();
+  const cargoHomeInput = nodeCargoHome ?? (env["CARGO_HOME"] ?? "").trim();
   const cargoHome = cargoHomeInput
     ? resolveAbsolute(cargoHomeInput, env)
     : defaultHomeDir(env, ".cargo");
@@ -665,8 +678,6 @@ export async function resolveSetup(
   const setupCachePath = cacheRoot;
   const soldrBinCachePath = path.join(soldrRoot, "bin");
   const defaultZccacheDir = path.join(soldrRoot, "cache", "zccache");
-  const nodeSoldrRoot = persistentRoot ? undefined : forgeNodeMount("SOLDR_CACHE_DIR", env);
-  const nodeZccacheDir = persistentRoot ? undefined : forgeNodeMount("ZCCACHE_CACHE_DIR", env);
   const zccacheCacheDir = nodeZccacheDir && path.basename(nodeZccacheDir) !== "zccache"
     ? path.join(nodeZccacheDir, "zccache")
     : nodeZccacheDir ?? defaultZccacheDir;
@@ -706,7 +717,7 @@ export async function resolveSetup(
   toolchain.targets = mergeToolchainTargets(toolchain.targets, crossTarget);
 
   // ---- rustup home selection ----
-  const explicitRustupHome = (env["RUSTUP_HOME"] ?? "").trim();
+  const explicitRustupHome = nodeRustupHome ?? (env["RUSTUP_HOME"] ?? "").trim();
   let rustupHome: string;
   let rustupStrategy: "managed" | "system" | "explicit";
   // #713 item 3: a stamped toolchain in the read-only lower wins over every

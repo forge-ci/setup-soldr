@@ -54922,6 +54922,7 @@ const verify_soldr_js_1 = __nccwpck_require__(82947);
 const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(66820);
 const download_mirror_js_1 = __nccwpck_require__(69640);
 const extract_cache_js_1 = __nccwpck_require__(67541);
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const CARGO_CHEF_VERSION_BY_SOLDR = {
     "0.9.0": "0.1.73",
     "0.9.1": "0.1.73",
@@ -55873,9 +55874,15 @@ async function downloadWithHeaders(url, dest, headers, retry = {}) {
 }
 /** Download the primary archive, or an exact official wheel after a transient outage. */
 function forgeNodeCacheRoot(env) {
+    if (env["FORGE_NODE_CACHE"] !== "1")
+        return undefined;
     const root = env["SOLDR_CACHE_DIR"]?.trim();
-    if (env["FORGE_NODE_CACHE"] === "1" && root && path.isAbsolute(root)) {
+    if (root && path.isAbsolute(root)) {
         return path.join(root, "setup-soldr");
+    }
+    const mounted = (0, forge_node_cache_js_1.forgeNodeMount)("SOLDR_CACHE_DIR", env);
+    if (mounted) {
+        return path.join(mounted, "setup-soldr");
     }
 }
 function pinnedReleaseAsset(root, repo, tag, target) {
@@ -56376,6 +56383,7 @@ const node_crypto_1 = __nccwpck_require__(77598);
 const fs = __importStar(__nccwpck_require__(73024));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
+const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const DIGEST = /^[0-9a-f]{64}$/;
 function extractCacheRoot(env = process.env) {
     // Forge nodes are Linux and provide the same flock primitive as soldr.
@@ -56387,11 +56395,13 @@ function extractCacheRoot(env = process.env) {
     if (explicit)
         return explicit;
     if (env["FORGE_NODE_CACHE"] === "1") {
-        return path.join(env["SOLDR_CACHE_DIR"] || path.join(os.homedir(), ".soldr"), "proxy", "trees");
+        const soldrDir = env["SOLDR_CACHE_DIR"] || (0, forge_node_cache_js_1.forgeNodeMount)("SOLDR_CACHE_DIR", env);
+        return path.join(soldrDir || path.join(os.homedir(), ".soldr"), "proxy", "trees");
     }
 }
 function sharedExtractCachePath(env) {
-    if (env["SOLDR_EXTRACT_CACHE_DIR"] || (env["FORGE_NODE_CACHE"] === "1" && env["SOLDR_CACHE_DIR"])) {
+    if (env["SOLDR_EXTRACT_CACHE_DIR"] ||
+        (env["FORGE_NODE_CACHE"] === "1" && (env["SOLDR_CACHE_DIR"] || (0, forge_node_cache_js_1.forgeNodeMount)("SOLDR_CACHE_DIR", env)))) {
         return extractCacheRoot(env);
     }
 }
@@ -57337,8 +57347,24 @@ function writableMount(value) {
         return undefined;
     }
 }
+const NODE_MOUNT_SUBDIR = {
+    SOLDR_CACHE_DIR: "soldr",
+    ZCCACHE_CACHE_DIR: "zccache",
+    CARGO_HOME: "cargo",
+    RUSTUP_HOME: "rustup",
+};
 function forgeNodeMount(name, env = process.env) {
-    return env["FORGE_NODE_CACHE"] === "1" ? writableMount(env[name]) : undefined;
+    if (env["FORGE_NODE_CACHE"] !== "1")
+        return undefined;
+    const direct = env[name]?.trim();
+    if (direct)
+        return writableMount(direct);
+    const root = env["FORGE_NODE_CACHE_ROOT"]?.trim();
+    const subdir = NODE_MOUNT_SUBDIR[name];
+    if (root && path.isAbsolute(root) && subdir) {
+        return writableMount(path.join(root, subdir));
+    }
+    return undefined;
 }
 function exists(file) {
     try {

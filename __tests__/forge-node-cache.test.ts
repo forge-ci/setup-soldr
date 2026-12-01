@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { ForgeNodeCache } from "../src/lib/forge-node-cache.js";
+import { ForgeNodeCache, forgeNodeMount } from "../src/lib/forge-node-cache.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -118,4 +118,35 @@ test("a cold node can seed from a hosted archive with its original Actions versi
   assert.equal(await node().restore(opts), "exact");
   assert.equal(calls.length, 2);
   assert.equal(fs.readFileSync(archive, "utf8"), "portable");
+});
+
+test("#743: forgeNodeMount resolves FORGE_NODE_CACHE_ROOT subdirs only when FORGE_NODE_CACHE=1 and writable", () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "forge-node-mount-")));
+  roots.push(root);
+  const cargo = path.join(root, "cargo");
+  const soldr = path.join(root, "soldr");
+  const customRustup = path.join(root, "public-rustup-home");
+  fs.mkdirSync(cargo);
+  fs.mkdirSync(soldr);
+  fs.mkdirSync(customRustup);
+
+  // Disabled when FORGE_NODE_CACHE is not "1", even if FORGE_NODE_CACHE_ROOT is set.
+  assert.equal(forgeNodeMount("CARGO_HOME", { FORGE_NODE_CACHE_ROOT: root }), undefined);
+
+  // Resolves existing writable subdirs under FORGE_NODE_CACHE_ROOT when env var is unset.
+  assert.equal(forgeNodeMount("CARGO_HOME", { FORGE_NODE_CACHE: "1", FORGE_NODE_CACHE_ROOT: root }), cargo);
+  assert.equal(forgeNodeMount("SOLDR_CACHE_DIR", { FORGE_NODE_CACHE: "1", FORGE_NODE_CACHE_ROOT: root }), soldr);
+  // Missing subdir returns undefined without creating it.
+  assert.equal(forgeNodeMount("RUSTUP_HOME", { FORGE_NODE_CACHE: "1", FORGE_NODE_CACHE_ROOT: root }), undefined);
+  assert.equal(fs.existsSync(path.join(root, "rustup")), false);
+
+  // Explicit env var wins over FORGE_NODE_CACHE_ROOT when writable, and refuses fallback if unwritable/missing.
+  assert.equal(
+    forgeNodeMount("RUSTUP_HOME", { FORGE_NODE_CACHE: "1", FORGE_NODE_CACHE_ROOT: root, RUSTUP_HOME: customRustup }),
+    customRustup,
+  );
+  assert.equal(
+    forgeNodeMount("CARGO_HOME", { FORGE_NODE_CACHE: "1", FORGE_NODE_CACHE_ROOT: root, CARGO_HOME: path.join(root, "missing") }),
+    undefined,
+  );
 });
