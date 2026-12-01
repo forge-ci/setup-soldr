@@ -85,34 +85,46 @@ export async function restoreFleetCache(opts: FleetPhaseOptions): Promise<FleetR
     return { session, restore: decision, applied: 0 };
   }
 
-  const parent = path.dirname(opts.cacheDir);
-  fs.mkdirSync(parent, { recursive: true });
+  let staging: string | undefined;
   let applied = 0;
-  for (const layer of decision.layers) {
-    const staging = fs.mkdtempSync(path.join(os.tmpdir(), "fleet-layer-"));
-    const archive = path.join(staging, `${layer.seq}.tar.zst`);
-    try {
-      const bytes = await session.download(layer.digest);
-      fs.writeFileSync(archive, bytes);
-      await decompressCache({ archivePath: archive, targetDir: opts.cacheDir, log });
-      applied += 1;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log(`fleet-cache: layer s${String(layer.seq).padStart(6, "0")} failed to apply: ${message}`);
-      return {
-        session,
-        applied: 0,
-        failure: message,
-        restore: {
-          hit: false,
-          reason: `layer s${String(layer.seq).padStart(6, "0")} could not be applied: ${message}`,
-          layers: [],
-          identity: opts.identity,
-          degraded: true,
-        },
-      };
-    } finally {
-      fs.rmSync(staging, { recursive: true, force: true });
+  try {
+    if (decision.layers.length > 0) {
+      const parent = path.dirname(opts.cacheDir);
+      fs.mkdirSync(parent, { recursive: true });
+      staging = fs.mkdtempSync(path.join(parent, ".fleet-restore-"));
+      const stagedCache = path.join(staging, "payload", path.basename(opts.cacheDir));
+      const archive = path.join(staging, "layer.tar.zst");
+      for (const layer of decision.layers) {
+        fs.writeFileSync(archive, await session.download(layer.digest));
+        await decompressCache({ archivePath: archive, targetDir: stagedCache, log });
+        applied += 1;
+      }
+      if (fs.existsSync(opts.cacheDir)) {
+        fs.cpSync(stagedCache, opts.cacheDir, { recursive: true, verbatimSymlinks: true });
+      } else {
+        fs.renameSync(stagedCache, opts.cacheDir);
+      }
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const layer = decision.layers[applied];
+    const reason = layer
+      ? `layer s${String(layer.seq).padStart(6, "0")} could not be applied: ${message}`
+      : `restored chain could not be installed: ${message}`;
+    log(`fleet-cache: miss (${reason})`);
+    return {
+      session,
+      applied: 0,
+      failure: message,
+      restore: { hit: false, reason, layers: [], identity: opts.identity, degraded: true },
+    };
+  } finally {
+    if (staging) {
+      try {
+        fs.rmSync(staging, { recursive: true, force: true });
+      } catch (error) {
+        log(`fleet-cache: staging cleanup failed: ${String(error)}`);
+      }
     }
   }
   log(`fleet-cache: hit — applied ${applied} layer(s) for ${opts.identity}`);
@@ -135,35 +147,31 @@ export async function publishFleetCache(
   }
   const outcome = opts.outcome ?? "closed";
   try {
+    if (opts.config.publish === false) {
+      const reason = "fleet-cache-publish is off";
+      await opts.session.close(outcome, reason);
+      return { published: false, reason };
+    }
     if (!fs.existsSync(opts.cacheDir)) {
       await opts.session.close(outcome, "cache dir missing");
       return { published: false, reason: `cache dir ${opts.cacheDir} does not exist` };
     }
-    const parent = path.dirname(opts.cacheDir);
-    fs.mkdirSync(parent, { recursive: true });
-    const before = new Set(fs.readdirSync(parent));
-    await compressCache({
-      cacheDir: opts.cacheDir,
-      codec: opts.codec ?? "auto",
-      level: opts.level ?? "3",
-      log,
-      label: "fleet-cache",
-    });
-    // compressCache leaves one archive in the parent; find it rather than rely on
-    // its return shape, which has changed more than once.
-    const archive = fs
-      .readdirSync(parent)
-      .find((name) => !before.has(name) && /\.tar\.(zst|gz)$/.test(name));
-    if (!archive) {
-      await opts.session.close(outcome, "no archive produced");
-      return { published: false, reason: "compressCache produced no archive" };
-    }
-    const archivePath = path.join(parent, archive);
+    const staging = fs.mkdtempSync(path.join(os.tmpdir(), "fleet-publish-"));
     let result: FleetPublish;
     try {
-      result = await opts.session.publish(fs.readFileSync(archivePath));
+      const { archivePath } = await compressCache({
+        cacheDir: opts.cacheDir,
+        outputArchivePath: path.join(staging, "cache.tar.zst"),
+        codec: opts.codec ?? "auto",
+        level: opts.level ?? "3",
+        log,
+        label: "fleet-cache",
+      });
+      result = archivePath
+        ? await opts.session.publish(fs.readFileSync(archivePath))
+        : { published: false, reason: "compressCache produced no archive" };
     } finally {
-      fs.rmSync(archivePath, { force: true });
+      fs.rmSync(staging, { recursive: true, force: true });
     }
     await opts.session.close(outcome, result.reason);
     log(`fleet-cache: ${result.reason}`);

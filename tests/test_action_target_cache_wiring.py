@@ -33,6 +33,7 @@ EXPECTED_INPUTS = {
     "save-cache-remote",
     "fleet-cache",
     "fleet-cache-family",
+    "fleet-cache-publish",
     "cache-dir",
     "cache-key-suffix",
     "key",
