@@ -510,7 +510,7 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
   await fsp.rm(archivePath, { force: true });
   let matched: string | undefined;
   try {
-    matched = await forgeNodeCache.restore({ layer: "cook-cache", paths: [archivePath], key: exactKey, restore, log });
+    matched = await forgeNodeCache.restore({ layer: "cook-cache", paths: [archivePath], key: exactKey, deferPublish: true, restore, log });
   } catch (err) {
     log(`cook-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
     forgeNodeCache.reject("cook-cache");
@@ -572,6 +572,7 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
     forgeNodeCache.reject("cook-cache");
     return { hit: false, matchedKey: matched, archiveBytes };
   }
+  forgeNodeCache.publish("cook-cache", log);
   log(`cook-cache: restored matched=${matched} archive=${archiveBytes}B target=${targetDir}`);
   return { hit: true, matchedKey: matched, archiveBytes };
 }
@@ -597,7 +598,7 @@ async function restoreOneLayer(
   await fsp.rm(archivePath, { force: true });
   let matched: string | undefined;
   try {
-    matched = await forgeNodeCache.restore({ layer: label, paths: [archivePath], key, restoreKeys: restoreKeys ?? [], restore, log });
+    matched = await forgeNodeCache.restore({ layer: label, paths: [archivePath], key, restoreKeys: restoreKeys ?? [], deferPublish: true, restore, log });
   } catch (err) {
     log(`${label}: restore failed: ${err instanceof Error ? err.message : String(err)}`);
     return { hit: false, matchedKey: "", archivePath, archiveBytes: 0 };
@@ -887,6 +888,7 @@ export async function loadLayeredCookCache(
       deltaReport: null,
     };
   }
+  forgeNodeCache.publish("cook-cache-base", opts.log);
   if (!opts.restore.delta.matchedKey) {
     return {
       baseLoaded: true,
@@ -905,7 +907,11 @@ export async function loadLayeredCookCache(
     warn,
     run,
   });
-  if (!delta.loaded) forgeNodeCache.reject("cook-cache-delta");
+  if (!delta.loaded) {
+    forgeNodeCache.reject("cook-cache-delta");
+  } else {
+    forgeNodeCache.publish("cook-cache-delta", opts.log);
+  }
   return {
     baseLoaded: true,
     deltaLoaded: delta.loaded,

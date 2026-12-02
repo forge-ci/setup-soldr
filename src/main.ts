@@ -456,7 +456,15 @@ async function restoreCacheSafe(
   key: string,
   restoreKeys: string[],
   logger: { log: (msg: string) => void },
-  opts: { seedLayer?: string; layer: string; immutable?: boolean; liveReady?: () => boolean },
+  opts: {
+    seedLayer?: string;
+    layer: string;
+    immutable?: boolean;
+    mutable?: boolean;
+    selfValidating?: boolean;
+    deferPublish?: boolean;
+    liveReady?: () => boolean;
+  },
 ): Promise<{ hit: boolean; matchedKey: string }> {
   if (paths.length === 0 || !key) {
     return { hit: false, matchedKey: "" };
@@ -844,7 +852,11 @@ export async function run(): Promise<void> {
     if (result.targetCache.restoreKeyLock) restoreKeys.push(result.targetCache.restoreKeyLock);
     if (result.targetCache.restoreKeyLockfile) restoreKeys.push(result.targetCache.restoreKeyLockfile);
     const t0 = Date.now();
-    const restore = await restoreCacheSafe(targetPaths, result.targetCache.key, restoreKeys, logger, { layer: "target-cache" });
+    const restore = await restoreCacheSafe(targetPaths, result.targetCache.key, restoreKeys, logger, {
+      layer: "target-cache",
+      mutable: true,
+      selfValidating: false,
+    });
     core.setOutput("target-cache-hit", restore.hit ? "true" : "false");
     core.setOutput("target-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
     core.setOutput("target_cache_hit", restore.hit ? "true" : "false");
@@ -1017,6 +1029,9 @@ export async function run(): Promise<void> {
     const buildNodeOptions = {
       seedLayer: buildSeedLayer,
       layer: "build-cache",
+      deferPublish: true,
+      mutable: true,
+      selfValidating: true,
       liveReady: () => Boolean(result.buildCache.archivePath) && !zccacheStoreCold(buildCachePath),
     };
     const actionsRestoreFrom = restore.matchedKey;
@@ -1119,7 +1134,11 @@ export async function run(): Promise<void> {
       seededLayers.add("zccache");
       logger.log(`build-cache: seeded cold persistent root from ${restore.matchedKey} (read-only, #691)`);
     }
-    if (!restore.matchedKey && actionsMatchedBuildKey) forgeNodeCache.reject("build-cache");
+    if (!restore.matchedKey && actionsMatchedBuildKey) {
+      forgeNodeCache.reject("build-cache");
+    } else if (restore.matchedKey && !fleetHit && !nodeBuildWarm) {
+      forgeNodeCache.publish("build-cache", (msg) => logger.log(msg));
+    }
     core.setOutput("build-cache-hit", restore.hit ? "true" : "false");
     core.setOutput("build-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
     core.setOutput("build_cache_hit", restore.hit ? "true" : "false");
@@ -1211,6 +1230,7 @@ export async function run(): Promise<void> {
       {
         seedLayer: registrySeedLayer,
         layer: "cargo-registry-cache",
+        deferPublish: true,
         liveReady: () => fileExists(result.cargoRegistryCache.path) && fs.readdirSync(result.cargoRegistryCache.path).length > 0,
       },
     );
@@ -1225,13 +1245,20 @@ export async function run(): Promise<void> {
     const plan = result.blessedPrepareCache;
     if (!plan.enabled) return;
     const t0 = Date.now();
-    const restored = await restoreCacheSafe(plan.archivePaths, plan.key, plan.restoreKeys, logger, { layer: "blessed-prepare-cache" });
+    const restored = await restoreCacheSafe(plan.archivePaths, plan.key, plan.restoreKeys, logger, {
+      layer: "blessed-prepare-cache",
+      deferPublish: true,
+    });
     const restore = validateBlessedPrepareRestore({
       ...restored,
       archivePaths: plan.archivePaths,
       warn: (message) => logger.warning(message),
     });
-    if (restored.matchedKey && !restore.matchedKey) forgeNodeCache.reject("blessed-prepare-cache");
+    if (restored.matchedKey && !restore.matchedKey) {
+      forgeNodeCache.reject("blessed-prepare-cache");
+    } else if (restore.matchedKey) {
+      forgeNodeCache.publish("blessed-prepare-cache", (msg) => logger.log(msg));
+    }
     core.saveState("blessedPrepareCacheExactHit", restore.hit ? "true" : "false");
     core.saveState("blessedPrepareCacheMatchedKey", restore.matchedKey);
     core.setOutput("blessed-prepare-cache-hit", restore.hit ? "true" : "false");
@@ -1676,7 +1703,11 @@ export async function run(): Promise<void> {
       }
     }
     soloRestoreInvalid = Boolean(restored.matchedKey) && (!restored.verified || !verifiedMatch);
-    if (soloRestoreInvalid) forgeNodeCache.reject("solo-toolchain-cache");
+    if (soloRestoreInvalid) {
+      forgeNodeCache.reject("solo-toolchain-cache");
+    } else if (restored.matchedKey && restored.verified && verifiedMatch) {
+      forgeNodeCache.publish("solo-toolchain-cache", (msg) => logger.log(msg));
+    }
     if (soloRestoreInvalid && nodeRustup) {
       logger.warning("solo-toolchain-cache: node restore failed validation; provisioning with rustup");
       soloRestoreInvalid = false;
@@ -2023,6 +2054,7 @@ export async function run(): Promise<void> {
             );
             markRegistryMiss();
           } else {
+            forgeNodeCache.publish("cargo-registry-cache", (msg) => logger.log(msg));
             dependencyCacheMatchedKeys.push(matched);
             if (registrySeedLayer) {
               seededLayers.add("cargo-home");

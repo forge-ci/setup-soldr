@@ -124,9 +124,10 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
   await fsp.rm(archivePath, { force: true });
   let matched: string | undefined;
   try {
-    matched = await forgeNodeCache.restore({ layer: "soldr-mini-cache", paths: [archivePath], key: exactKey, immutable: true, liveReady: opts.liveReady, restore, log });
+    matched = await forgeNodeCache.restore({ layer: "soldr-mini-cache", paths: [archivePath], key: exactKey, immutable: true, deferPublish: true, liveReady: opts.liveReady, restore, log });
   } catch (err) {
     log(`soldr-mini-cache: restore threw: ${err instanceof Error ? err.message : String(err)}`);
+    forgeNodeCache.reject("soldr-mini-cache");
     return { hit: false, matchedKey: "", archiveBytes: 0 };
   }
   if (!matched) {
@@ -141,10 +142,12 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
     archiveBytes = (await fsp.stat(archivePath)).size;
   } catch {
     warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: archive=0B (missing); treating as miss`);
+    forgeNodeCache.reject("soldr-mini-cache");
     return { hit: false, matchedKey: "", archiveBytes: 0 };
   }
   if (archiveBytes === 0) {
     warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: archive=0B; treating as miss`);
+    forgeNodeCache.reject("soldr-mini-cache");
     return { hit: false, matchedKey: "", archiveBytes: 0 };
   }
   // Codec sniff stays for the legacy plaintext path. Encrypted archives
@@ -157,6 +160,7 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
       `soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
       `archive=${archiveBytes}B codec=unknown; treating as miss`,
     );
+    forgeNodeCache.reject("soldr-mini-cache");
     return { hit: false, matchedKey: matched, archiveBytes };
   }
   try {
@@ -174,6 +178,7 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
         `archive=${archiveBytes}B extracted_files=${decompressed.fileCount} ` +
         `extracted_bytes=${decompressed.inflatedBytes}; treating as miss`,
       );
+      forgeNodeCache.reject("soldr-mini-cache");
       return { hit: false, matchedKey: "", archiveBytes };
     }
   } catch (err) {
@@ -181,6 +186,7 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
       `soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
       `archive=${archiveBytes}B decompress failed: ${err instanceof Error ? err.message : String(err)}; treating as miss`,
     );
+    forgeNodeCache.reject("soldr-mini-cache");
     return { hit: false, matchedKey: matched, archiveBytes };
   }
   const binaryValid = await (opts.verifyBinary ?? verifyMiniCacheBinary)(
@@ -192,8 +198,10 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
       `soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
       `soldr binary is missing, corrupt, or not version ${opts.expectedVersion}; treating as miss`,
     );
+    forgeNodeCache.reject("soldr-mini-cache");
     return { hit: false, matchedKey: "", archiveBytes };
   }
+  forgeNodeCache.publish("soldr-mini-cache", log);
   log(`soldr-mini-cache: restored matched=${matched} archive=${archiveBytes}B target=${installDir}`);
   return { hit: true, matchedKey: matched, archiveBytes };
 }
