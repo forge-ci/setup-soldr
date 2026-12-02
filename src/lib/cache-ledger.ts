@@ -97,9 +97,10 @@ export interface DirProbe {
 
 /**
  * Shallow directory probe: reads only top-level entry names without walking
- * the subtree. Used for before-phase snapshots where `persistentLayerStatus`
- * only compares `exists` and `entries`, avoiding a redundant recursive walk
- * across multi-gigabyte persistent caches (forge-ci/soldr#4519).
+ * the subtree. Used for persistent-root ledger snapshots where
+ * `persistentLayerStatus` only compares `exists` and `entries`, avoiding a
+ * recursive walk across multi-gigabyte persistent caches (forge-ci/soldr#4519,
+ * forge-ci/setup-soldr#752).
  */
 export function probeDirEntries(dir: string): DirProbe {
   let entries: string[];

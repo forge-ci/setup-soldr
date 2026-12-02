@@ -19,6 +19,7 @@ import {
 import * as cache from "@actions/cache";
 import {
   PERSISTENT_ROOT_ENV,
+  activePersistentRoot,
   appendLedgerHistory,
   hostedSeedPaths,
   lastMissDurationMs,
@@ -32,7 +33,6 @@ import {
   describeLedger,
   ledgerLayersFromRestores,
   persistentLayerStatus,
-  probeDir,
   probeDirEntries,
   summarizeLedger,
   type DirProbe,
@@ -124,6 +124,7 @@ import {
   loadLayeredCookCache,
   layeredCookBaseReady,
   layeredCookDeltaReady,
+  layeredCookReady,
   measureDirInventory,
   parseCookFlags,
   parseCookRecipes,
@@ -548,7 +549,7 @@ export async function run(): Promise<void> {
       zstdLevels: {
         target: result.targetCacheCompressLevel,
         toolchain: resolveCacheProfileInput("solo-toolchain-cache-level", inputs.soloToolchainCacheLevel, localRunner),
-        cook: cacheProfileDefault("cook-base-zstd-level", localRunner),
+        cook: cacheProfileDefault("cook-base-zstd-level", localRunner || Boolean(persistent.root)),
       },
     }));
   }
@@ -2152,6 +2153,14 @@ export async function run(): Promise<void> {
     });
     const baseReady = layeredCookBaseReady(restore, loaded);
     const deltaReady = layeredCookDeltaReady(restore, loaded);
+    const cookPersistentRoot = activePersistentRoot();
+    const cookDeltaActive = cookDeltaEnabled && !cookPersistentRoot;
+    const cookReady = layeredCookReady({
+      baseReady,
+      deltaReady,
+      deltaEnabled: cookDeltaEnabled,
+      persistentRoot: cookPersistentRoot,
+    });
     if (baseReady && restore.base.matchedKey) {
       dependencyCacheMatchedKeys.push(restore.base.matchedKey);
     }
@@ -2179,7 +2188,7 @@ export async function run(): Promise<void> {
       durationMs: Date.now() - cookRestoreT0,
       timestamp: new Date().toISOString(),
     });
-    if (cookDeltaEnabled) statsCollector.record({
+    if (cookDeltaActive) statsCollector.record({
       label: "cook-cache-delta",
       operation: "restore",
       hit: deltaReady,
@@ -2193,7 +2202,7 @@ export async function run(): Promise<void> {
       timestamp: new Date().toISOString(),
     });
     let cookRan = false;
-    if (!deltaReady) {
+    if (!cookReady) {
       const runRes = await runCookRecipes({
         soldrBinary: result.soldrPath,
         projectRoot: cookProjectRoot,
@@ -2202,7 +2211,11 @@ export async function run(): Promise<void> {
       });
       cookRan = runRes.exitCode === 0;
     } else {
-      logger.log("cook: base+delta cache hit - skipping cook run, target/deps already warm");
+      logger.log(
+        cookDeltaActive
+          ? "cook: base+delta cache hit - skipping cook run, target/deps already warm"
+          : "cook: base cache hit - skipping cook run, target/deps already warm",
+      );
     }
     const cookSaveLayer = selectCookSaveLayer(cookRan, baseReady, cookDeltaEnabled);
     core.saveState("cookEnabled", "true");
@@ -2213,7 +2226,7 @@ export async function run(): Promise<void> {
     core.saveState("cookDeltaMatchedKey", restore.delta.matchedKey);
     core.saveState("cookBaseHit", baseReady ? "true" : "false");
     core.saveState("cookDeltaHit", deltaReady ? "true" : "false");
-    core.saveState("cookHit", deltaReady ? "true" : "false");
+    core.saveState("cookHit", cookReady ? "true" : "false");
     core.saveState("cookRan", cookRan ? "true" : "false");
     core.saveState("cookSaveLayer", cookSaveLayer);
     core.saveState("cookProjectRoot", cookProjectRoot);
@@ -2233,10 +2246,12 @@ export async function run(): Promise<void> {
     // restores are unaffected. Net: ~125s win per save-attempt, big
     // multiplier on race-loss scenarios.
     //
-    // zackees/ci.yml#227: those are the GitHub levels; a local runner
-    // (ACT=true) has no cache budget and compresses at -1.
-    core.saveState("cookCompressLevel", cacheProfileDefault("cook-base-zstd-level", isLocalRunner(process.env)));
-    core.saveState("cookDeltaCompressLevel", cacheProfileDefault("cook-delta-zstd-level", isLocalRunner(process.env)));
+    // zackees/ci.yml#227 & #752: those are the GitHub levels; a local runner
+    // (ACT=true) or local-only persistent-root cook-store has no WAN upload
+    // budget and compresses at -1.
+    const localCookCompression = isLocalRunner(process.env) || Boolean(cookPersistentRoot);
+    core.saveState("cookCompressLevel", cacheProfileDefault("cook-base-zstd-level", localCookCompression));
+    core.saveState("cookDeltaCompressLevel", cacheProfileDefault("cook-delta-zstd-level", localCookCompression));
 
     // #513: capture the dependency closure NOW, before the consumer's
     // first-party build mutates target/. The old deferred (post-step) save
@@ -2249,7 +2264,7 @@ export async function run(): Promise<void> {
       const saveLayer = cookSaveLayer === "delta" ? "delta" : "base";
       const saveKey = saveLayer === "delta" ? cookDeltaKey : cookBaseKey;
       const archivePath = saveLayer === "delta" ? cookDeltaArchive : cookBaseArchive;
-      const zstdLevel = cacheProfileDefault(saveLayer === "delta" ? "cook-delta-zstd-level" : "cook-base-zstd-level", isLocalRunner(process.env));
+      const zstdLevel = cacheProfileDefault(saveLayer === "delta" ? "cook-delta-zstd-level" : "cook-base-zstd-level", localCookCompression);
       let inventory = { fileCount: 0, bytes: 0 };
       try {
         inventory = await measureDirInventory(cookTargetDir);
@@ -2385,7 +2400,7 @@ export async function run(): Promise<void> {
     // rationale on lowering from -19. Same logic applies to the
     // non-layered path, including the local-runner -1. --long=27 is kept
     // at every level because restore needs the window.
-    core.saveState("cookCompressLevel", cacheProfileDefault("cook-base-zstd-level", isLocalRunner(process.env)));
+    core.saveState("cookCompressLevel", cacheProfileDefault("cook-base-zstd-level", isLocalRunner(process.env) || Boolean(activePersistentRoot())));
   } else if (cookSkippedDueToTargetHit) {
     core.setOutput("cook-cache-status", "covered-by-target-cache");
     logger.log(
@@ -2574,13 +2589,13 @@ export async function run(): Promise<void> {
       };
       layers = Object.entries(ledgerDirs).map(([layer, dir]) => {
         const before = ledgerBefore[layer]!;
-        const after = probeDir(dir);
+        const after = probeDirEntries(dir);
         const status = persistentLayerStatus(before, after, seededLayers.has(layer as keyof typeof ledgerDirs));
         const durationMs = durations[layer] ?? null;
         return {
           layer,
           status,
-          bytes: after.bytes,
+          bytes: null,
           durationMs,
           savedMs: status === "hit" ? lastMissDurationMs(history, layer) : null,
         };

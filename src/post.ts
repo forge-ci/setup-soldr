@@ -208,6 +208,20 @@ interface RestoreState {
   cargoRegistryCacheMatchedKey: string;
 }
 
+/**
+ * Whether the post step should hash and snapshot workspace source mtimes into
+ * the build-cache directory (#752). On a persistent root the build-cache is
+ * never uploaded over WAN, so snapshotting every workspace file does pure
+ * wasted disk I/O and hashing.
+ */
+export function shouldSnapshotSourceMtimes(opts: {
+  preserveSourceMtimes: boolean;
+  buildCacheEnabled: boolean;
+  env?: Record<string, string | undefined>;
+}): boolean {
+  return opts.preserveSourceMtimes && opts.buildCacheEnabled && !activePersistentRoot(opts.env);
+}
+
 function dirExists(p: string): boolean {
   try {
     return fs.statSync(p).isDirectory();
@@ -1599,7 +1613,7 @@ async function runPost(): Promise<void> {
   // mtimes on warm after the build-cache decompresses, gated on each
   // file's content matching what we snapshotted here.
   const preserveSourceMtimes = core.getState("preserveSourceMtimes") === "true";
-  if (preserveSourceMtimes && restoreState.buildCacheEnabled) {
+  if (shouldSnapshotSourceMtimes({ preserveSourceMtimes, buildCacheEnabled: restoreState.buildCacheEnabled })) {
     const t0 = Date.now();
     // The "project root" — where the Cargo workspace being built actually
     // lives — is the parent of the resolved target-dir, NOT result.workspace
@@ -1627,6 +1641,8 @@ async function runPost(): Promise<void> {
         `source-mtime-snapshot: scan failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
+  } else if (preserveSourceMtimes && restoreState.buildCacheEnabled && activePersistentRoot()) {
+    log("source-mtime-snapshot: skipped (persistent-root active; build-cache upload is skipped)");
   }
 
   // Build cache. A delta-aware gate (#230/#214) skips the expensive

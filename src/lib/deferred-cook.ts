@@ -22,6 +22,7 @@ import {
 } from "./cache-keys.js";
 import { detectLibc } from "./solo-toolchain-cache.js";
 import { cacheProfileDefault, isLocalRunner } from "./local-profile.js";
+import { activePersistentRoot } from "./persistent-root.js";
 
 export interface DeferredCookInputs {
   workspace: string;
@@ -177,6 +178,8 @@ export async function buildDeferredCookPlan(
     }),
   );
 
+  const localCookCompression = isLocalRunner(inputs.env) || Boolean(activePersistentRoot(inputs.env));
+
   return {
     enabled: true,
     layered,
@@ -193,8 +196,8 @@ export async function buildDeferredCookPlan(
     baseArchivePath: `${targetDir}.soldr-base.tar.zst`,
     deltaArchivePath: `${targetDir}.soldr-delta.tar.zst`,
     baseManifestPath: `${targetDir}.soldr-base-manifest.pb`,
-    // Runner profile: GitHub 9/3, local runner (ACT) 1/1.
-    baseZstdLevel: cacheProfileDefault("cook-base-zstd-level", isLocalRunner(inputs.env)),
-    deltaZstdLevel: cacheProfileDefault("cook-delta-zstd-level", isLocalRunner(inputs.env)),
+    // Runner profile: GitHub 9/3, local runner (ACT) or persistent root (#752) 1/1.
+    baseZstdLevel: cacheProfileDefault("cook-base-zstd-level", localCookCompression),
+    deltaZstdLevel: cacheProfileDefault("cook-delta-zstd-level", localCookCompression),
   };
 }

@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { restoreLayeredCookCacheArchives, selectCookSaveLayer } from "../src/lib/cook-cache.js";
+import { layeredCookReady, restoreLayeredCookCacheArchives, selectCookSaveLayer } from "../src/lib/cook-cache.js";
 
 // #528: the cook delta layer (`cook-delta-v2-*`) is off by default. The base
 // layer (`cook-base-v2-*`) must keep restoring and saving.
@@ -74,8 +74,27 @@ test("#528 both actions wire cook-delta into restore and save selection", () => 
   assert.match(main, /inputs\.cookDelta/);
   assert.match(main, /deltaEnabled: cookDeltaEnabled/);
   assert.match(main, /selectCookSaveLayer\(cookRan, baseReady, cookDeltaEnabled\)/);
+  assert.match(main, /layeredCookReady\(/);
+  assert.doesNotMatch(main, /if \(!deltaReady\)/);
   const cook = fs.readFileSync("src/cook.ts", "utf8");
   assert.match(cook, /parseBooleanInput\("cook-delta", core\.getInput\("cook-delta"\), false\)/);
   assert.match(cook, /deltaEnabled: cookDelta/);
   assert.match(cook, /selectDeferredCookSaveLayer\(cookRan, baseReady, saveCache, cookDelta\)/);
+  assert.match(cook, /layeredCookReady\(/);
+  assert.doesNotMatch(cook, /if \(!deltaReady\)/);
+});
+
+test("#752 layeredCookReady skips soldr cook on warm baseReady hit when delta is off or persistentRoot is active", () => {
+  // persistentRoot active: delta is never restored, so baseReady decides.
+  assert.equal(layeredCookReady({ baseReady: true, deltaReady: false, deltaEnabled: true, persistentRoot: "/opt/forge/soldr/linux-x64-u1001" }), true);
+  assert.equal(layeredCookReady({ baseReady: true, deltaReady: false, deltaEnabled: false, persistentRoot: "/opt/forge/soldr/linux-x64-u1001" }), true);
+  assert.equal(layeredCookReady({ baseReady: false, deltaReady: false, deltaEnabled: true, persistentRoot: "/opt/forge/soldr/linux-x64-u1001" }), false);
+  assert.equal(layeredCookReady({ baseReady: false, deltaReady: false, deltaEnabled: false, persistentRoot: "/opt/forge/soldr/linux-x64-u1001" }), false);
+  // cook-delta=false without persistentRoot: delta is disabled, so baseReady decides.
+  assert.equal(layeredCookReady({ baseReady: true, deltaReady: false, deltaEnabled: false, persistentRoot: "" }), true);
+  assert.equal(layeredCookReady({ baseReady: false, deltaReady: false, deltaEnabled: false, persistentRoot: "" }), false);
+  // cook-delta=true without persistentRoot: delta is active, so deltaReady decides.
+  assert.equal(layeredCookReady({ baseReady: true, deltaReady: false, deltaEnabled: true, persistentRoot: "" }), false);
+  assert.equal(layeredCookReady({ baseReady: true, deltaReady: true, deltaEnabled: true, persistentRoot: "" }), true);
+  assert.equal(layeredCookReady({ baseReady: false, deltaReady: false, deltaEnabled: true, persistentRoot: "" }), false);
 });

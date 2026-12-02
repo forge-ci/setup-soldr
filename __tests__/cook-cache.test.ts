@@ -1131,6 +1131,39 @@ test("#675 cook store keeps the newest entries and replaces atomically", async (
   }
 });
 
+test("#752 copyFileReflink attempts COPYFILE_FICLONE and falls back to plain copy on unsupported filesystems", async () => {
+  const { copyFileReflink } = await import("../src/lib/cook-local-store.js");
+  // Success on first attempt with COPYFILE_FICLONE.
+  const calls: Array<{ src: string; dest: string; mode: number | undefined }> = [];
+  await copyFileReflink("/a", "/b", (async (src, dest, mode) => {
+    calls.push({ src: String(src), dest: String(dest), mode });
+  }) as typeof import("node:fs/promises").copyFile);
+  assert.deepEqual(calls, [{ src: "/a", dest: "/b", mode: fs.constants.COPYFILE_FICLONE || undefined }]);
+
+  // Fallback on EXDEV / ENOTSUP / EOPNOTSUPP / EINVAL / ENOSYS.
+  for (const code of ["EXDEV", "ENOTSUP", "EOPNOTSUPP", "EINVAL", "ENOSYS"]) {
+    const attemptModes: Array<number | undefined> = [];
+    await copyFileReflink("/a", "/b", (async (_src, _dest, mode) => {
+      attemptModes.push(mode);
+      if (mode !== undefined) {
+        throw Object.assign(new Error(`copy failed: ${code}`), { code });
+      }
+    }) as typeof import("node:fs/promises").copyFile);
+    assert.deepEqual(attemptModes, [fs.constants.COPYFILE_FICLONE, undefined], `fallback for ${code}`);
+  }
+
+  // Non-fallback error is rethrown without retrying.
+  let retries = 0;
+  await assert.rejects(
+    copyFileReflink("/missing", "/b", (async () => {
+      retries += 1;
+      throw Object.assign(new Error("no such file"), { code: "ENOENT" });
+    }) as typeof import("node:fs/promises").copyFile),
+    /no such file/,
+  );
+  assert.equal(retries, 1);
+});
+
 test("#675 parseCookRecipes: one recipe per non-blank line, comments dropped, cosmetic flags removed", async () => {
   const { parseCookRecipes } = await import("../src/lib/cook-cache.js");
   assert.deepEqual(parseCookRecipes(""), []);

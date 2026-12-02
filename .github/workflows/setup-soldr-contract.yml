@@ -189,8 +189,17 @@ jobs:
 
       - name: Unit tests
         env:
-          # Unit fixtures exercise the persistent-root cache path in isolation.
+          # Unit fixtures exercise persistent-root and direct-URL paths in isolation
+          # from Dell runner host redirects (setup-soldr#752).
           FORGE_NODE_CACHE: "0"
+          FORGE_SOLDR_DELTA: ""
+          SOLDR_DOWNLOAD_MIRROR: ""
+          SOLDR_DOWNLOAD_MIRROR_STRICT: ""
+          FORGE_PUBLIC_RELEASE_MIRROR_URL: ""
+          FORGE_FALLBACK_CACHE_URL: ""
+          SETUP_SOLDR_PERSISTENT_CHECKPOINT: ""
+          SETUP_SOLDR_PERSISTENT_DESCRIPTOR: ""
+          SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: ""
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
