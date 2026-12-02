@@ -87,7 +87,7 @@ on:
         required: false
         default: true
       clippy:
-        description: When true, runs `cargo clippy --workspace --all-targets -- -D warnings`.
+        description: When true, runs `soldr lint rust --check` (fmt, Clippy, and declared lint steps).
         type: boolean
         required: false
         default: true
@@ -542,12 +542,14 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         run: |
           set -euo pipefail
-          args=(--workspace --all-targets)
+          args=()
           target="${{ needs.warm.outputs.target }}"
           if [ -n "$target" ]; then
             args+=(--target "$target")
+          else
+            args+=(--host-only)
           fi
-          soldr cargo clippy "${args[@]}" -- -D warnings
+          soldr lint rust --check "${args[@]}"
 
   test:
     name: test
