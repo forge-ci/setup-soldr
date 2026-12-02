@@ -320,6 +320,9 @@ for (const scenario of [
   { name: "leaves hosted runners unchanged", hosted: true },
   { name: "leaves runners without the opt-in unchanged", unset: true },
   { name: "finds the runtime helper when only the public mount is visible", mounted: true, hit: true },
+  { name: "uses public RO mount when FORGE_NODE_CACHE is unset (#752)", unset: true, mounted: true, hit: true },
+  { name: "stays off when FORGE_NODE_CACHE and SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY are both unset (#752)", unset: true, mutable: true, mounted: true },
+  { name: "leaves hosted runners unchanged even when public mount is present (#752)", unset: true, mounted: true, hosted: true },
 ]) {
   test(`Forge public cache ${scenario.name}`, async () => {
     const helper = "/var/lib/forge-rollout/runtime/current/bin/forge-public-cache";
@@ -378,9 +381,10 @@ targets = ["wasm32-unknown-unknown"]
       exportVariable: (name, value) => { exported[name] = value; },
       log: () => {},
     });
+    const skipped = scenario.hosted || (scenario.unset && !(scenario.mounted && !scenario.mutable));
     assert.equal(hit, scenario.hit === true);
-    assert.deepEqual(calls, scenario.hosted || scenario.unset ? [] : [helper]);
-    assert.deepEqual(helperToolchains, scenario.hosted || scenario.unset || scenario.fail ? []
+    assert.deepEqual(calls, skipped ? [] : [helper]);
+    assert.deepEqual(helperToolchains, skipped || scenario.fail ? []
       : [scenario.mismatch || scenario.mutable ? scenario.channel ?? "nightly-2026-11-01" : undefined]);
     assert.deepEqual(exported, scenario.hit ? { RUSTUP_TOOLCHAIN: publicTree } : {});
     assert.deepEqual(paths, scenario.hit ? [publicTree + "/bin"] : []);

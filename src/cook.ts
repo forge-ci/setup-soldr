@@ -6,6 +6,7 @@ import {
   loadLayeredCookCache,
   layeredCookBaseReady,
   layeredCookDeltaReady,
+  layeredCookReady,
   restoreCookCache,
   restoreLayeredCookCacheArchives,
   runCook,
@@ -17,6 +18,7 @@ import {
 } from "./lib/deferred-cook.js";
 import { parseVersionJsonOutput } from "./lib/verify-soldr.js";
 import { captureCookCommand as capture, resolveCookRustcRelease } from "./lib/cook-rustc.js";
+import { activePersistentRoot } from "./lib/persistent-root.js";
 import { decideCacheSave, isLocalRunner, parseSaveCacheMode } from "./lib/save-policy.js";
 
 async function soldrVersion(soldrPath: string): Promise<string> {
@@ -147,8 +149,16 @@ async function main(): Promise<void> {
     });
     const baseReady = layeredCookBaseReady(restore, loaded);
     const deltaReady = layeredCookDeltaReady(restore, loaded);
-    cacheHit = deltaReady;
-    if (!deltaReady) {
+    const persistentRoot = activePersistentRoot();
+    const cookDeltaActive = cookDelta && !persistentRoot;
+    const cookReady = layeredCookReady({
+      baseReady,
+      deltaReady,
+      deltaEnabled: cookDelta,
+      persistentRoot,
+    });
+    cacheHit = cookReady;
+    if (!cookReady) {
       const runRes = await runCook({
         soldrBinary: soldrPath,
         projectRoot: plan.projectRoot,
@@ -160,7 +170,11 @@ async function main(): Promise<void> {
         throw new Error(`soldr cook failed with exit ${runRes.exitCode}`);
       }
     } else {
-      core.info("cook: base+delta cache hit - skipping cook run");
+      core.info(
+        cookDeltaActive
+          ? "cook: base+delta cache hit - skipping cook run"
+          : "cook: base cache hit - skipping cook run",
+      );
     }
     saveLayer = selectDeferredCookSaveLayer(cookRan, baseReady, saveCache, cookDelta);
     saveCookState("Layered", true);

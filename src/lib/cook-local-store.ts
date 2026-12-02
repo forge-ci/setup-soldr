@@ -16,6 +16,7 @@
  * real key. The store keeps the newest `keep` entries (by mtime; get bumps
  * it), which bounds it to a few closures per root.
  */
+import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 
@@ -23,6 +24,34 @@ export const COOK_STORE_DIR = "cook-store";
 /** Entries kept per root: the current key plus a few recipe/lockfile neighbours. */
 export const COOK_STORE_KEEP = 4;
 const SUFFIX = ".tar.zst";
+const REFLINK_FALLBACK_CODES = new Set(["EXDEV", "ENOTSUP", "EOPNOTSUPP", "EINVAL", "ENOSYS"]);
+
+/**
+ * Copy `src` to `dest` preferring a copy-on-write reflink (`COPYFILE_FICLONE`)
+ * when supported (e.g. Btrfs/XFS/APFS) and falling back to a regular copy when
+ * reflinking is unsupported or spans filesystems (#752).
+ */
+export async function copyFileReflink(
+  src: string,
+  dest: string,
+  copyFile: typeof fsp.copyFile = fsp.copyFile,
+): Promise<void> {
+  const mode = fs.constants.COPYFILE_FICLONE;
+  if (!mode) {
+    await copyFile(src, dest);
+    return;
+  }
+  try {
+    await copyFile(src, dest, mode);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code && REFLINK_FALLBACK_CODES.has(code)) {
+      await copyFile(src, dest);
+      return;
+    }
+    throw err;
+  }
+}
 
 export function cookStoreDir(root: string): string {
   return path.join(root, COOK_STORE_DIR);
@@ -43,7 +72,7 @@ export async function cookStoreGet(root: string, key: string, dest: string, touc
   }
   if (size === 0) return 0;
   await fsp.mkdir(path.dirname(dest), { recursive: true });
-  await fsp.copyFile(src, dest);
+  await copyFileReflink(src, dest);
   if (touchAccess) {
     const now = new Date();
     await fsp.utimes(src, now, now).catch(() => {});
@@ -70,7 +99,7 @@ export async function cookStorePut(
   const dest = cookStorePath(root, key);
   const tmp = `${dest}.tmp-${process.pid}-${Date.now()}`;
   try {
-    await fsp.copyFile(src, tmp);
+    await copyFileReflink(src, tmp);
     await fsp.rename(tmp, dest);
   } catch (err) {
     await fsp.rm(tmp, { force: true });

@@ -126,10 +126,13 @@ test("deferred cook plan picks zstd -1 under ACT and keeps 9/3 on GitHub", async
     });
     const github = await planFor(GITHUB_ENV);
     const local = await planFor(ACT_ENV);
+    const persistent = await planFor({ SETUP_SOLDR_PERSISTENT_ROOT: "/opt/forge/soldr/linux-x64-u1001" });
     assert.equal(github.enabled && github.baseZstdLevel, "9");
     assert.equal(github.enabled && github.deltaZstdLevel, "3");
     assert.equal(local.enabled && local.baseZstdLevel, "1");
     assert.equal(local.enabled && local.deltaZstdLevel, "1");
+    assert.equal(persistent.enabled && persistent.baseZstdLevel, "1");
+    assert.equal(persistent.enabled && persistent.deltaZstdLevel, "1");
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }

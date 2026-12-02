@@ -693,3 +693,24 @@ test("resolveJournalPrintRaw: unrecognized falls back to debugMode", async () =>
   assert.equal(mod.resolveJournalPrintRaw("maybe", true), true);
   assert.equal(mod.resolveJournalPrintRaw("???", false), false);
 });
+
+test("#752 shouldSnapshotSourceMtimes skips on persistentRoot and runs on hosted build-cache", async () => {
+  const mod = (await import("../src/post.js")) as {
+    shouldSnapshotSourceMtimes: (opts: {
+      preserveSourceMtimes: boolean;
+      buildCacheEnabled: boolean;
+      env?: Record<string, string | undefined>;
+    }) => boolean;
+  };
+  assert.equal(mod.shouldSnapshotSourceMtimes({ preserveSourceMtimes: true, buildCacheEnabled: true, env: {} }), true);
+  assert.equal(
+    mod.shouldSnapshotSourceMtimes({
+      preserveSourceMtimes: true,
+      buildCacheEnabled: true,
+      env: { SETUP_SOLDR_PERSISTENT_ROOT: "/opt/forge/soldr/linux-x64-u1001" },
+    }),
+    false,
+  );
+  assert.equal(mod.shouldSnapshotSourceMtimes({ preserveSourceMtimes: false, buildCacheEnabled: true, env: {} }), false);
+  assert.equal(mod.shouldSnapshotSourceMtimes({ preserveSourceMtimes: true, buildCacheEnabled: false, env: {} }), false);
+});

@@ -53021,6 +53021,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.LAYERED_COOK_MIN_SOLDR_VERSION = void 0;
 exports.layeredCookBaseReady = layeredCookBaseReady;
 exports.layeredCookDeltaReady = layeredCookDeltaReady;
+exports.layeredCookReady = layeredCookReady;
 exports.selectCookSaveLayer = selectCookSaveLayer;
 exports.hashCookFlags = hashCookFlags;
 exports.buildCookCacheKey = buildCookCacheKey;
@@ -53066,6 +53067,20 @@ function layeredCookDeltaReady(restore, loaded) {
     return layeredCookBaseReady(restore, loaded) &&
         Boolean(restore.delta.matchedKey) &&
         loaded.deltaLoaded;
+}
+/**
+ * Whether layered cook restoration is already warm enough to skip running
+ * `soldr cook` (#752).
+ *
+ * When the delta layer is active (enabled AND not bypassed by a persistent
+ * root), both base and delta must be ready (`deltaReady`). Otherwise
+ * `restoreLayeredCookCacheArchives` skips the delta layer and always returns
+ * `deltaMiss`, so a warm `baseReady` hit already provides the full cooked
+ * dependency closure.
+ */
+function layeredCookReady(opts) {
+    const deltaActive = opts.deltaEnabled && !opts.persistentRoot;
+    return deltaActive ? opts.deltaReady : opts.baseReady;
 }
 /**
  * Picks which layered cook archive the post step saves (#528).
@@ -54036,6 +54051,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.COOK_STORE_KEEP = exports.COOK_STORE_DIR = void 0;
+exports.copyFileReflink = copyFileReflink;
 exports.cookStoreDir = cookStoreDir;
 exports.cookStorePath = cookStorePath;
 exports.cookStoreGet = cookStoreGet;
@@ -54058,12 +54074,37 @@ exports.cookStorePut = cookStorePut;
  * real key. The store keeps the newest `keep` entries (by mtime; get bumps
  * it), which bounds it to a few closures per root.
  */
+const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 exports.COOK_STORE_DIR = "cook-store";
 /** Entries kept per root: the current key plus a few recipe/lockfile neighbours. */
 exports.COOK_STORE_KEEP = 4;
 const SUFFIX = ".tar.zst";
+const REFLINK_FALLBACK_CODES = new Set(["EXDEV", "ENOTSUP", "EOPNOTSUPP", "EINVAL", "ENOSYS"]);
+/**
+ * Copy `src` to `dest` preferring a copy-on-write reflink (`COPYFILE_FICLONE`)
+ * when supported (e.g. Btrfs/XFS/APFS) and falling back to a regular copy when
+ * reflinking is unsupported or spans filesystems (#752).
+ */
+async function copyFileReflink(src, dest, copyFile = fsp.copyFile) {
+    const mode = fs.constants.COPYFILE_FICLONE;
+    if (!mode) {
+        await copyFile(src, dest);
+        return;
+    }
+    try {
+        await copyFile(src, dest, mode);
+    }
+    catch (err) {
+        const code = err?.code;
+        if (code && REFLINK_FALLBACK_CODES.has(code)) {
+            await copyFile(src, dest);
+            return;
+        }
+        throw err;
+    }
+}
 function cookStoreDir(root) {
     return path.join(root, exports.COOK_STORE_DIR);
 }
@@ -54083,7 +54124,7 @@ async function cookStoreGet(root, key, dest, touchAccess = true) {
     if (size === 0)
         return 0;
     await fsp.mkdir(path.dirname(dest), { recursive: true });
-    await fsp.copyFile(src, dest);
+    await copyFileReflink(src, dest);
     if (touchAccess) {
         const now = new Date();
         await fsp.utimes(src, now, now).catch(() => { });
@@ -54106,7 +54147,7 @@ async function cookStorePut(root, key, src, keep = exports.COOK_STORE_KEEP) {
     const dest = cookStorePath(root, key);
     const tmp = `${dest}.tmp-${process.pid}-${Date.now()}`;
     try {
-        await fsp.copyFile(src, tmp);
+        await copyFileReflink(src, tmp);
         await fsp.rename(tmp, dest);
     }
     catch (err) {
@@ -64929,6 +64970,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.shouldSnapshotSourceMtimes = shouldSnapshotSourceMtimes;
 exports.dylintMarkerIdentityMatches = dylintMarkerIdentityMatches;
 exports.dylintOutputCacheRestored = dylintOutputCacheRestored;
 exports.resolveJournalPrintRaw = resolveJournalPrintRaw;
@@ -64986,6 +65028,15 @@ const failed_job_save_js_1 = __nccwpck_require__(48188);
 const fleet_cache_js_1 = __nccwpck_require__(31544);
 const fleet_restore_hook_js_1 = __nccwpck_require__(70430);
 const fleet_cache_phase_js_1 = __nccwpck_require__(24002);
+/**
+ * Whether the post step should hash and snapshot workspace source mtimes into
+ * the build-cache directory (#752). On a persistent root the build-cache is
+ * never uploaded over WAN, so snapshotting every workspace file does pure
+ * wasted disk I/O and hashing.
+ */
+function shouldSnapshotSourceMtimes(opts) {
+    return opts.preserveSourceMtimes && opts.buildCacheEnabled && !(0, persistent_root_js_1.activePersistentRoot)(opts.env);
+}
 function dirExists(p) {
     try {
         return fs.statSync(p).isDirectory();
@@ -66240,7 +66291,7 @@ async function runPost() {
     // mtimes on warm after the build-cache decompresses, gated on each
     // file's content matching what we snapshotted here.
     const preserveSourceMtimes = core.getState("preserveSourceMtimes") === "true";
-    if (preserveSourceMtimes && restoreState.buildCacheEnabled) {
+    if (shouldSnapshotSourceMtimes({ preserveSourceMtimes, buildCacheEnabled: restoreState.buildCacheEnabled })) {
         const t0 = Date.now();
         // The "project root" — where the Cargo workspace being built actually
         // lives — is the parent of the resolved target-dir, NOT result.workspace
@@ -66264,6 +66315,9 @@ async function runPost() {
         catch (err) {
             log(`source-mtime-snapshot: scan failed: ${err instanceof Error ? err.message : String(err)}`);
         }
+    }
+    else if (preserveSourceMtimes && restoreState.buildCacheEnabled && (0, persistent_root_js_1.activePersistentRoot)()) {
+        log("source-mtime-snapshot: skipped (persistent-root active; build-cache upload is skipped)");
     }
     // Build cache. A delta-aware gate (#230/#214) skips the expensive
     // archive+upload when the session compiled nothing new AND a cache was

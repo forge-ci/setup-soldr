@@ -100,13 +100,18 @@ export async function provisionForgePublicToolchain(result: {
   toolchain: Pick<ToolchainSpec, "channel" | "profile" | "components" | "targets">;
 }, client = publicCacheIO): Promise<boolean> {
   const { env } = client;
-  if (env["FORGE_NODE_CACHE"] !== "1" || env["RUNNER_ENVIRONMENT"] === "github-hosted" ||
+  if (env["RUNNER_ENVIRONMENT"] === "github-hosted" ||
       client.platform !== "linux" || client.arch !== "x64") return false;
 
   try {
     const root = env["FORGE_NODE_CACHE_ROOT"] || "/opt/forge-cache";
     if (!path.isAbsolute(root)) return false;
     const bucket = path.join(root, "public");
+    const publicReadOnly = env["SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY"] === "1";
+    // #752: allow RO public rustup provisioning when /opt/forge-cache/public is
+    // present and SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY=1 even if FORGE_NODE_CACHE
+    // is unset (e.g. internal/PR jobs with read-only tenant mounts).
+    if (env["FORGE_NODE_CACHE"] !== "1" && !(publicReadOnly && client.exists(bucket))) return false;
     let helper = await client.which("forge-public-cache");
     if (!helper && client.exists(bucket)) {
       const runtime = env["FORGE_RUNTIME_DIR"] || "/var/lib/forge-rollout/runtime/current";
@@ -127,7 +132,7 @@ export async function provisionForgePublicToolchain(result: {
     const channel = toolchain.channel.trim() || "stable";
     // Rustup treats an absolute toolchain as custom and rejects component
     // or target operations even when the requested package is already present.
-    const matches = env["SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY"] === "1" &&
+    const matches = publicReadOnly &&
       !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"] &&
       spec && !("path" in spec) &&
       spec["channel"] === channel &&

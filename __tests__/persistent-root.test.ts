@@ -645,9 +645,15 @@ test("ledger: a persistent layer hits only when it held content the phase left a
   assert.equal(shallowBefore.bytes, 0);
   assert.equal(persistentLayerStatus(probeDirEntries(path.join(dir, "missing")), before), "miss");
   assert.equal(persistentLayerStatus(shallowBefore, probeDir(path.join(dir, "toolchains"))), "hit");
+  assert.equal(persistentLayerStatus(shallowBefore, probeDirEntries(path.join(dir, "toolchains"))), "hit");
   fs.mkdirSync(path.join(dir, "toolchains", "nightly"));
   assert.equal(persistentLayerStatus(before, probeDir(path.join(dir, "toolchains"))), "miss");
   assert.equal(persistentLayerStatus(shallowBefore, probeDir(path.join(dir, "toolchains"))), "miss");
+  assert.equal(persistentLayerStatus(shallowBefore, probeDirEntries(path.join(dir, "toolchains"))), "miss");
+  // #752: main.ts must use shallow probeDirEntries (never recursive probeDir) for persistent-root ledger probes.
+  const mainSrc = fs.readFileSync("src/main.ts", "utf8");
+  assert.doesNotMatch(mainSrc, /\bprobeDir\s*\(/);
+  assert.ok((mainSrc.match(/\bprobeDirEntries\s*\(/g) ?? []).length >= 2);
 });
 
 test("#691 ledger: a cold layer filled from the Actions cache reports seeded-from-actions", () => {

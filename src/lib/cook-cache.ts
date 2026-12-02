@@ -171,6 +171,26 @@ export function layeredCookDeltaReady(
 }
 
 /**
+ * Whether layered cook restoration is already warm enough to skip running
+ * `soldr cook` (#752).
+ *
+ * When the delta layer is active (enabled AND not bypassed by a persistent
+ * root), both base and delta must be ready (`deltaReady`). Otherwise
+ * `restoreLayeredCookCacheArchives` skips the delta layer and always returns
+ * `deltaMiss`, so a warm `baseReady` hit already provides the full cooked
+ * dependency closure.
+ */
+export function layeredCookReady(opts: {
+  baseReady: boolean;
+  deltaReady: boolean;
+  deltaEnabled: boolean;
+  persistentRoot?: string | null;
+}): boolean {
+  const deltaActive = opts.deltaEnabled && !opts.persistentRoot;
+  return deltaActive ? opts.deltaReady : opts.baseReady;
+}
+
+/**
  * Picks which layered cook archive the post step saves (#528).
  *
  * - cook did not run: nothing new to save.
