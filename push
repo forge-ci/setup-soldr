@@ -12,6 +12,21 @@ with Path("ci.toml").open("rb") as config:
     repo, ref = tomllib.load(config)["linter"].split("@", 1)
 ci_lint = f"git+https://github.com/{repo}@{ref}"
 args = sys.argv[1:]
+bypass = (
+    "--local" in args
+    or os.environ.get("SOLDR_PUSH_LOCAL") == "1"
+    or os.environ.get("SOLDR_REMOTE_GATE") == "1"
+    or any(arg in ("-h", "--help", "--dry-run") for arg in args)
+)
+args = [arg for arg in args if arg != "--local"]
+soldr_home = os.environ.get("SOLDR_HOME", "").strip()
+soldr_root = Path(soldr_home) if soldr_home else Path.home() / ".soldr"
+paired = (soldr_root / "forge-ci-registration").is_file() or (
+    soldr_root / "forge-ci" / "credential.json"
+).is_file()
+if not bypass and paired:
+    os.environ.setdefault("SOLDR_REMOTE_BUILD", "1")
+    os.environ.pop("SOLDR_PORCELAIN", None)
 validate_only = args[:1] == ["--validate-only"]
 options = args[1:] if validate_only else ["--push", *args]
 os.execvp("uvx", ["uvx", "--with", ci_lint, "--from", PROOFT, "prooft", *options])
