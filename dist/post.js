@@ -53317,7 +53317,7 @@ async function restoreCookCache(opts) {
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: "cook-cache", paths: [archivePath], key: exactKey, restore, log });
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: "cook-cache", paths: [archivePath], key: exactKey, deferPublish: true, restore, log });
     }
     catch (err) {
         log(`cook-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -53376,6 +53376,7 @@ async function restoreCookCache(opts) {
         forge_node_cache_js_1.forgeNodeCache.reject("cook-cache");
         return { hit: false, matchedKey: matched, archiveBytes };
     }
+    forge_node_cache_js_1.forgeNodeCache.publish("cook-cache", log);
     log(`cook-cache: restored matched=${matched} archive=${archiveBytes}B target=${targetDir}`);
     return { hit: true, matchedKey: matched, archiveBytes };
 }
@@ -53392,7 +53393,7 @@ async function restoreOneLayer(label, key, archivePath, restoreKeys, log, warn, 
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: label, paths: [archivePath], key, restoreKeys: restoreKeys ?? [], restore, log });
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: label, paths: [archivePath], key, restoreKeys: restoreKeys ?? [], deferPublish: true, restore, log });
     }
     catch (err) {
         log(`${label}: restore failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -53635,6 +53636,7 @@ async function loadLayeredCookCache(opts) {
             deltaReport: null,
         };
     }
+    forge_node_cache_js_1.forgeNodeCache.publish("cook-cache-base", opts.log);
     if (!opts.restore.delta.matchedKey) {
         return {
             baseLoaded: true,
@@ -53653,8 +53655,12 @@ async function loadLayeredCookCache(opts) {
         warn,
         run,
     });
-    if (!delta.loaded)
+    if (!delta.loaded) {
         forge_node_cache_js_1.forgeNodeCache.reject("cook-cache-delta");
+    }
+    else {
+        forge_node_cache_js_1.forgeNodeCache.publish("cook-cache-delta", opts.log);
+    }
     return {
         baseLoaded: true,
         deltaLoaded: delta.loaded,
@@ -57357,13 +57363,42 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.forgeNodeCache = exports.ForgeNodeCache = void 0;
+exports.forgeNodeCache = exports.ForgeNodeCache = exports.DEFAULT_LAYER_POLICIES = exports.MARKER_SCHEMA = exports.MARKER_VERSION = exports.DIRTY_MARKER = exports.MARKER = void 0;
 exports.forgeNodeMount = forgeNodeMount;
+exports.resolveNodeCacheTrust = resolveNodeCacheTrust;
 const core = __importStar(__nccwpck_require__(37484));
 const node_crypto_1 = __nccwpck_require__(77598);
 const fs = __importStar(__nccwpck_require__(73024));
+const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
-const MARKER = ".forge-node-cache-warm";
+/**
+ * Shared node-local cache contract (forge-ci/setup-soldr#733, forge-ci/gh-runner#427).
+ *
+ * setup-soldr and the soldr workflow (forge-ci/soldr#4436-#4441) follow one written
+ * manifest and restore-record specification rather than coupling Python workflow
+ * scripts to the bundled Node action:
+ *
+ * - Per-layer marker (`.forge-node-cache-warm`, version 2, schema 1) is published
+ *   atomically (temp file + rename) as soon as the layer's bytes are verified good,
+ *   never deferred to overall job success.
+ * - Mutable layers (`build-cache`, `target-cache`) keep a `.dirty` marker while the
+ *   job writes into them and rename back to clean only when the producing stage or
+ *   job succeeds. A dirty entry found on acquire is reused locally only for
+ *   self-validating layers (`build-cache`).
+ * - Version 1 markers, mismatched epochs, untrusted writers, missing manifests over
+ *   present payloads, and file-count/byte-total mismatches are treated as `local-stale`.
+ * - Every restore emits one JSON restore record (matching soldr#4441) and, when
+ *   `FORGE_NODE_CACHE_RESTORE_LOG` is set, appends a gh-runner#429-compatible JSONL
+ *   record for host-side counters.
+ */
+exports.MARKER = ".forge-node-cache-warm";
+exports.DIRTY_MARKER = `${exports.MARKER}.dirty`;
+exports.MARKER_VERSION = 2;
+exports.MARKER_SCHEMA = 1;
+exports.DEFAULT_LAYER_POLICIES = {
+    "build-cache": { mutable: true, selfValidating: true },
+    "target-cache": { mutable: true, selfValidating: false },
+};
 function writableMount(value) {
     if (!value || !path.isAbsolute(value))
         return undefined;
@@ -57396,6 +57431,61 @@ function forgeNodeMount(name, env = process.env) {
     }
     return undefined;
 }
+function parseNonNegativeInt(value) {
+    const trimmed = value?.trim();
+    if (!trimmed || !/^\d+$/.test(trimmed))
+        return 0;
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+}
+function resolveNodeCacheTrust(env) {
+    const explicit = env["FORGE_NODE_CACHE_TRUST"]?.trim().toLowerCase();
+    if (explicit === "trusted" || explicit === "internal" || explicit === "fork") {
+        return explicit;
+    }
+    const eventName = env["GITHUB_EVENT_NAME"]?.trim().toLowerCase();
+    if (eventName === "pull_request" || eventName === "pull_request_target") {
+        const eventPath = env["GITHUB_EVENT_PATH"]?.trim();
+        const repo = env["GITHUB_REPOSITORY"]?.trim().toLowerCase();
+        if (eventPath && repo) {
+            try {
+                const event = JSON.parse(fs.readFileSync(eventPath, "utf8"));
+                const headRepo = event.pull_request?.head?.repo;
+                const headFullName = headRepo?.full_name?.trim().toLowerCase();
+                if (headRepo === null || (headFullName && headFullName !== repo)) {
+                    return "fork";
+                }
+            }
+            catch {
+                // Keep conservative non-trusted internal classification if event payload is unreadable.
+            }
+        }
+        return "internal";
+    }
+    return "trusted";
+}
+function readStoreEpoch(mount, env) {
+    const explicit = env["FORGE_NODE_CACHE_EPOCH"]?.trim();
+    if (explicit && /^\d+$/.test(explicit)) {
+        return parseNonNegativeInt(explicit);
+    }
+    const candidates = [path.join(mount, "EPOCH")];
+    const root = env["FORGE_NODE_CACHE_ROOT"]?.trim();
+    if (root && path.isAbsolute(root)) {
+        candidates.push(path.join(root, "EPOCH"));
+    }
+    for (const candidate of candidates) {
+        try {
+            const content = fs.readFileSync(candidate, "utf8").trim();
+            if (/^\d+$/.test(content))
+                return parseNonNegativeInt(content);
+        }
+        catch {
+            // Missing or unreadable EPOCH file defaults to 0.
+        }
+    }
+    return 0;
+}
 function exists(file) {
     try {
         fs.lstatSync(file);
@@ -57407,11 +57497,32 @@ function exists(file) {
         throw error;
     }
 }
-function size(file) {
+function measure(file) {
     const stat = fs.lstatSync(file);
     if (!stat.isDirectory())
-        return stat.size;
-    return fs.readdirSync(file).reduce((bytes, entry) => bytes + size(path.join(file, entry)), 0);
+        return { files: 1, bytes: stat.size };
+    let files = 0;
+    let bytes = 0;
+    for (const entry of fs.readdirSync(file)) {
+        const child = measure(path.join(file, entry));
+        files += child.files;
+        bytes += child.bytes;
+    }
+    return { files, bytes };
+}
+function measurePaths(nodePaths) {
+    let present = false;
+    let files = 0;
+    let bytes = 0;
+    for (const file of nodePaths) {
+        if (!exists(file))
+            continue;
+        present = true;
+        const stats = measure(file);
+        files += stats.files;
+        bytes += stats.bytes;
+    }
+    return { present, files, bytes };
 }
 function copy(from, to) {
     if (from === to || !exists(from))
@@ -57424,24 +57535,154 @@ function copy(from, to) {
         mode: fs.constants.COPYFILE_FICLONE,
     });
 }
-function readMarker(directory) {
+function readMarkerFile(filePath) {
     try {
-        return JSON.parse(fs.readFileSync(path.join(directory, MARKER), "utf8"));
+        const text = fs.readFileSync(filePath, "utf8");
+        try {
+            return { exists: true, raw: JSON.parse(text) };
+        }
+        catch (error) {
+            if (error instanceof SyntaxError)
+                return { exists: true, raw: undefined };
+            throw error;
+        }
     }
     catch (error) {
-        if (error.code === "ENOENT" || error instanceof SyntaxError)
-            return undefined;
+        if (error.code === "ENOENT")
+            return { exists: false };
         throw error;
+    }
+}
+function isValidV2Marker(raw, expected) {
+    if (!raw || typeof raw !== "object")
+        return false;
+    const m = raw;
+    if (m.version !== exports.MARKER_VERSION)
+        return false;
+    if (m.schema !== exports.MARKER_SCHEMA)
+        return false;
+    if (m.layer !== expected.layer)
+        return false;
+    if (m.key !== expected.key)
+        return false;
+    if (typeof m.matchedKey !== "string" || m.matchedKey.length === 0)
+        return false;
+    if (m.matched_key !== undefined && m.matched_key !== m.matchedKey)
+        return false;
+    if (typeof m.files !== "number" || !Number.isInteger(m.files) || m.files <= 0)
+        return false;
+    if (typeof m.bytes !== "number" || !Number.isInteger(m.bytes) || m.bytes <= 0)
+        return false;
+    if (m.epoch !== expected.epoch)
+        return false;
+    if (!m.writer || typeof m.writer !== "object" || m.writer.trust !== "trusted")
+        return false;
+    if (expected.exactOnly) {
+        return m.matchedKey === expected.key;
+    }
+    const usableKey = m.matchedKey === expected.key ||
+        (!expected.immutable && Boolean(expected.restoreKeys?.some((prefix) => m.matchedKey.startsWith(prefix))));
+    return usableKey;
+}
+function hasSiblingGeneration(directory) {
+    try {
+        const family = path.dirname(directory);
+        const selfName = path.basename(directory);
+        return fs.readdirSync(family).some((name) => /^[a-f0-9]{24}$/.test(name) && name !== selfName);
+    }
+    catch {
+        return false;
+    }
+}
+function writeMarkerAtomic(targetPath, marker) {
+    const pending = `${targetPath}.${(0, node_crypto_1.randomUUID)()}`;
+    try {
+        fs.writeFileSync(pending, JSON.stringify(marker), { flag: "wx" });
+        fs.renameSync(pending, targetPath);
+    }
+    catch (error) {
+        try {
+            fs.rmSync(pending, { force: true });
+        }
+        catch {
+            // ignore temp cleanup failure
+        }
+        throw error;
+    }
+}
+function pruneSiblingGenerations(directory) {
+    const family = path.dirname(directory);
+    const selfName = path.basename(directory);
+    for (const name of fs.readdirSync(family)) {
+        if (/^[a-f0-9]{24}$/.test(name) && name !== selfName) {
+            fs.rmSync(path.join(family, name), { recursive: true, force: true });
+        }
+    }
+}
+function roundSeconds(elapsedMs) {
+    return Math.max(0, Math.round(elapsedMs) / 1000);
+}
+function resolveHost(env) {
+    const explicit = env["FORGE_RUNNER_HOST"]?.trim() || env["HOSTNAME"]?.trim();
+    if (explicit)
+        return explicit;
+    try {
+        return os.hostname();
+    }
+    catch {
+        return "";
+    }
+}
+function appendRestoreLog(env, record, localReused) {
+    const logPath = env["FORGE_NODE_CACHE_RESTORE_LOG"]?.trim();
+    if (!logPath || !path.isAbsolute(logPath))
+        return;
+    try {
+        try {
+            const stat = fs.lstatSync(logPath);
+            if (stat.isSymbolicLink() || !stat.isFile())
+                return;
+        }
+        catch (error) {
+            if (error.code !== "ENOENT")
+                return;
+        }
+        const payload = {
+            ...record,
+            outcome: record.decision,
+            hit: record.decision === "local-hit" ||
+                record.decision === "waited-for-fill" ||
+                (record.decision === "local-dirty" && localReused),
+            bytes_downloaded: record.downloaded_bytes,
+            restore_seconds: record.seconds,
+            dirty_entries: record.decision === "local-dirty" ? 1 : 0,
+        };
+        fs.appendFileSync(logPath, `${JSON.stringify(payload)}\n`, "utf8");
+    }
+    catch {
+        // Telemetry is strictly best-effort and must never affect cache restores.
     }
 }
 class ForgeNodeCache {
     layers = new Map();
+    records = [];
     env;
     mountEnv;
     state;
-    constructor(env, state) {
+    now;
+    constructor(env, state, now = () => Math.floor(Date.now() / 1000)) {
         this.env = env;
         this.state = state;
+        this.now = now;
+    }
+    getRestoreRecords() {
+        return this.records;
+    }
+    layerNames() {
+        const names = new Set(JSON.parse(this.state.get("forgeNodeLayers") || "[]"));
+        for (const key of this.layers.keys())
+            names.add(key);
+        return [...names];
     }
     read(layer) {
         const local = this.layers.get(layer);
@@ -57452,7 +57693,12 @@ class ForgeNodeCache {
     record(layer, value) {
         this.layers.set(layer, value);
         this.state.set(`forgeNode-${layer}`, JSON.stringify(value));
-        this.state.set("forgeNodeLayers", JSON.stringify([...this.layers.keys()]));
+        this.state.set("forgeNodeLayers", JSON.stringify(this.layerNames()));
+    }
+    emitRecord(record, localReused, log) {
+        this.records.push(record);
+        log?.(`node-cache-restore: ${JSON.stringify(record)}`);
+        appendRestoreLog(this.env, record, localReused);
     }
     captureMounts(env) {
         this.mountEnv = env;
@@ -57478,15 +57724,29 @@ class ForgeNodeCache {
         const identity = (0, node_crypto_1.createHash)("sha256").update(key).digest("hex").slice(0, 24);
         const directory = path.join(mount, ".setup-soldr-actions", layer, family, identity);
         const nodePaths = paths.map((file, index) => path.join(directory, String(index), path.basename(file)));
-        return { directory, nodePaths };
+        return { mount, directory, nodePaths };
+    }
+    policyFor(layer, opts) {
+        const defaults = exports.DEFAULT_LAYER_POLICIES[layer];
+        return {
+            mutable: opts?.mutable ?? defaults?.mutable ?? false,
+            selfValidating: opts?.selfValidating ?? defaults?.selfValidating ?? false,
+        };
     }
     hasExactMarker(layer, paths, key) {
         try {
+            if (resolveNodeCacheTrust(this.env) === "fork")
+                return false;
             const location = this.location(layer, paths, key);
             if (!location)
                 return false;
-            const marker = readMarker(location.directory);
-            return marker?.version === 1 && marker.key === key && marker.matchedKey === key && location.nodePaths.some(exists);
+            const epoch = readStoreEpoch(location.mount, this.mountEnv ?? this.env);
+            const probe = readMarkerFile(path.join(location.directory, exports.MARKER));
+            if (!probe.exists || !isValidV2Marker(probe.raw, { layer, key, epoch, exactOnly: true })) {
+                return false;
+            }
+            const measured = measurePaths(location.nodePaths);
+            return measured.present && measured.files === probe.raw.files && measured.bytes === probe.raw.bytes;
         }
         catch {
             return false;
@@ -57495,28 +57755,144 @@ class ForgeNodeCache {
     async restore(opts) {
         const { layer, paths, key, restoreKeys, restore, log } = opts;
         const original = () => restoreKeys === undefined ? restore(paths, key) : restore(paths, key, restoreKeys);
-        const location = this.location(layer, paths, key);
-        if (!location)
+        if (this.env["FORGE_NODE_CACHE"] !== "1")
             return original();
-        const { directory, nodePaths } = location;
-        const markerPath = path.join(directory, MARKER);
+        const startedMs = Date.now();
+        const trust = resolveNodeCacheTrust(this.env);
+        const host = resolveHost(this.env);
+        const slot = this.env["RUNNER_NAME"]?.trim() ?? "";
+        const makeRecord = (decision, bytes, downloadedBytes) => ({
+            layer,
+            decision,
+            key,
+            bytes,
+            downloaded_bytes: downloadedBytes,
+            seconds: roundSeconds(Date.now() - startedMs),
+            host,
+            slot,
+            trust,
+        });
+        if (trust === "fork") {
+            const matched = await original();
+            this.emitRecord(makeRecord("disabled", 0, 0), false, log);
+            return matched;
+        }
+        const location = this.location(layer, paths, key);
+        if (!location) {
+            const matched = await original();
+            this.emitRecord(makeRecord("disabled", 0, 0), false, log);
+            return matched;
+        }
+        const { mount, directory, nodePaths } = location;
+        const policy = this.policyFor(layer, opts);
+        const epoch = readStoreEpoch(mount, this.mountEnv ?? this.env);
+        const markerPath = path.join(directory, exports.MARKER);
+        const dirtyMarkerPath = path.join(directory, exports.DIRTY_MARKER);
         let triedOriginal = false;
         let originalMatch;
         try {
             fs.mkdirSync(directory, { recursive: true });
             fs.accessSync(directory, fs.constants.W_OK | fs.constants.X_OK);
-            const marker = readMarker(directory);
-            const usableKey = marker?.matchedKey === key ||
-                (!opts.immutable && restoreKeys?.some((prefix) => marker?.matchedKey?.startsWith(prefix)));
-            if (marker?.version === 1 && marker.key === key && usableKey && nodePaths.some(exists)) {
+            const cleanProbe = readMarkerFile(markerPath);
+            const dirtyProbe = readMarkerFile(dirtyMarkerPath);
+            const existingMeasured = measurePaths(nodePaths);
+            if (cleanProbe.exists &&
+                isValidV2Marker(cleanProbe.raw, { layer, key, epoch, immutable: opts.immutable, restoreKeys }) &&
+                existingMeasured.present &&
+                existingMeasured.files === cleanProbe.raw.files &&
+                existingMeasured.bytes === cleanProbe.raw.bytes) {
+                const marker = cleanProbe.raw;
                 const live = opts.liveReady?.() ?? false;
                 if (!live)
                     nodePaths.forEach((file, index) => copy(file, paths[index]));
-                this.record(layer, { directory, warm: true, live });
+                const updated = {
+                    ...marker,
+                    matched_key: marker.matchedKey,
+                    last_used_at: this.now(),
+                };
+                if (policy.mutable) {
+                    try {
+                        fs.renameSync(markerPath, dirtyMarkerPath);
+                        writeMarkerAtomic(dirtyMarkerPath, updated);
+                    }
+                    catch {
+                        // Best-effort dirty transition; never break a verified local hit.
+                    }
+                    this.record(layer, {
+                        directory,
+                        warm: true,
+                        live,
+                        mutable: true,
+                        dirty: true,
+                        published: true,
+                        marker: updated,
+                    });
+                }
+                else {
+                    try {
+                        writeMarkerAtomic(markerPath, updated);
+                    }
+                    catch {
+                        // Best-effort last_used_at update; never break a verified local hit.
+                    }
+                    this.record(layer, {
+                        directory,
+                        warm: true,
+                        live,
+                        mutable: false,
+                        dirty: false,
+                        published: true,
+                        marker: updated,
+                    });
+                }
                 log?.(`node cache warm: skipped Actions restore of ${key} (${marker.bytes} B)`);
+                this.emitRecord(makeRecord("local-hit", marker.bytes, 0), true, log);
                 return marker.matchedKey;
             }
+            const validDirty = !cleanProbe.exists &&
+                dirtyProbe.exists &&
+                isValidV2Marker(dirtyProbe.raw, { layer, key, epoch, immutable: opts.immutable, restoreKeys }) &&
+                existingMeasured.present &&
+                existingMeasured.files === dirtyProbe.raw.files &&
+                existingMeasured.bytes === dirtyProbe.raw.bytes;
+            if (validDirty && policy.selfValidating) {
+                const marker = dirtyProbe.raw;
+                const live = opts.liveReady?.() ?? false;
+                if (!live)
+                    nodePaths.forEach((file, index) => copy(file, paths[index]));
+                const updated = {
+                    ...marker,
+                    matched_key: marker.matchedKey,
+                    last_used_at: this.now(),
+                };
+                try {
+                    writeMarkerAtomic(dirtyMarkerPath, updated);
+                }
+                catch {
+                    // Best-effort last_used_at update.
+                }
+                this.record(layer, {
+                    directory,
+                    warm: true,
+                    live,
+                    mutable: true,
+                    dirty: true,
+                    published: true,
+                    marker: updated,
+                });
+                log?.(`node cache warm (dirty): skipped Actions restore of ${key} (${marker.bytes} B)`);
+                this.emitRecord(makeRecord("local-dirty", marker.bytes, 0), true, log);
+                return marker.matchedKey;
+            }
+            let localReason;
+            if (validDirty) {
+                localReason = "local-dirty";
+            }
+            else if (cleanProbe.exists || dirtyProbe.exists || existingMeasured.present || hasSiblingGeneration(directory)) {
+                localReason = "local-stale";
+            }
             fs.rmSync(markerPath, { force: true });
+            fs.rmSync(dirtyMarkerPath, { force: true });
             for (const file of nodePaths) {
                 fs.rmSync(file, { recursive: true, force: true });
                 fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -57536,19 +57912,50 @@ class ForgeNodeCache {
                 if (matched)
                     paths.forEach((file, index) => copy(file, nodePaths[index]));
             }
-            const bytes = nodePaths.reduce((total, file) => total + (exists(file) ? size(file) : 0), 0);
+            const measured = measurePaths(nodePaths);
             if (!matched)
                 fs.rmSync(directory, { recursive: true, force: true });
+            const now = this.now();
+            const candidate = matched && measured.bytes > 0 && measured.files > 0 && (!opts.immutable || matched === key)
+                ? {
+                    version: exports.MARKER_VERSION,
+                    schema: exports.MARKER_SCHEMA,
+                    layer,
+                    key,
+                    matchedKey: matched,
+                    matched_key: matched,
+                    source: "actions",
+                    files: measured.files,
+                    bytes: measured.bytes,
+                    epoch,
+                    writer: {
+                        repo_id: parseNonNegativeInt(this.env["GITHUB_REPOSITORY_ID"]),
+                        ref: this.env["GITHUB_REF"] ?? "",
+                        trust,
+                        run_id: parseNonNegativeInt(this.env["GITHUB_RUN_ID"]),
+                    },
+                    created_at: now,
+                    last_used_at: now,
+                }
+                : undefined;
             this.record(layer, {
                 directory,
                 warm: false,
-                marker: matched && bytes > 0 && (!opts.immutable || matched === key)
-                    ? { version: 1, key, matchedKey: matched, bytes }
-                    : undefined,
+                mutable: policy.mutable,
+                dirty: false,
+                published: false,
+                marker: candidate,
             });
+            if (candidate && !opts.deferPublish) {
+                this.publish(layer, { dirty: policy.mutable }, log);
+            }
+            const decision = localReason ?? (matched ? "remote-hit" : "cold");
+            this.emitRecord(makeRecord(decision, measured.bytes, matched ? measured.bytes : 0), false, log);
             return matched;
         }
         catch (error) {
+            fs.rmSync(markerPath, { force: true });
+            fs.rmSync(dirtyMarkerPath, { force: true });
             this.record(layer, null);
             log?.(`node cache ${layer}: ${error instanceof Error ? error.message : String(error)}; using original cache paths`);
             if (triedOriginal) {
@@ -57559,6 +57966,102 @@ class ForgeNodeCache {
             return original();
         }
     }
+    publish(layer, optsOrLog, logArg) {
+        if (this.env["FORGE_NODE_CACHE"] !== "1")
+            return false;
+        const opts = typeof optsOrLog === "function" ? undefined : optsOrLog;
+        const log = typeof optsOrLog === "function" ? optsOrLog : (logArg ?? (() => { }));
+        const entry = this.read(layer);
+        if (!entry?.marker)
+            return false;
+        const asDirty = opts?.dirty ?? Boolean(entry.mutable);
+        const now = this.now();
+        const marker = {
+            ...entry.marker,
+            source: opts?.source ?? entry.marker.source,
+            last_used_at: now,
+        };
+        const cleanPath = path.join(entry.directory, exports.MARKER);
+        const dirtyPath = path.join(entry.directory, exports.DIRTY_MARKER);
+        try {
+            if (asDirty) {
+                writeMarkerAtomic(dirtyPath, marker);
+                fs.rmSync(cleanPath, { force: true });
+            }
+            else {
+                writeMarkerAtomic(cleanPath, marker);
+                fs.rmSync(dirtyPath, { force: true });
+            }
+            pruneSiblingGenerations(entry.directory);
+            this.record(layer, {
+                ...entry,
+                dirty: asDirty,
+                published: true,
+                marker,
+            });
+            return true;
+        }
+        catch (error) {
+            log(`node cache ${layer}: could not publish marker: ${String(error)}`);
+            return false;
+        }
+    }
+    markDirty(layer, log = () => { }) {
+        if (this.env["FORGE_NODE_CACHE"] !== "1")
+            return false;
+        const entry = this.read(layer);
+        if (!entry)
+            return false;
+        const cleanPath = path.join(entry.directory, exports.MARKER);
+        const dirtyPath = path.join(entry.directory, exports.DIRTY_MARKER);
+        try {
+            if (exists(cleanPath)) {
+                fs.renameSync(cleanPath, dirtyPath);
+            }
+            else if (!exists(dirtyPath) && entry.marker) {
+                writeMarkerAtomic(dirtyPath, { ...entry.marker, last_used_at: this.now() });
+            }
+            else if (!exists(dirtyPath)) {
+                return false;
+            }
+            this.record(layer, { ...entry, mutable: true, dirty: true, published: true });
+            return true;
+        }
+        catch (error) {
+            log(`node cache ${layer}: could not mark dirty: ${String(error)}`);
+            return false;
+        }
+    }
+    markClean(layer, log = () => { }) {
+        if (this.env["FORGE_NODE_CACHE"] !== "1")
+            return false;
+        const entry = this.read(layer);
+        if (!entry)
+            return false;
+        const cleanPath = path.join(entry.directory, exports.MARKER);
+        const dirtyPath = path.join(entry.directory, exports.DIRTY_MARKER);
+        try {
+            const dirtyProbe = readMarkerFile(dirtyPath);
+            const baseMarker = dirtyProbe.exists && dirtyProbe.raw && typeof dirtyProbe.raw === "object"
+                ? dirtyProbe.raw
+                : entry.marker;
+            if (!dirtyProbe.exists || !baseMarker)
+                return false;
+            const updated = {
+                ...baseMarker,
+                last_used_at: this.now(),
+            };
+            writeMarkerAtomic(dirtyPath, updated);
+            fs.renameSync(dirtyPath, cleanPath);
+            pruneSiblingGenerations(entry.directory);
+            this.record(layer, { ...entry, dirty: false, published: true, marker: updated });
+            return true;
+        }
+        catch (error) {
+            log(`node cache ${layer}: could not seal clean marker: ${String(error)}`);
+            return false;
+        }
+    }
     reject(layer) {
         if (this.env["FORGE_NODE_CACHE"] !== "1")
             return;
@@ -57566,7 +58069,8 @@ class ForgeNodeCache {
         if (!entry)
             return;
         try {
-            fs.rmSync(path.join(entry.directory, MARKER), { force: true });
+            fs.rmSync(path.join(entry.directory, exports.MARKER), { force: true });
+            fs.rmSync(path.join(entry.directory, exports.DIRTY_MARKER), { force: true });
         }
         catch (error) {
             core.warning(`node cache ${layer}: could not clear rejected marker: ${String(error)}`);
@@ -57588,27 +58092,12 @@ class ForgeNodeCache {
     finish(success, log = () => { }) {
         if (!success || this.env["FORGE_NODE_CACHE"] !== "1")
             return;
-        const layers = JSON.parse(this.state.get("forgeNodeLayers") || "[]");
-        for (const layer of layers) {
+        for (const layer of this.layerNames()) {
             const entry = this.read(layer);
-            if (!entry?.marker)
+            if (!entry)
                 continue;
-            const marker = path.join(entry.directory, MARKER);
-            const pending = `${marker}.${(0, node_crypto_1.randomUUID)()}`;
-            try {
-                fs.writeFileSync(pending, JSON.stringify(entry.marker), { flag: "wx" });
-                fs.renameSync(pending, marker);
-                // The runner assigns each mounted slot to a single job. Keep only
-                // the latest successful generation for this repository/path layout.
-                const family = path.dirname(entry.directory);
-                for (const name of fs.readdirSync(family)) {
-                    if (/^[a-f0-9]{24}$/.test(name) && name !== path.basename(entry.directory)) {
-                        fs.rmSync(path.join(family, name), { recursive: true, force: true });
-                    }
-                }
-            }
-            catch (error) {
-                log(`node cache ${layer}: could not publish marker: ${String(error)}`);
+            if (entry.dirty) {
+                this.markClean(layer, log);
             }
         }
     }
@@ -60981,10 +61470,11 @@ async function restoreMiniCache(opts) {
     await fsp.rm(archivePath, { force: true });
     let matched;
     try {
-        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: "soldr-mini-cache", paths: [archivePath], key: exactKey, immutable: true, liveReady: opts.liveReady, restore, log });
+        matched = await forge_node_cache_js_1.forgeNodeCache.restore({ layer: "soldr-mini-cache", paths: [archivePath], key: exactKey, immutable: true, deferPublish: true, liveReady: opts.liveReady, restore, log });
     }
     catch (err) {
         log(`soldr-mini-cache: restore threw: ${err instanceof Error ? err.message : String(err)}`);
+        forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     }
     if (!matched) {
@@ -61000,10 +61490,12 @@ async function restoreMiniCache(opts) {
     }
     catch {
         warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: archive=0B (missing); treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     }
     if (archiveBytes === 0) {
         warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: archive=0B; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     }
     // Codec sniff stays for the legacy plaintext path. Encrypted archives
@@ -61014,6 +61506,7 @@ async function restoreMiniCache(opts) {
     if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
         warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
             `archive=${archiveBytes}B codec=unknown; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
         return { hit: false, matchedKey: matched, archiveBytes };
     }
     try {
@@ -61029,20 +61522,24 @@ async function restoreMiniCache(opts) {
             warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
                 `archive=${archiveBytes}B extracted_files=${decompressed.fileCount} ` +
                 `extracted_bytes=${decompressed.inflatedBytes}; treating as miss`);
+            forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
             return { hit: false, matchedKey: "", archiveBytes };
         }
     }
     catch (err) {
         warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
             `archive=${archiveBytes}B decompress failed: ${err instanceof Error ? err.message : String(err)}; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
         return { hit: false, matchedKey: matched, archiveBytes };
     }
     const binaryValid = await (opts.verifyBinary ?? verifyMiniCacheBinary)(opts.binaryPath, opts.expectedVersion);
     if (!binaryValid) {
         warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
             `soldr binary is missing, corrupt, or not version ${opts.expectedVersion}; treating as miss`);
+        forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
         return { hit: false, matchedKey: "", archiveBytes };
     }
+    forge_node_cache_js_1.forgeNodeCache.publish("soldr-mini-cache", log);
     log(`soldr-mini-cache: restored matched=${matched} archive=${archiveBytes}B target=${installDir}`);
     return { hit: true, matchedKey: matched, archiveBytes };
 }
@@ -62403,7 +62900,7 @@ async function restoreSoloCache(opts) {
     try {
         matched = await forge_node_cache_js_1.forgeNodeCache.restore({
             layer: "solo-toolchain-cache", paths: [archivePath], key: keys.exact,
-            restoreKeys: opts.nodeRustup ? [] : keys.fallbacks, immutable: true, restore: house_actions_cache_js_1.restoreHouseActionsCache, log,
+            restoreKeys: opts.nodeRustup ? [] : keys.fallbacks, immutable: true, deferPublish: true, restore: house_actions_cache_js_1.restoreHouseActionsCache, log,
         });
     }
     catch (err) {

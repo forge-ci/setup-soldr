@@ -809,7 +809,7 @@ export async function restoreSoloCache(opts: {
   try {
     matched = await forgeNodeCache.restore({
       layer: "solo-toolchain-cache", paths: [archivePath], key: keys.exact,
-      restoreKeys: opts.nodeRustup ? [] : keys.fallbacks, immutable: true, restore: restoreHouseActionsCache, log,
+      restoreKeys: opts.nodeRustup ? [] : keys.fallbacks, immutable: true, deferPublish: true, restore: restoreHouseActionsCache, log,
     });
   } catch (err) {
     log(`solo-toolchain-cache: restore failed: ${err instanceof Error ? err.message : String(err)}`);
