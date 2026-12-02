@@ -13,6 +13,14 @@ delete process.env["INPUT_SAVE-CACHE"];
 // GITHUB_REF and the event payload's repository.default_branch.
 delete process.env["GITHUB_REF"];
 delete process.env["GITHUB_EVENT_PATH"];
+// setup-soldr#752: isolate unit tests from runner/host download mirrors
+// (both explicit SOLDR_DOWNLOAD_MIRROR and runner-injected
+// FORGE_PUBLIC_RELEASE_MIRROR_URL / FORGE_FALLBACK_CACHE_URL); tests that
+// exercise mirror behavior pass env explicitly.
+delete process.env["SOLDR_DOWNLOAD_MIRROR"];
+delete process.env["SOLDR_DOWNLOAD_MIRROR_STRICT"];
+delete process.env["FORGE_PUBLIC_RELEASE_MIRROR_URL"];
+delete process.env["FORGE_FALLBACK_CACHE_URL"];
 
 // setup-soldr#647: give every test process its own temp root and remove it
 // on exit. Test files, the code under test (snapshot-*, ws, ...) and any

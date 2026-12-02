@@ -193,6 +193,8 @@ jobs:
           # from Dell runner host redirects (setup-soldr#752).
           FORGE_NODE_CACHE: "0"
           SOLDR_DOWNLOAD_MIRROR: ""
+          SOLDR_DOWNLOAD_MIRROR_STRICT: ""
+          FORGE_PUBLIC_RELEASE_MIRROR_URL: ""
           FORGE_FALLBACK_CACHE_URL: ""
           EVENT_NAME: ${{ github.event_name }}
         run: |
