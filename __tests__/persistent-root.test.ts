@@ -22,6 +22,7 @@ import {
   moveSeededArchive,
   openPersistentSession,
   parseDescriptor,
+  parseMountInfo,
   persistentLayout,
   preparePersistentRoot,
   readLedgerHistory,
@@ -296,6 +297,94 @@ test("a host mount point in the root (EBUSY) is kept in place and the root still
   // The stale session is replaced, so the following job is not wedged.
   closePersistentSession(root);
   assert.equal(openPersistentSession(root, identity("dell-1", "3"), { rename }).outcome, "clean");
+});
+
+test("parseMountInfo extracts resolved mount paths and unescapes octal escapes (#755)", () => {
+  const sample = [
+    "312 100 259:1 / /opt/forge/soldr rw,noatime - xfs /dev/nvme0n1 rw",
+    "313 312 259:1 /shared /opt/forge/soldr/linux-x64-u1001/setup-soldr-soldr/cache/catalogue-v2 rw - xfs /dev/nvme0n1 rw",
+    "314 312 0:50 / /tmp/with\\040space rw - tmpfs tmpfs rw",
+  ].join("\n");
+  assert.deepEqual(parseMountInfo(sample), [
+    path.resolve("/opt/forge/soldr"),
+    path.resolve("/opt/forge/soldr/linux-x64-u1001/setup-soldr-soldr/cache/catalogue-v2"),
+    path.resolve("/tmp/with space"),
+  ]);
+});
+
+test("nested host mount point inside setup-soldr-soldr is preserved while siblings are quarantined (#755)", () => {
+  const root = path.join(mkTmp(), "root");
+  openPersistentSession(root, identity("dell-1", "1"), { mountPoints: () => [] });
+  const realRoot = fs.realpathSync(root);
+  const catalogue = path.join(root, "setup-soldr-soldr", "cache", "catalogue-v2");
+  const zccache = path.join(root, "setup-soldr-soldr", "cache", "zccache");
+  const binDir = path.join(root, "setup-soldr-soldr", "bin");
+  fs.mkdirSync(catalogue, { recursive: true });
+  fs.writeFileSync(path.join(catalogue, "shared-entry"), "shared");
+  fs.mkdirSync(zccache, { recursive: true });
+  fs.writeFileSync(path.join(zccache, "stale.o"), "stale");
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.writeFileSync(path.join(binDir, "soldr"), "bin");
+  fs.mkdirSync(path.join(root, "cargo"), { recursive: true });
+  const nestedMount = path.join(realRoot, "setup-soldr-soldr", "cache", "catalogue-v2");
+
+  const next = openPersistentSession(root, identity("dell-1", "2"), {
+    mountPoints: () => [nestedMount],
+  });
+  assert.equal(next.outcome, "recovered");
+  assert.ok(next.quarantined.includes("cargo"));
+  assert.ok(next.quarantined.includes("setup-soldr-soldr"));
+  assert.deepEqual(next.kept, [path.join("setup-soldr-soldr", "cache", "catalogue-v2")]);
+  assert.equal(fs.readFileSync(path.join(catalogue, "shared-entry"), "utf8"), "shared");
+  assert.equal(fs.existsSync(zccache), false);
+  assert.equal(fs.existsSync(binDir), false);
+  assert.equal(fs.existsSync(path.join(root, "cargo")), false);
+  assert.deepEqual(fs.readdirSync(path.join(root, STATE_DIR)).filter((n) => n.startsWith("quarantine-")), []);
+});
+
+test("leftover quarantine with a nested mount point deletes only non-mount siblings (#755)", () => {
+  const root = path.join(mkTmp(), "root");
+  openPersistentSession(root, identity("dell-1", "1"), { mountPoints: () => [] });
+  closePersistentSession(root, { sync: () => undefined });
+  const realRoot = fs.realpathSync(root);
+  const leftover = path.join(root, STATE_DIR, "quarantine-old-1");
+  const mounted = path.join(leftover, "setup-soldr-soldr", "cache", "catalogue-v2");
+  const sibling = path.join(leftover, "setup-soldr-soldr", "cache", "zccache");
+  fs.mkdirSync(mounted, { recursive: true });
+  fs.writeFileSync(path.join(mounted, "keep"), "shared");
+  fs.mkdirSync(sibling, { recursive: true });
+  fs.writeFileSync(path.join(sibling, "drop"), "old");
+  const mountPath = path.join(realRoot, STATE_DIR, "quarantine-old-1", "setup-soldr-soldr", "cache", "catalogue-v2");
+
+  const next = openPersistentSession(root, identity("dell-1", "2"), {
+    mountPoints: () => [mountPath],
+  });
+  assert.equal(next.outcome, "fresh");
+  assert.equal(fs.readFileSync(path.join(mounted, "keep"), "utf8"), "shared");
+  assert.equal(fs.existsSync(sibling), false);
+});
+
+test("bounded quarantine removal defers cleanup instead of blocking job startup (#755)", () => {
+  const root = path.join(mkTmp(), "root");
+  openPersistentSession(root, identity("dell-1", "1"), { mountPoints: () => [] });
+  fs.mkdirSync(path.join(root, "cargo"), { recursive: true });
+  fs.writeFileSync(path.join(root, "cargo", "crate"), "x");
+
+  const next = openPersistentSession(root, identity("dell-1", "2"), {
+    mountPoints: () => [],
+    removeBudgetMs: 0,
+    removePath: () => {
+      assert.fail("removePath must not be called when remaining budget is 0");
+    },
+  });
+  assert.equal(next.outcome, "recovered");
+  assert.equal(fs.existsSync(path.join(root, "cargo")), false, "quarantine rename still cleans the active root");
+  assert.match(next.detail, /deferred remaining quarantine cleanup/);
+  assert.equal(
+    fs.readdirSync(path.join(root, STATE_DIR)).filter((n) => n.startsWith("quarantine-")).length,
+    1,
+    "quarantine remains in .setup-soldr for later bounded cleanup",
+  );
 });
 
 test("content with no marker and no session record is untrusted", () => {

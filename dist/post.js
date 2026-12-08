@@ -58506,6 +58506,7 @@ exports.choosePersistentRoot = choosePersistentRoot;
 exports.writeFileAtomic = writeFileAtomic;
 exports.syncFilesystem = syncFilesystem;
 exports.sessionIdentity = sessionIdentity;
+exports.parseMountInfo = parseMountInfo;
 exports.openPersistentSession = openPersistentSession;
 exports.closePersistentSession = closePersistentSession;
 exports.activePersistentRoot = activePersistentRoot;
@@ -58800,6 +58801,136 @@ function rootEntries(root) {
 function sameJob(a, b) {
     return Boolean(a.runId) && a.runner === b.runner && a.runId === b.runId && a.runAttempt === b.runAttempt && a.job === b.job;
 }
+const QUARANTINE_REMOVE_BUDGET_MS = 10_000;
+/** Parse mount points from Linux `/proc/self/mountinfo` (empty on non-Linux). */
+function parseMountInfo(content) {
+    const mounts = [];
+    for (const line of content.split("\n")) {
+        if (!line)
+            continue;
+        const fields = line.split(" ");
+        if (fields.length < 5)
+            continue;
+        const unescaped = fields[4].replace(/\\([0-7]{3})/g, (_, oct) => String.fromCharCode(Number.parseInt(oct, 8)));
+        mounts.push(path.resolve(unescaped));
+    }
+    return mounts;
+}
+function defaultMountPoints() {
+    if (process.platform !== "linux")
+        return [];
+    try {
+        return parseMountInfo(fs.readFileSync("/proc/self/mountinfo", "utf8"));
+    }
+    catch {
+        return [];
+    }
+}
+function realOrResolved(p) {
+    try {
+        return fs.realpathSync(p);
+    }
+    catch {
+        return path.resolve(p);
+    }
+}
+function isStrictDescendant(parent, child) {
+    const prefix = parent.endsWith(path.sep) ? parent : `${parent}${path.sep}`;
+    return child.startsWith(prefix);
+}
+function hasNestedMount(dir, mounts) {
+    return mounts.some((m) => isStrictDescendant(dir, m));
+}
+function quarantineEntry(rootResolved, relPath, quarantineDir, mounts, rename, kept) {
+    const src = path.join(rootResolved, relPath);
+    if (mounts.includes(src)) {
+        kept.push(relPath);
+        return false;
+    }
+    if (hasNestedMount(src, mounts)) {
+        let movedAny = false;
+        let children;
+        try {
+            children = fs.readdirSync(src);
+        }
+        catch {
+            return false;
+        }
+        for (const child of children) {
+            const childRel = path.join(relPath, child);
+            if (quarantineEntry(rootResolved, childRel, quarantineDir, mounts, rename, kept)) {
+                movedAny = true;
+            }
+        }
+        return movedAny;
+    }
+    const dst = path.join(quarantineDir, relPath);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    try {
+        rename(src, dst);
+        return true;
+    }
+    catch (err) {
+        // A host-managed mount point (gh-runner overlays the toolchain CAS on
+        // <root>/rustup) cannot be renamed. Its content belongs to the host,
+        // which verifies it, so keep it rather than abort the recovery and
+        // leave the stale session wedging every later job.
+        const code = err.code;
+        if (code !== "EBUSY" && code !== "EXDEV")
+            throw err;
+        kept.push(relPath);
+        return false;
+    }
+}
+function removePathBounded(target, remainingMs) {
+    if (remainingMs <= 0)
+        return false;
+    if (process.platform === "win32") {
+        fs.rmSync(target, { recursive: true, force: true });
+        return true;
+    }
+    const args = process.platform === "linux" ? ["-rf", "--one-file-system", target] : ["-rf", target];
+    const res = (0, node_child_process_1.spawnSync)("rm", args, { stdio: "ignore", timeout: remainingMs });
+    if (res.error) {
+        const code = res.error.code;
+        if (code === "ETIMEDOUT")
+            return false;
+        if (code === "ENOENT") {
+            fs.rmSync(target, { recursive: true, force: true });
+            return true;
+        }
+        return false;
+    }
+    return res.status === 0;
+}
+/**
+ * Remove a quarantined tree without crossing a nested mount point (including
+ * leftover quarantines created before mount-aware recovery) and without
+ * blocking job startup past `deadlineMs` (setup-soldr#755).
+ */
+function removeQuarantineTree(dir, mounts, now, deadlineMs, removePath = removePathBounded) {
+    const resolved = realOrResolved(dir);
+    if (mounts.includes(resolved))
+        return false;
+    if (deadlineMs - now() <= 0)
+        return false;
+    if (hasNestedMount(resolved, mounts)) {
+        let entries;
+        try {
+            entries = fs.readdirSync(resolved);
+        }
+        catch {
+            return false;
+        }
+        for (const entry of entries) {
+            if (deadlineMs - now() <= 0)
+                return false;
+            removeQuarantineTree(path.join(resolved, entry), mounts, now, deadlineMs, removePath);
+        }
+        return false;
+    }
+    return removePath(resolved, deadlineMs - now());
+}
 /**
  * Open a session on `root`. Removes the clean marker (durably) before any
  * content is touched, so a crash from here on leaves the root marked unclean.
@@ -58807,8 +58938,13 @@ function sameJob(a, b) {
 function openPersistentSession(root, identity, opts = {}) {
     const now = opts.now ?? Date.now;
     const rename = opts.rename ?? fs.renameSync;
+    const removeBudgetMs = opts.removeBudgetMs ?? QUARANTINE_REMOVE_BUDGET_MS;
+    const removePath = opts.removePath ?? removePathBounded;
     fs.mkdirSync(root, { recursive: true });
     fs.accessSync(root, fs.constants.W_OK);
+    const resolvedRoot = realOrResolved(root);
+    const mounts = (opts.mountPoints ?? defaultMountPoints)().map((m) => path.resolve(m));
+    const rootMounts = mounts.filter((m) => isStrictDescendant(resolvedRoot, m));
     const stateDir = path.join(root, exports.STATE_DIR);
     const sessionPath = path.join(stateDir, SESSION_FILE);
     const cleanPath = path.join(root, exports.CLEAN_MARKER);
@@ -58824,6 +58960,8 @@ function openPersistentSession(root, identity, opts = {}) {
     let detail;
     const quarantined = [];
     const kept = [];
+    const removeDeadlineMs = now() + removeBudgetMs;
+    let deferredCleanup = false;
     if (wasClean) {
         outcome = entries.length === 0 ? "fresh" : "clean";
         detail = previous ? `last closed by ${previous.runner || "?"} run ${previous.runId || "?"}` : "clean marker present";
@@ -58856,36 +58994,33 @@ function openPersistentSession(root, identity, opts = {}) {
         const quarantine = path.join(stateDir, `quarantine-${now()}-${process.pid}`);
         fs.mkdirSync(quarantine, { recursive: true });
         for (const name of entries) {
-            try {
-                rename(path.join(root, name), path.join(quarantine, name));
+            if (quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept)) {
                 quarantined.push(name);
-            }
-            catch (err) {
-                // A host-managed mount point (gh-runner overlays the toolchain CAS on
-                // <root>/rustup) cannot be renamed. Its content belongs to the host,
-                // which verifies it, so keep it rather than abort the recovery and
-                // leave the stale session wedging every later job.
-                const code = err.code;
-                if (code !== "EBUSY" && code !== "EXDEV")
-                    throw err;
-                kept.push(name);
             }
         }
         fsyncDir(root);
-        fs.rmSync(quarantine, { recursive: true, force: true });
+        if (!removeQuarantineTree(quarantine, rootMounts, now, removeDeadlineMs, removePath)) {
+            deferredCleanup = true;
+        }
         if (kept.length > 0)
             detail += `; kept host mount point(s) ${kept.join(", ")}`;
     }
-    // Remove leftovers of quarantines that a crash interrupted.
+    // Remove leftovers of quarantines that a crash interrupted, respecting
+    // nested mount points and the shared wall-clock budget (setup-soldr#755).
     try {
         for (const name of fs.readdirSync(stateDir)) {
-            if (name.startsWith("quarantine-"))
-                fs.rmSync(path.join(stateDir, name), { recursive: true, force: true });
+            if (!name.startsWith("quarantine-"))
+                continue;
+            if (!removeQuarantineTree(path.join(stateDir, name), rootMounts, now, removeDeadlineMs, removePath)) {
+                deferredCleanup = true;
+            }
         }
     }
     catch {
         // stateDir may not exist yet.
     }
+    if (deferredCleanup)
+        detail += "; deferred remaining quarantine cleanup";
     const record = { schema: 1, ...identity, pid: process.pid, openedAt: new Date(now()).toISOString() };
     unlinkDurable(cleanPath);
     unlinkDurable(bootMarkerPath);
