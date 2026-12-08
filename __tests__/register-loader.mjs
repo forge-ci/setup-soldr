@@ -24,6 +24,7 @@ for (const key of Object.keys(process.env)) {
 }
 delete process.env["SOLDR_DOWNLOAD_MIRROR"];
 delete process.env["SOLDR_DOWNLOAD_MIRROR_STRICT"];
+delete process.env["SOLDR_EXTRACT_CACHE_DIR"];
 delete process.env["SOLDR_TOOLCHAIN_LOWER"];
 
 // setup-soldr#647: give every test process its own temp root and remove it
