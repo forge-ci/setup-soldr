@@ -58527,6 +58527,7 @@ exports.choosePersistentRoot = choosePersistentRoot;
 exports.writeFileAtomic = writeFileAtomic;
 exports.syncFilesystem = syncFilesystem;
 exports.sessionIdentity = sessionIdentity;
+exports.runnerSlot = runnerSlot;
 exports.parseMountInfo = parseMountInfo;
 exports.openPersistentSession = openPersistentSession;
 exports.closePersistentSession = closePersistentSession;
@@ -58822,6 +58823,16 @@ function rootEntries(root) {
 function sameJob(a, b) {
     return Boolean(a.runId) && a.runner === b.runner && a.runId === b.runId && a.runAttempt === b.runAttempt && a.job === b.job;
 }
+/**
+ * Normalize ephemeral JIT runner names (`<slot>-jit-<hex>`) to their owning
+ * runner slot (`<slot>`). A JIT slot runs strictly one container at a time, so
+ * a new JIT runner on the same slot cannot race with an earlier JIT container
+ * from that slot; its unclosed session must be recovered immediately instead of
+ * wedging the slot as "busy" for STALE_SESSION_MS (setup-soldr#758).
+ */
+function runnerSlot(runner) {
+    return runner.replace(/-jit-[0-9a-f]+$/i, "");
+}
 const QUARANTINE_REMOVE_BUDGET_MS = 10_000;
 /** Parse mount points from Linux `/proc/self/mountinfo` (empty on non-Linux). */
 function parseMountInfo(content) {
@@ -58998,7 +59009,7 @@ function openPersistentSession(root, identity, opts = {}) {
         !sessionClosed &&
         previous.runner &&
         identity.runner &&
-        previous.runner !== identity.runner &&
+        runnerSlot(previous.runner) !== runnerSlot(identity.runner) &&
         now() - Date.parse(previous.openedAt) < STALE_SESSION_MS) {
         return { outcome: "busy", detail: `open session held by runner ${previous.runner} run ${previous.runId}`, quarantined };
     }

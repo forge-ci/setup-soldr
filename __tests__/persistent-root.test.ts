@@ -28,6 +28,7 @@ import {
   readLedgerHistory,
   remoteCacheBypassed,
   resetPersistentRootLogForTest,
+  runnerSlot,
   slotRoot,
   storeFromDescriptor,
   writeFileAtomic,
@@ -413,6 +414,39 @@ test("a root another runner holds open is left alone; a stale one is recovered",
   assert.ok(fs.existsSync(path.join(root, "cargo")));
   now += 8 * 3600 * 1000;
   assert.equal(openPersistentSession(root, identity("dell-1", "3"), { now: () => now }).outcome, "recovered");
+});
+
+test("same-slot JIT runner recovers an unclosed predecessor immediately instead of wedging busy (#758)", () => {
+  assert.equal(
+    runnerSlot("dell-jw22zc3-dyn-forge-ci-10-jit-3fa5571774505384"),
+    "dell-jw22zc3-dyn-forge-ci-10",
+  );
+  assert.equal(runnerSlot("dell-1"), "dell-1");
+
+  const root = mkTmp();
+  const now = Date.parse("2026-12-09T05:00:00Z");
+  openPersistentSession(root, identity("dell-jw22zc3-dyn-forge-ci-10-jit-3fa5571774505384", "100"), {
+    now: () => now,
+  });
+  fs.mkdirSync(path.join(root, "cargo"));
+
+  // A different JIT slot sharing the root still sees it as busy.
+  const otherSlot = openPersistentSession(
+    root,
+    identity("dell-jw22zc3-dyn-forge-ci-11-jit-aaaaaaaaaaaaaaaa", "101"),
+    { now: () => now + 60_000 },
+  );
+  assert.equal(otherSlot.outcome, "busy");
+  assert.ok(fs.existsSync(path.join(root, "cargo")));
+
+  // A successor JIT container on the exact same slot recovers immediately.
+  const sameSlot = openPersistentSession(
+    root,
+    identity("dell-jw22zc3-dyn-forge-ci-10-jit-bd81b1ffc36fe7ea", "102"),
+    { now: () => now + 60_000 },
+  );
+  assert.equal(sameSlot.outcome, "recovered");
+  assert.ok(!fs.existsSync(path.join(root, "cargo")));
 });
 
 test("preparePersistentRoot degrades to the Actions cache when the root is busy", () => {
