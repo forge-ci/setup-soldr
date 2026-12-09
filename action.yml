@@ -127,6 +127,38 @@ inputs:
       merge queue run, when the fleet tier is enabled. Use off to restore only.
     required: false
     default: "auto"
+  snapshot-remote:
+    description: >
+      Optional Git-DAG cache snapshot remote URL (`http://`, `https://`, or
+      `file://`) passed to `soldr cache snapshot restore|capture --remote <url>`
+      (forge-ci/soldr#4708, #4717, #4259). When empty, automatically discovers
+      `FORGE_SNAPSHOT_REMOTE` (or `FORGE_SNAPSHOT_DIR` as `file://<dir>`, or
+      `SOLDR_SNAPSHOT_REMOTE`) on forge-ci nodes (`FORGE_CACHE_MODE=node` or
+      `FORGE_NODE_CACHE=1`). Stays inert on GitHub-hosted runners unless set
+      explicitly. Pass credentials via `SOLDR_SNAPSHOT_REMOTE_TOKEN` in the job
+      environment.
+    required: false
+    default: ""
+  snapshot-restore:
+    description: >
+      auto | true | false. Controls pre-build `soldr cache snapshot restore
+      --remote <url> --json`. With "auto" (default), runs whenever
+      `snapshot-remote` is set or auto-discovered on a forge-ci node. A hit
+      hydrates the embedded compiler store and short-circuits legacy
+      build-cache archive restores; misses and unreachable remotes never fail
+      the job and fall back cleanly to legacy cache tiers.
+    required: false
+    default: "auto"
+  snapshot-capture:
+    description: >
+      auto | true | false. Controls post-build `soldr cache snapshot capture
+      --remote <url> --json`. With "auto" (default), captures only after a
+      successful build on `main`, the repository's default branch, or a
+      `canary` branch when a snapshot remote is configured and the runner has
+      write access — skipping pull requests, fork PRs, feature branches, and
+      read-only runners without failing the job.
+    required: false
+    default: "auto"
   s3-endpoint:
     description: S3 endpoint host, e.g. nyc3.digitaloceanspaces.com. Required with s3-bucket.
     required: false
@@ -1190,6 +1222,16 @@ outputs:
     description: Effective setup-soldr Rust build cache mode.
   build-cache-restore-status:
     description: Diagnostic restore status for the Soldr-owned zccache compilation cache.
+  snapshot-remote:
+    description: Effective Git-DAG snapshot remote URL (credentials redacted), or empty when inactive.
+  snapshot-restore-status:
+    description: Diagnostic status for pre-build Git-DAG snapshot restore (hit, miss, skipped, error, or disabled).
+  snapshot-restore-hit:
+    description: '"true" when `soldr cache snapshot restore --remote <url> --json` hydrated a snapshot, "false" otherwise.'
+  snapshot-restore-key:
+    description: Restored Git-DAG snapshot key_id on hit, or empty.
+  snapshot-restore-json:
+    description: Structured JSON telemetry for the pre-build Git-DAG snapshot restore phase.
   target-cache-hit:
     description: >
       Whether the action restored the zccache-owned Rust artifact cache state. "true"

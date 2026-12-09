@@ -59967,6 +59967,9 @@ function readRawInputs(env) {
         scope: get("scope"),
         downloadMirror: get("download-mirror"),
         zstdLevel: get("zstd-level"),
+        snapshotRemote: get("snapshot-remote"),
+        snapshotRestore: get("snapshot-restore"),
+        snapshotCapture: get("snapshot-capture"),
     };
 }
 
@@ -61358,6 +61361,679 @@ async function shutdownCacheDaemons(opts) {
     }
     failIfRequired(fallback.failure ??
         (failures.length > 0 ? failures.join("; ") : "no cache daemon shutdown path succeeded"));
+}
+
+
+/***/ }),
+
+/***/ 34430:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.SNAPSHOT_KEY_PREFIX = void 0;
+exports.isForgeNodeEnv = isForgeNodeEnv;
+exports.parseSnapshotMode = parseSnapshotMode;
+exports.redactSnapshotRemoteUrl = redactSnapshotRemoteUrl;
+exports.resolveSnapshotRemoteConfig = resolveSnapshotRemoteConfig;
+exports.buildSnapshotRestoreArgv = buildSnapshotRestoreArgv;
+exports.buildSnapshotCaptureArgv = buildSnapshotCaptureArgv;
+exports.isSnapshotHit = isSnapshotHit;
+exports.planPostSnapshotLegacyLayers = planPostSnapshotLegacyLayers;
+exports.runSnapshotRemoteRestore = runSnapshotRemoteRestore;
+exports.decideSnapshotCapture = decideSnapshotCapture;
+exports.runSnapshotRemoteCapture = runSnapshotRemoteCapture;
+/**
+ * Git-DAG cache snapshot remote integration (`soldr cache snapshot restore|capture --remote <url> --json`).
+ *
+ * Coordinates with forge-ci/soldr#4708 / #4717 / #4259:
+ * - Forge-CI-first auto-discovery: on forge-ci nodes (`FORGE_CACHE_MODE=node` or
+ *   `FORGE_NODE_CACHE=1`), automatically discovers `FORGE_SNAPSHOT_REMOTE` (or
+ *   `FORGE_SNAPSHOT_DIR` as `file://<dir>`, or `SOLDR_SNAPSHOT_REMOTE`).
+ * - Hosted-runner / fork-PR fallback: stays inert unless explicitly configured,
+ *   and any remote miss, unreachable mirror, or transient capture error is
+ *   non-fatal so builds fall back cleanly to legacy cache tiers.
+ * - Warm hit short-circuiting: when pre-build snapshot restore hydrates the
+ *   embedded compiler store, legacy build-cache tiers (fleet, S3, Actions) are
+ *   skipped to avoid redundant multi-archive roundtrips.
+ */
+const node_child_process_1 = __nccwpck_require__(31421);
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+/** Prefix placed on `build-cache` matchedKey when a snapshot restore satisfied it. */
+exports.SNAPSHOT_KEY_PREFIX = "snapshot:";
+const DEFAULT_TIMEOUT_MS = 120_000;
+const defaultLog = (message) => console.log(message);
+function isTruthyFlag(raw) {
+    const value = (raw ?? "").trim().toLowerCase();
+    return value === "1" || value === "true" || value === "yes" || value === "on";
+}
+function isFalsyFlag(raw) {
+    const value = (raw ?? "").trim().toLowerCase();
+    return value === "0" || value === "false" || value === "no" || value === "off";
+}
+/** True when the runner advertises forge-ci node cache mode. */
+function isForgeNodeEnv(env = process.env) {
+    const mode = (env["FORGE_CACHE_MODE"] ?? "").trim().toLowerCase();
+    if (mode === "node")
+        return true;
+    if (mode === "hosted" || mode === "off" || mode === "none")
+        return false;
+    return env["FORGE_NODE_CACHE"] === "1";
+}
+function isExplicitHostedEnv(env) {
+    const mode = (env["FORGE_CACHE_MODE"] ?? "").trim().toLowerCase();
+    return mode === "hosted" || mode === "off" || mode === "none";
+}
+/** Parse `snapshot-restore` / `snapshot-capture` mode (`auto | true | false`). */
+function parseSnapshotMode(raw, inputName, defaultMode = "auto") {
+    const value = (raw ?? "").trim().toLowerCase();
+    if (!value)
+        return defaultMode;
+    if (value === "auto")
+        return "auto";
+    if (["1", "true", "yes", "on"].includes(value))
+        return "true";
+    if (["0", "false", "no", "off"].includes(value))
+        return "false";
+    throw new Error(`${inputName} must be one of auto, true, false (got '${raw}')`);
+}
+/** Mask embedded `user:pass@` credentials in HTTP(S) snapshot remote URLs. */
+function redactSnapshotRemoteUrl(remoteUrl) {
+    const trimmed = remoteUrl.trim();
+    if (!trimmed || trimmed.startsWith("file://"))
+        return trimmed;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.username || parsed.password) {
+            return `${parsed.protocol}//***@${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
+        }
+        return trimmed;
+    }
+    catch {
+        return trimmed.replace(/\/\/[^/@]+@/, "//***@");
+    }
+}
+function parseFileRemotePath(remoteUrl) {
+    if (!remoteUrl.startsWith("file://"))
+        return null;
+    const rest = remoteUrl.slice("file://".length);
+    const trimmed = rest.startsWith("localhost/") ? rest.slice("localhost".length) : rest;
+    return trimmed.length > 0 ? trimmed : null;
+}
+function validateSnapshotRemoteUrl(raw) {
+    const trimmed = raw.trim();
+    if (!trimmed)
+        return "empty remote URL";
+    if (trimmed.startsWith("file://")) {
+        return parseFileRemotePath(trimmed) ? null : `empty file:// remote URL: ${trimmed}`;
+    }
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        try {
+            const parsed = new URL(trimmed);
+            if (!parsed.hostname)
+                return `snapshot remote URL missing host: ${redactSnapshotRemoteUrl(trimmed)}`;
+            return null;
+        }
+        catch {
+            return `invalid snapshot remote URL: ${redactSnapshotRemoteUrl(trimmed)}`;
+        }
+    }
+    return `unsupported snapshot remote URL scheme (expected http://, https://, or file://): ${redactSnapshotRemoteUrl(trimmed)}`;
+}
+/** Resolve snapshot remote URL and restore/capture modes using forge-ci-first precedence. */
+function resolveSnapshotRemoteConfig(opts) {
+    const env = opts.env ?? process.env;
+    const warn = opts.warn ?? defaultLog;
+    const token = (env["SOLDR_SNAPSHOT_REMOTE_TOKEN"] ?? "").trim();
+    let restoreMode = "auto";
+    try {
+        restoreMode = parseSnapshotMode(opts.snapshotRestore, "snapshot-restore", "auto");
+    }
+    catch (error) {
+        warn(`snapshot-remote: ${error instanceof Error ? error.message : String(error)}; defaulting to auto`);
+    }
+    let captureMode = "auto";
+    try {
+        captureMode = parseSnapshotMode(opts.snapshotCapture, "snapshot-capture", "auto");
+    }
+    catch (error) {
+        warn(`snapshot-remote: ${error instanceof Error ? error.message : String(error)}; defaulting to auto`);
+    }
+    const forgeNode = isForgeNodeEnv(env);
+    const explicitInput = (opts.snapshotRemote ?? "").trim();
+    let candidateUrl = "";
+    let source = "none";
+    if (explicitInput) {
+        candidateUrl = explicitInput;
+        source = "input";
+    }
+    else if (forgeNode) {
+        const forgeUrl = (env["FORGE_SNAPSHOT_REMOTE"] ?? "").trim();
+        const forgeDir = (env["FORGE_SNAPSHOT_DIR"] ?? "").trim();
+        const soldrUrl = (env["SOLDR_SNAPSHOT_REMOTE"] ?? "").trim();
+        if (forgeUrl) {
+            candidateUrl = forgeUrl;
+            source = "forge-env";
+        }
+        else if (forgeDir && path.isAbsolute(forgeDir)) {
+            candidateUrl = `file://${forgeDir}`;
+            source = "forge-env";
+        }
+        else if (soldrUrl) {
+            candidateUrl = soldrUrl;
+            source = "soldr-env";
+        }
+    }
+    else if ((restoreMode === "true" || captureMode === "true") && !isExplicitHostedEnv(env)) {
+        const forgeUrl = (env["FORGE_SNAPSHOT_REMOTE"] ?? "").trim();
+        const soldrUrl = (env["SOLDR_SNAPSHOT_REMOTE"] ?? "").trim();
+        if (forgeUrl) {
+            candidateUrl = forgeUrl;
+            source = "forge-env";
+        }
+        else if (soldrUrl) {
+            candidateUrl = soldrUrl;
+            source = "soldr-env";
+        }
+    }
+    let remoteUrl = "";
+    if (candidateUrl) {
+        const invalid = validateSnapshotRemoteUrl(candidateUrl);
+        if (invalid) {
+            warn(`snapshot-remote: ignoring invalid remote URL (${invalid})`);
+            source = "none";
+        }
+        else {
+            remoteUrl = candidateUrl;
+        }
+    }
+    const redactedUrl = redactSnapshotRemoteUrl(remoteUrl);
+    let restoreEnabled = false;
+    let disabledReason = "";
+    if (!opts.cacheEnabled) {
+        disabledReason = "cache=false";
+    }
+    else if (!opts.soldrEnabled) {
+        disabledReason = "enable=false";
+    }
+    else if (restoreMode === "false") {
+        disabledReason = "snapshot-restore=false";
+    }
+    else if (!remoteUrl) {
+        disabledReason = isExplicitHostedEnv(env)
+            ? "hosted runner fallback (no snapshot remote configured)"
+            : "no snapshot remote configured";
+    }
+    else if (restoreMode === "true" || source === "input" || forgeNode) {
+        restoreEnabled = true;
+    }
+    else {
+        disabledReason = "hosted runner fallback (snapshot-restore=auto without forge-ci node env)";
+    }
+    return {
+        remoteUrl,
+        redactedUrl,
+        source,
+        restoreMode,
+        captureMode,
+        restoreEnabled,
+        disabledReason,
+        token,
+    };
+}
+/** Exact CLI argv for pre-build snapshot restore. */
+function buildSnapshotRestoreArgv(remoteUrl) {
+    return ["cache", "snapshot", "restore", "--remote", remoteUrl, "--json"];
+}
+/** Exact CLI argv for post-build snapshot capture. */
+function buildSnapshotCaptureArgv(remoteUrl) {
+    return ["cache", "snapshot", "capture", "--remote", remoteUrl, "--json"];
+}
+/** True when a build-cache matchedKey was satisfied by a Git-DAG snapshot restore. */
+function isSnapshotHit(matchedKey) {
+    return matchedKey.startsWith(exports.SNAPSHOT_KEY_PREFIX);
+}
+/**
+ * Decide which legacy build-cache tiers still need to run after pre-build
+ * snapshot restore completes. A snapshot hit already hydrated the embedded
+ * compiler store, so legacy multi-archive tiers are short-circuited.
+ */
+function planPostSnapshotLegacyLayers(snapshotHit, layers) {
+    if (snapshotHit) {
+        return {
+            shortCircuited: true,
+            runFleetBuildCache: false,
+            runS3BuildCache: false,
+            runActionsBuildCache: false,
+        };
+    }
+    return {
+        shortCircuited: false,
+        runFleetBuildCache: layers.fleetCache,
+        runS3BuildCache: layers.s3Cache,
+        runActionsBuildCache: layers.actionsBuildCache,
+    };
+}
+function defaultExecSoldr(soldrPath, argv, options) {
+    return new Promise((resolve) => {
+        (0, node_child_process_1.execFile)(soldrPath, argv, {
+            cwd: options.cwd,
+            env: options.env,
+            timeout: options.timeoutMs,
+            maxBuffer: 16 * 1024 * 1024,
+            windowsHide: true,
+        }, (error, stdout, stderr) => {
+            if (!error) {
+                resolve({ exitCode: 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") });
+                return;
+            }
+            const errObj = error;
+            const exitCode = typeof errObj.code === "number" ? errObj.code : 1;
+            const stderrText = String(stderr ?? "").trim() || error.message;
+            resolve({ exitCode, stdout: String(stdout ?? ""), stderr: stderrText });
+        });
+    });
+}
+function parseJsonObject(stdout) {
+    const trimmed = stdout.trim();
+    if (!trimmed)
+        return null;
+    try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            return parsed;
+        }
+    }
+    catch {
+        // Fall through to scan trailing lines when soldr logs precede JSON.
+    }
+    const lines = trimmed.split(/\r?\n/);
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+        const line = lines[i].trim();
+        if (!line.startsWith("{") || !line.endsWith("}"))
+            continue;
+        try {
+            const parsed = JSON.parse(line);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                return parsed;
+            }
+        }
+        catch {
+            // Keep scanning.
+        }
+    }
+    return null;
+}
+function asString(value) {
+    return typeof value === "string" ? value : "";
+}
+function asNumber(value, fallback = 0) {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+function asNullableNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function childEnvWithToken(env, setSecret) {
+    const token = (env["SOLDR_SNAPSHOT_REMOTE_TOKEN"] ?? "").trim();
+    if (token) {
+        setSecret?.(token);
+    }
+    return token ? { ...env, SOLDR_SNAPSHOT_REMOTE_TOKEN: token } : { ...env };
+}
+/**
+ * Invoke `soldr cache snapshot restore --remote <url> --json`.
+ * Never throws: misses, unreachable remotes, or older soldr binaries return a
+ * structured non-fatal result so legacy cache tiers can run as fallback.
+ */
+async function runSnapshotRemoteRestore(opts) {
+    const env = opts.env ?? process.env;
+    const log = opts.log ?? defaultLog;
+    const warn = opts.warn ?? log;
+    const execSoldr = opts.execSoldr ?? defaultExecSoldr;
+    const redactedUrl = redactSnapshotRemoteUrl(opts.remoteUrl);
+    const startedMs = Date.now();
+    const makeFailure = (reason, elapsedMs) => ({
+        attempted: true,
+        hit: false,
+        status: "error",
+        remoteUrl: redactedUrl,
+        keyId: "",
+        matchedKey: "",
+        compatKey: "",
+        matchKind: "",
+        ancestorDistance: null,
+        zccacheSeed: "",
+        filesMaterialized: 0,
+        filesReflinked: 0,
+        filesCopied: 0,
+        elapsedMs,
+        degraded: true,
+        reason,
+    });
+    const argv = buildSnapshotRestoreArgv(opts.remoteUrl);
+    const childEnv = childEnvWithToken(env, opts.setSecret);
+    let execResult;
+    try {
+        execResult = await execSoldr(opts.soldrPath, argv, {
+            cwd: opts.workspace,
+            env: childEnv,
+            timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        });
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const elapsedMs = Date.now() - startedMs;
+        warn(`snapshot-remote: restore failed (${message}); continuing with legacy cache fallback`);
+        return makeFailure(message, elapsedMs);
+    }
+    const elapsedMs = Date.now() - startedMs;
+    if (execResult.exitCode !== 0) {
+        const detail = execResult.stderr.trim() || execResult.stdout.trim() || `exit ${execResult.exitCode}`;
+        const reason = `soldr cache snapshot restore exited ${execResult.exitCode}: ${detail}`;
+        warn(`snapshot-remote: restore error (${reason}); continuing with legacy cache fallback`);
+        return makeFailure(reason, elapsedMs);
+    }
+    const payload = parseJsonObject(execResult.stdout);
+    if (!payload) {
+        const reason = "soldr cache snapshot restore returned unreadable JSON";
+        warn(`snapshot-remote: ${reason}; continuing with legacy cache fallback`);
+        return makeFailure(reason, elapsedMs);
+    }
+    const keyId = asString(payload["key_id"]);
+    const compatKey = asString(payload["compat_key"]);
+    const matchKind = asString(payload["match_kind"]);
+    const ancestorDistance = asNullableNumber(payload["ancestor_distance"]);
+    const zccacheSeed = asString(payload["zccache_seed"]);
+    const filesMaterialized = asNumber(payload["files_materialized"]);
+    const filesReflinked = asNumber(payload["files_reflinked"]);
+    const filesCopied = asNumber(payload["files_copied"]);
+    const reportedElapsedMs = asNumber(payload["elapsed_ms"], elapsedMs);
+    const hit = keyId.length > 0 && zccacheSeed !== "miss";
+    if (!hit) {
+        log(`snapshot-remote: miss from ${redactedUrl} (compat=${compatKey || "unknown"}, elapsed=${reportedElapsedMs}ms)`);
+        return {
+            attempted: true,
+            hit: false,
+            status: "miss",
+            remoteUrl: redactedUrl,
+            keyId: "",
+            matchedKey: "",
+            compatKey,
+            matchKind,
+            ancestorDistance,
+            zccacheSeed: zccacheSeed || "miss",
+            filesMaterialized,
+            filesReflinked,
+            filesCopied,
+            elapsedMs: reportedElapsedMs,
+            degraded: false,
+            reason: "no compatible remote snapshot",
+        };
+    }
+    const matchedKey = `${exports.SNAPSHOT_KEY_PREFIX}${keyId}`;
+    log(`snapshot-remote: hit key=${keyId} match=${matchKind || "remote"} ` +
+        `distance=${ancestorDistance ?? 0} files=${filesMaterialized} ` +
+        `reflinked=${filesReflinked} copied=${filesCopied} elapsed=${reportedElapsedMs}ms`);
+    return {
+        attempted: true,
+        hit: true,
+        status: "hit",
+        remoteUrl: redactedUrl,
+        keyId,
+        matchedKey,
+        compatKey,
+        matchKind,
+        ancestorDistance,
+        zccacheSeed,
+        filesMaterialized,
+        filesReflinked,
+        filesCopied,
+        elapsedMs: reportedElapsedMs,
+        degraded: false,
+        reason: `restored ${keyId}`,
+    };
+}
+function readEventMetadata(eventPath) {
+    if (!eventPath)
+        return { isForkPr: false };
+    try {
+        const raw = JSON.parse(fs.readFileSync(eventPath, "utf8"));
+        const defaultBranch = typeof raw.repository?.default_branch === "string" && raw.repository.default_branch
+            ? raw.repository.default_branch
+            : undefined;
+        const pr = raw.pull_request;
+        const headFull = typeof pr?.head?.repo?.full_name === "string" ? pr.head.repo.full_name : "";
+        const baseFull = typeof pr?.base?.repo?.full_name === "string"
+            ? pr.base.repo.full_name
+            : (typeof raw.repository?.full_name === "string" ? raw.repository.full_name : "");
+        const isForkPr = pr?.head?.repo?.fork === true || Boolean(headFull && baseFull && headFull !== baseFull);
+        return { defaultBranch, isForkPr };
+    }
+    catch {
+        return { isForkPr: false };
+    }
+}
+function isWritableFileRemote(remoteUrl) {
+    const dir = parseFileRemotePath(remoteUrl);
+    if (!dir)
+        return true;
+    let probe = dir;
+    while (probe && probe !== path.dirname(probe)) {
+        if (fs.existsSync(probe)) {
+            try {
+                fs.accessSync(probe, fs.constants.W_OK);
+                return true;
+            }
+            catch {
+                return false;
+            }
+        }
+        probe = path.dirname(probe);
+    }
+    return false;
+}
+function isMainOrCanaryRef(ref, refName, defaultBranch) {
+    const branch = ref.startsWith("refs/heads/")
+        ? ref.slice("refs/heads/".length)
+        : (!ref && refName ? refName : "");
+    if (!branch)
+        return false;
+    if (branch === "main")
+        return true;
+    if (defaultBranch && branch === defaultBranch)
+        return true;
+    return branch === "canary" || branch.startsWith("canary/") || branch.startsWith("canary-");
+}
+/**
+ * Pure gating decision for post-build `soldr cache snapshot capture --remote <url> --json`.
+ * In `auto` mode, captures only on `main`/default/canary branches when the build
+ * succeeded and the runner has write access — never failing fork or hosted PRs.
+ */
+function decideSnapshotCapture(opts) {
+    const env = opts.env ?? process.env;
+    if (!opts.cacheEnabled || !opts.soldrEnabled) {
+        return { capture: false, mode: opts.mode, reason: "cache or soldr disabled" };
+    }
+    if (!opts.remoteUrl.trim()) {
+        return { capture: false, mode: opts.mode, reason: "no snapshot remote configured" };
+    }
+    if (opts.mode === "false") {
+        return { capture: false, mode: opts.mode, reason: "snapshot-capture=false" };
+    }
+    if (!opts.jobSucceeded) {
+        return { capture: false, mode: opts.mode, reason: "job did not succeed" };
+    }
+    if (isTruthyFlag(env["FORGE_SNAPSHOT_READONLY"]) ||
+        isTruthyFlag(env["SOLDR_SNAPSHOT_READONLY"]) ||
+        isFalsyFlag(env["FORGE_CACHE_WRITE"])) {
+        return { capture: false, mode: opts.mode, reason: "runner is read-only for snapshot remote" };
+    }
+    if (opts.remoteUrl.startsWith("file://") && !isWritableFileRemote(opts.remoteUrl)) {
+        return { capture: false, mode: opts.mode, reason: "file:// snapshot remote is read-only" };
+    }
+    if (opts.mode === "true") {
+        return { capture: true, mode: opts.mode, reason: "snapshot-capture=true" };
+    }
+    // `auto` mode: respect explicit save-cache / save-cache-remote opt-outs.
+    if (isFalsyFlag(env["INPUT_SAVE-CACHE"]) || isFalsyFlag(env["INPUT_SAVE_CACHE"])) {
+        return { capture: false, mode: opts.mode, reason: "save-cache=false (snapshot-capture=auto)" };
+    }
+    if (isFalsyFlag(env["INPUT_SAVE-CACHE-REMOTE"]) || isFalsyFlag(env["INPUT_SAVE_CACHE_REMOTE"])) {
+        return { capture: false, mode: opts.mode, reason: "save-cache-remote=false (snapshot-capture=auto)" };
+    }
+    const eventName = (env["GITHUB_EVENT_NAME"] ?? "").trim();
+    const meta = readEventMetadata(env["GITHUB_EVENT_PATH"]);
+    const isForkPr = opts.isForkPr ?? meta.isForkPr;
+    if (isForkPr) {
+        return { capture: false, mode: opts.mode, reason: "fork pull request (snapshot-capture=auto)" };
+    }
+    if (eventName === "pull_request" || eventName === "pull_request_target") {
+        return { capture: false, mode: opts.mode, reason: `${eventName} event (snapshot-capture=auto)` };
+    }
+    const ref = (env["GITHUB_REF"] ?? "").trim();
+    const refName = (env["GITHUB_REF_NAME"] ?? "").trim();
+    const defaultBranch = opts.defaultBranch ?? meta.defaultBranch;
+    if (!isMainOrCanaryRef(ref, refName, defaultBranch)) {
+        return {
+            capture: false,
+            mode: opts.mode,
+            reason: `ref ${ref || refName || "(unknown)"} is not main/default/canary (snapshot-capture=auto)`,
+        };
+    }
+    if (!opts.remoteUrl.startsWith("file://")) {
+        const hasWriteAccess = isForgeNodeEnv(env) || Boolean((env["SOLDR_SNAPSHOT_REMOTE_TOKEN"] ?? "").trim());
+        if (!hasWriteAccess) {
+            return {
+                capture: false,
+                mode: opts.mode,
+                reason: "no write access (neither forge-ci node nor SOLDR_SNAPSHOT_REMOTE_TOKEN set)",
+            };
+        }
+    }
+    return {
+        capture: true,
+        mode: opts.mode,
+        reason: `eligible ref ${ref || refName} (${eventName || "push"}, snapshot-capture=auto)`,
+    };
+}
+/**
+ * Invoke `soldr cache snapshot capture --remote <url> --json`.
+ * Never throws: transient errors, read-only HTTP 401/403, or older soldr
+ * binaries degrade to a warning and leave the job green.
+ */
+async function runSnapshotRemoteCapture(opts) {
+    const env = opts.env ?? process.env;
+    const log = opts.log ?? defaultLog;
+    const warn = opts.warn ?? log;
+    const execSoldr = opts.execSoldr ?? defaultExecSoldr;
+    const redactedUrl = redactSnapshotRemoteUrl(opts.remoteUrl);
+    const startedMs = Date.now();
+    const makeFailure = (reason, elapsedMs) => ({
+        attempted: true,
+        captured: false,
+        status: "error",
+        remoteUrl: redactedUrl,
+        publishedUrl: "",
+        keyId: "",
+        compatKey: "",
+        archiveBytes: null,
+        baseBytes: null,
+        zccacheEntries: null,
+        zccacheOutputs: null,
+        elapsedMs,
+        degraded: true,
+        reason,
+    });
+    const argv = buildSnapshotCaptureArgv(opts.remoteUrl);
+    const childEnv = childEnvWithToken(env, opts.setSecret);
+    let execResult;
+    try {
+        execResult = await execSoldr(opts.soldrPath, argv, {
+            cwd: opts.workspace,
+            env: childEnv,
+            timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        });
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const elapsedMs = Date.now() - startedMs;
+        warn(`snapshot-remote: capture failed (${message}); ignoring (non-fatal)`);
+        return makeFailure(message, elapsedMs);
+    }
+    const elapsedMs = Date.now() - startedMs;
+    if (execResult.exitCode !== 0) {
+        const detail = execResult.stderr.trim() || execResult.stdout.trim() || `exit ${execResult.exitCode}`;
+        const reason = `soldr cache snapshot capture exited ${execResult.exitCode}: ${detail}`;
+        warn(`snapshot-remote: capture error (${reason}); ignoring (non-fatal)`);
+        return makeFailure(reason, elapsedMs);
+    }
+    const payload = parseJsonObject(execResult.stdout);
+    if (!payload) {
+        const reason = "soldr cache snapshot capture returned unreadable JSON";
+        warn(`snapshot-remote: ${reason}; ignoring (non-fatal)`);
+        return makeFailure(reason, elapsedMs);
+    }
+    const keyId = asString(payload["key_id"]);
+    const compatKey = asString(payload["compat_key"]);
+    const publishedUrl = redactSnapshotRemoteUrl(asString(payload["remote_url"]));
+    const archiveBytes = asNullableNumber(payload["archive_bytes"]);
+    const baseBytes = asNullableNumber(payload["base_bytes"]);
+    const zccacheEntries = asNullableNumber(payload["zccache_entries"]);
+    const zccacheOutputs = asNullableNumber(payload["zccache_outputs"]);
+    const reportedElapsedMs = asNumber(payload["elapsed_ms"], elapsedMs);
+    log(`snapshot-remote: captured key=${keyId || "unknown"} archive_bytes=${archiveBytes ?? 0} ` +
+        `entries=${zccacheEntries ?? 0} outputs=${zccacheOutputs ?? 0} elapsed=${reportedElapsedMs}ms`);
+    return {
+        attempted: true,
+        captured: true,
+        status: "captured",
+        remoteUrl: redactedUrl,
+        publishedUrl,
+        keyId,
+        compatKey,
+        archiveBytes,
+        baseBytes,
+        zccacheEntries,
+        zccacheOutputs,
+        elapsedMs: reportedElapsedMs,
+        degraded: false,
+        reason: keyId ? `captured ${keyId}` : "captured",
+    };
 }
 
 
@@ -65772,6 +66448,7 @@ const failed_job_save_js_1 = __nccwpck_require__(48188);
 const fleet_cache_js_1 = __nccwpck_require__(31544);
 const fleet_restore_hook_js_1 = __nccwpck_require__(70430);
 const fleet_cache_phase_js_1 = __nccwpck_require__(24002);
+const snapshot_remote_js_1 = __nccwpck_require__(34430);
 /**
  * Whether the post step should hash and snapshot workspace source mtimes into
  * the build-cache directory (#752). On a persistent root the build-cache is
@@ -67231,6 +67908,80 @@ async function runPost() {
         }
         catch (err) {
             log(`fleet-cache: publish failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    // Git-DAG snapshot remote capture (forge-ci/soldr#4708/#4717/#4259):
+    // Captures post-build only on main/default/canary when remote is configured,
+    // build succeeded, and runner has write access. Always non-fatal on transient
+    // failure or read-only runners.
+    const snapshotStateRaw = core.getState("snapshotRemote");
+    let snapshotRemoteUrl = "";
+    let snapshotCaptureMode = "auto";
+    if (snapshotStateRaw) {
+        try {
+            const parsed = JSON.parse(snapshotStateRaw);
+            if (typeof parsed.remoteUrl === "string")
+                snapshotRemoteUrl = parsed.remoteUrl;
+            if (parsed.captureMode === "auto" || parsed.captureMode === "true" || parsed.captureMode === "false") {
+                snapshotCaptureMode = parsed.captureMode;
+            }
+        }
+        catch {
+            log("snapshot-remote: unreadable saved state; re-resolving config");
+        }
+    }
+    const snapshotCacheEnabled = restoreState.buildCacheEnabled &&
+        !["0", "false", "no", "off"].includes(rawInputs.cache.trim().toLowerCase());
+    if (!snapshotRemoteUrl) {
+        const fallbackCfg = (0, snapshot_remote_js_1.resolveSnapshotRemoteConfig)({
+            snapshotRemote: rawInputs.snapshotRemote,
+            snapshotRestore: rawInputs.snapshotRestore,
+            snapshotCapture: rawInputs.snapshotCapture,
+            cacheEnabled: snapshotCacheEnabled,
+            soldrEnabled: result.enabled,
+            env: process.env,
+            warn: (m) => log(m),
+        });
+        snapshotRemoteUrl = fallbackCfg.remoteUrl;
+        snapshotCaptureMode = fallbackCfg.captureMode;
+    }
+    if (snapshotRemoteUrl) {
+        const captureDecision = (0, snapshot_remote_js_1.decideSnapshotCapture)({
+            mode: snapshotCaptureMode,
+            remoteUrl: snapshotRemoteUrl,
+            cacheEnabled: snapshotCacheEnabled,
+            soldrEnabled: result.enabled,
+            jobSucceeded: buildOutputGate.save,
+            env: process.env,
+        });
+        if (!captureDecision.capture) {
+            log(`snapshot-remote: capture skipped: ${captureDecision.reason}`);
+        }
+        else {
+            const captureT0 = Date.now();
+            const capture = await (0, snapshot_remote_js_1.runSnapshotRemoteCapture)({
+                soldrPath: result.soldrPath,
+                remoteUrl: snapshotRemoteUrl,
+                workspace: result.workspace,
+                env: process.env,
+                setSecret: (s) => core.setSecret(s),
+                log: (m) => log(m),
+                warn: (m) => core.warning(m),
+            });
+            postCollector.record({
+                label: "snapshot-remote",
+                operation: "save",
+                status: capture.captured ? "saved" : "failed",
+                hit: false,
+                key: capture.keyId || (0, snapshot_remote_js_1.redactSnapshotRemoteUrl)(snapshotRemoteUrl),
+                matchedKey: "",
+                restoreKeys: [],
+                archiveBytes: capture.captured ? capture.archiveBytes : null,
+                inflatedBytes: capture.captured ? capture.baseBytes : null,
+                fileCount: null,
+                durationMs: Date.now() - captureT0,
+                timestamp: new Date().toISOString(),
+            });
         }
     }
     // Optional S3 remote cache: upload this run's build-cache archive under
