@@ -19,6 +19,7 @@ import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
 import { fetchToolchainJson } from "./soldr-toolchain-origins.cjs";
 import { withMirror } from "./download-mirror.js";
+import { isGitHubAssetUrl, resolvePinnedSoldrRelease } from "./pinned-soldr-release.cjs";
 import { extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
 
@@ -205,6 +206,8 @@ async function fetchRelease(
   target = "",
   preferDigest = false,
 ): Promise<Record<string, unknown>> {
+  const pinned = resolvePinnedSoldrRelease(repo, version);
+  if (pinned) return pinned;
   if (!githubToken.trim() && !preferDigest) {
     const probed = await probeReleaseWithoutApi(repo, version, target);
     if (probed) return probed;
@@ -435,7 +438,7 @@ function selectReleaseAsset(
       const url = a["browser_download_url"];
       if (typeof url !== "string") continue;
       const candidate: InstallAsset = { name, url, archiveExt: ext, source: "github-release" };
-      const digest = includeDigest ? parseAssetDigest(a["digest"]) : undefined;
+      const digest = includeDigest || !isGitHubAssetUrl(url) ? parseAssetDigest(a["digest"]) : undefined;
       if (digest) candidate.expectedSha256 = digest;
       if (exactName && name === exactName) return candidate;
       fallback ??= candidate;
@@ -1219,7 +1222,10 @@ export async function downloadReleaseAsset(opts: {
         if (viaMirror) {
           await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 });
         } else {
-          await downloadWithHeaders(url, archivePath, requestHeaders(githubToken), retry);
+          const headers = isGitHubAssetUrl(url)
+            ? requestHeaders(githubToken)
+            : { "User-Agent": "setup-soldr-action" };
+          await downloadWithHeaders(url, archivePath, headers, retry);
         }
         verifyDownloadedAsset(archivePath, asset.expectedSha256);
       }, log);
