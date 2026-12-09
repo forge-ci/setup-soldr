@@ -166,6 +166,8 @@ export interface RawInputs {
   scope: string;
   /** forge-ci/setup-soldr#717: SOLDR_DOWNLOAD_MIRROR input; "" falls back to the env var. */
   downloadMirror: string;
+  /** `zstd-level`: auto, or 1..19. */
+  zstdLevel: string;
 }
 
 /**
