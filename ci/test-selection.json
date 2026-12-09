@@ -208,6 +208,8 @@
         "src/lib/ensure-soldr.ts",
         "src/lib/extract-cache.ts",
         "src/lib/github-api.ts",
+        "src/lib/pinned-soldr-release.cjs",
+        "src/lib/pinned-soldr-release.d.cts",
         "src/lib/release-readiness.ts",
         "src/lib/soldr-*.ts",
         "src/lib/soldr-*.cjs",
