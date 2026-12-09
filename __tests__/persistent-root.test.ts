@@ -10,29 +10,41 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { spawn } from "node:child_process";
 import {
   CLEAN_MARKER,
+  PERSISTENT_FALLBACK_LOG_ENV,
+  PERSISTENT_FAIL_CLOSED_ENV,
   PERSISTENT_ROOT_ENV,
   STATE_DIR,
   appendLedgerHistory,
   choosePersistentRoot,
   closePersistentSession,
+  findAncestorWorker,
   hostedSeedPaths,
+  isWorkerAlive,
   lastMissDurationMs,
   moveSeededArchive,
   openPersistentSession,
   parseDescriptor,
   parseMountInfo,
+  parseProcStat,
   persistentLayout,
   preparePersistentRoot,
+  probeHolderLock,
   readLedgerHistory,
+  readReapedTombstone,
   remoteCacheBypassed,
   resetPersistentRootLogForTest,
+  resolveSlotName,
   runnerSlot,
+  sessionIdentity,
   slotRoot,
   storeFromDescriptor,
+  withSessionLock,
   writeFileAtomic,
   zccacheStoreCold,
+  type SessionRecord,
 } from "../src/lib/persistent-root.js";
 import {
   describeLedger,
@@ -838,4 +850,623 @@ test("post marks the root clean only when setup completed", async () => {
   assert.match(warnings.join("\n"), /left unclean/);
   closePersistentRootIfComplete(() => undefined, () => undefined, (n) => ({ persistentRoot: root, persistentMainComplete: "true" })[n] ?? "");
   assert.equal(fs.existsSync(path.join(root, CLEAN_MARKER)), true);
+});
+
+// --- #762: explicit slot identity, liveness proof, session lock, fail-closed & telemetry ---
+
+function makeProcStat(pid: number, comm: string, state: string, ppid: number, startTicks: string): string {
+  // Fields 3..22: state, ppid, pgrp..itrealvalue (17 zeros), starttime.
+  const filler = Array.from({ length: 17 }, () => "0").join(" ");
+  return `${pid} (${comm}) ${state} ${ppid} ${filler} ${startTicks} 0 0`;
+}
+
+test("#762: resolveSlotName prioritizes SETUP_SOLDR_SLOT > FORGE_SLOT_NAME > OBS_RUNNER_NAME > runnerSlot(RUNNER_NAME)", () => {
+  assert.equal(
+    resolveSlotName({
+      SETUP_SOLDR_SLOT: "slot-a",
+      FORGE_SLOT_NAME: "slot-b",
+      OBS_RUNNER_NAME: "slot-c",
+      RUNNER_NAME: "slot-d-jit-deadbeef",
+    }),
+    "slot-a",
+  );
+  assert.equal(
+    resolveSlotName({
+      SETUP_SOLDR_SLOT: "   ",
+      FORGE_SLOT_NAME: "slot-b",
+      OBS_RUNNER_NAME: "slot-c",
+      RUNNER_NAME: "slot-d-jit-deadbeef",
+    }),
+    "slot-b",
+  );
+  assert.equal(
+    resolveSlotName({
+      OBS_RUNNER_NAME: "slot-c",
+      RUNNER_NAME: "slot-d-ephemeral-ulid-01HZY",
+    }),
+    "slot-c",
+  );
+  assert.equal(
+    resolveSlotName({ RUNNER_NAME: "dell-10-jit-0123456789abcdef" }),
+    "dell-10",
+  );
+  assert.equal(resolveSlotName({}), "");
+
+  const id = sessionIdentity({
+    RUNNER_NAME: "dell-10-ephemeral-xyz",
+    OBS_RUNNER_NAME: "dell-10",
+    GITHUB_RUN_ID: "42",
+    GITHUB_RUN_ATTEMPT: "2",
+    GITHUB_JOB: "test",
+    SETUP_SOLDR_HOLDER_ID: "holder-uuid-1",
+    SETUP_SOLDR_HOLDER_LOCK: "/opt/forge/soldr/.slot-holder/holder-uuid-1.lock",
+  });
+  assert.deepEqual(id, {
+    runner: "dell-10-ephemeral-xyz",
+    runId: "42",
+    runAttempt: "2",
+    job: "test",
+    slot: "dell-10",
+    holderId: "holder-uuid-1",
+    holderLock: "/opt/forge/soldr/.slot-holder/holder-uuid-1.lock",
+  });
+});
+
+test("#762: choosePersistentRoot uses resolveSlotName for non-fixed-root slotRoot() and propagates descriptor.failClosed", () => {
+  const markerChoice = choosePersistentRoot({
+    input: "auto",
+    env: {
+      RUNNER_ENVIRONMENT: "self-hosted",
+      RUNNER_NAME: "dell-10-jit-abcdef0123456789",
+    },
+    platform: "linux",
+    arch: "x64",
+    uid: 1001,
+    descriptorPaths: ["/var/cache/obs-runner/.persistent-cache"],
+    readFile: files({ "/var/cache/obs-runner/.persistent-cache": "dell\n" }),
+  });
+  assert.equal(
+    markerChoice.root,
+    path.join("/var/cache/obs-runner", "slots", "dell-10", "setup-soldr", "linux-x64-u1001"),
+  );
+
+  const explicitSlotChoice = choosePersistentRoot({
+    input: "auto",
+    env: {
+      RUNNER_ENVIRONMENT: "self-hosted",
+      RUNNER_NAME: "arc-ephemeral-runner-9999",
+      OBS_RUNNER_NAME: "dell-canonical-slot",
+    },
+    platform: "linux",
+    arch: "x64",
+    uid: 0,
+    descriptorPaths: ["/d.json"],
+    readFile: files({ "/d.json": '{"schema":1,"store":"/srv/store","failClosed":true}' }),
+  });
+  assert.equal(
+    explicitSlotChoice.root,
+    path.join(path.resolve("/srv/store"), "slots", "dell-canonical-slot", "setup-soldr", "linux-x64-u0"),
+  );
+  assert.equal(explicitSlotChoice.failClosed, true);
+
+  assert.deepEqual(
+    parseDescriptor("/d.json", '{"schema":1,"store":"/x","root":"/opt/forge/soldr","failClosed":true}'),
+    { store: path.resolve("/x"), root: path.resolve("/opt/forge/soldr"), failClosed: true },
+  );
+  assert.equal(parseDescriptor("/d.json", '{"schema":1,"store":"/x","failClosed":"yes"}'), null);
+});
+
+test("#762: host-reaped tombstone (session-reaped.json and inline reaped flag) recovers immediately", () => {
+  const root = mkTmp();
+  const now = Date.parse("2026-12-09T05:00:00Z");
+  openPersistentSession(root, identity("completely-old-runner", "100"), {
+    now: () => now,
+    linuxBootId: () => "boot-1",
+    findWorker: () => null,
+  });
+  fs.mkdirSync(path.join(root, "cargo"));
+  const stateDir = path.join(root, STATE_DIR);
+  const prev = JSON.parse(fs.readFileSync(path.join(stateDir, "session.json"), "utf8")) as SessionRecord;
+
+  // Mismatched tombstone does not authorize recovery.
+  writeFileAtomic(
+    path.join(stateDir, "session-reaped.json"),
+    JSON.stringify({ schema: 1, openedAt: "1999-01-01T00:00:00.000Z", pid: prev.pid }),
+  );
+  assert.equal(readReapedTombstone(stateDir, prev), false);
+  const stillBusy = openPersistentSession(root, identity("totally-new-runner", "101"), {
+    now: () => now + 5_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => null,
+  });
+  assert.equal(stillBusy.outcome, "busy");
+
+  // Matching tombstone recovers immediately (0 ms) and cleans up the tombstone file.
+  writeFileAtomic(
+    path.join(stateDir, "session-reaped.json"),
+    JSON.stringify({ schema: 1, openedAt: prev.openedAt, pid: prev.pid, reason: "reap" }),
+  );
+  assert.equal(readReapedTombstone(stateDir, prev), true);
+  const reaped = openPersistentSession(root, identity("totally-new-runner", "102"), {
+    now: () => now + 6_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => null,
+  });
+  assert.equal(reaped.outcome, "recovered");
+  assert.match(reaped.detail, /reaped by host/);
+  assert.equal(fs.existsSync(path.join(stateDir, "session-reaped.json")), false);
+
+  // Inline `reaped: true` on session.json also recovers immediately.
+  fs.mkdirSync(path.join(root, "cargo"));
+  const curr = JSON.parse(fs.readFileSync(path.join(stateDir, "session.json"), "utf8")) as SessionRecord;
+  writeFileAtomic(path.join(stateDir, "session.json"), JSON.stringify({ ...curr, reaped: true }));
+  const inlineReaped = openPersistentSession(root, identity("third-runner", "103"), {
+    now: () => now + 7_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => null,
+  });
+  assert.equal(inlineReaped.outcome, "recovered");
+  assert.match(inlineReaped.detail, /reaped by host/);
+});
+
+test("#762: cross-boot bootId mismatch recovers immediately without SETUP_SOLDR_PERSISTENT_CHECKPOINT=boot", () => {
+  const root = mkTmp();
+  const now = Date.parse("2026-12-09T05:00:00Z");
+  openPersistentSession(root, identity("runner-before-reboot", "100"), {
+    now: () => now,
+    linuxBootId: () => "11111111-1111-1111-1111-111111111111",
+    findWorker: () => null,
+  });
+  fs.mkdirSync(path.join(root, "cargo"));
+  const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_DIR, "session.json"), "utf8")) as SessionRecord;
+  assert.equal(saved.bootId, "11111111-1111-1111-1111-111111111111");
+
+  // Same boot with different runner -> busy.
+  const sameBoot = openPersistentSession(root, identity("runner-after-reboot", "101"), {
+    now: () => now + 5_000,
+    linuxBootId: () => "11111111-1111-1111-1111-111111111111",
+    findWorker: () => null,
+  });
+  assert.equal(sameBoot.outcome, "busy");
+
+  // Different boot -> immediate recovery regardless of runner name.
+  const nextBoot = openPersistentSession(root, identity("runner-after-reboot", "102"), {
+    now: () => now + 6_000,
+    linuxBootId: () => "22222222-2222-2222-2222-222222222222",
+    findWorker: () => null,
+  });
+  assert.equal(nextBoot.outcome, "recovered");
+  assert.match(nextBoot.detail, /previous boot/);
+  assert.equal(fs.existsSync(path.join(root, "cargo")), false);
+});
+
+test("#762: holderLock held returns busy even on identical slot; free/missing recovers immediately regardless of runner name", () => {
+  const root = mkTmp();
+  const lockDir = mkTmp("holder-locks-");
+  const lock1 = path.join(lockDir, "holder-1.lock");
+  fs.writeFileSync(lock1, "");
+  const now = Date.parse("2026-12-09T05:00:00Z");
+
+  openPersistentSession(
+    root,
+    {
+      ...identity("dell-10-jit-aaaa", "100"),
+      slot: "dell-10",
+      holderId: "holder-1",
+      holderLock: lock1,
+    },
+    { now: () => now, linuxBootId: () => "boot-1", findWorker: () => null },
+  );
+  fs.mkdirSync(path.join(root, "cargo"));
+
+  // Double-spawn safety: same slot name + same runner name, different holderId, lock HELD -> busy!
+  const doubleSpawn = openPersistentSession(
+    root,
+    {
+      ...identity("dell-10-jit-aaaa", "101"),
+      slot: "dell-10",
+      holderId: "holder-2",
+      holderLock: path.join(lockDir, "holder-2.lock"),
+    },
+    {
+      now: () => now + 10_000,
+      linuxBootId: () => "boot-1",
+      findWorker: () => null,
+      probeHolderLock: () => "held",
+    },
+  );
+  assert.equal(doubleSpawn.outcome, "busy");
+  assert.match(doubleSpawn.detail, /live holder lock/);
+  assert.ok(fs.existsSync(path.join(root, "cargo")), "live holder cache must not be touched");
+
+  // Dead holder lock ("free") -> unlinks dead lockfile and recovers immediately even with totally different runner & slot!
+  const deadFree = openPersistentSession(
+    root,
+    {
+      ...identity("totally-different-ulid-runner", "102"),
+      slot: "different-slot",
+      holderId: "holder-3",
+      holderLock: path.join(lockDir, "holder-3.lock"),
+    },
+    {
+      now: () => now + 11_000,
+      linuxBootId: () => "boot-1",
+      findWorker: () => null,
+      probeHolderLock: () => "free",
+    },
+  );
+  assert.equal(deadFree.outcome, "recovered");
+  assert.match(deadFree.detail, /holder lock free/);
+  assert.equal(fs.existsSync(lock1), false, "dead holder lockfile should be best-effort unlinked");
+
+  // Dead holder lock ("missing") -> recovers immediately even with different runner & slot.
+  fs.mkdirSync(path.join(root, "cargo"));
+  const deadMissing = openPersistentSession(
+    root,
+    {
+      ...identity("another-runner-format", "103"),
+      slot: "yet-another-slot",
+      holderId: "holder-4",
+    },
+    {
+      now: () => now + 12_000,
+      linuxBootId: () => "boot-1",
+      findWorker: () => null,
+      probeHolderLock: () => "missing",
+    },
+  );
+  assert.equal(deadMissing.outcome, "recovered");
+  assert.match(deadMissing.detail, /holder lock missing/);
+});
+
+test("#762: same holderId (static runner moving to next job) recovers immediately without probing its own lock", () => {
+  const root = mkTmp();
+  const now = Date.parse("2026-12-09T05:00:00Z");
+  openPersistentSession(
+    root,
+    {
+      ...identity("static-runner-1", "100"),
+      slot: "static-1",
+      holderId: "container-abc",
+      holderLock: "/opt/forge/soldr/.slot-holder/container-abc.lock",
+    },
+    { now: () => now, linuxBootId: () => "boot-1", findWorker: () => null },
+  );
+  fs.mkdirSync(path.join(root, "cargo"));
+
+  const nextJob = openPersistentSession(
+    root,
+    {
+      ...identity("static-runner-renamed", "101"),
+      slot: "static-2",
+      holderId: "container-abc",
+      holderLock: "/opt/forge/soldr/.slot-holder/container-abc.lock",
+    },
+    {
+      now: () => now + 5_000,
+      linuxBootId: () => "boot-1",
+      findWorker: () => null,
+      probeHolderLock: () => assert.fail("same holderId must not probe its own live lock"),
+    },
+  );
+  assert.equal(nextJob.outcome, "recovered");
+  assert.match(nextJob.detail, /same holder container-abc/);
+});
+
+test("#762: probeHolderLock distinguishes missing, free, and live flock on Linux", async (t) => {
+  if (process.platform !== "linux") {
+    t.skip("kernel flock probe test requires Linux");
+    return;
+  }
+  const dir = mkTmp("probe-flock-");
+  const missing = path.join(dir, "does-not-exist.lock");
+  assert.equal(probeHolderLock(missing), "missing");
+  assert.equal(fs.existsSync(missing), false, "probeHolderLock must never create a missing lockfile");
+
+  const lockFile = path.join(dir, "live.lock");
+  fs.writeFileSync(lockFile, "");
+  assert.equal(probeHolderLock(lockFile), "free");
+
+  const ready = path.join(dir, "ready");
+  const child = spawn(
+    "flock",
+    ["-x", lockFile, "sh", "-c", 'printf ok > "$1"; sleep 30', "--", ready],
+    { stdio: "ignore", detached: true },
+  );
+  try {
+    const deadline = Date.now() + 5_000;
+    while (!fs.existsSync(ready) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.equal(fs.existsSync(ready), true, "flock holder child started");
+    assert.equal(probeHolderLock(lockFile), "held");
+  } finally {
+    if (child.pid) {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        // Already exited.
+      }
+    }
+  }
+  const releaseDeadline = Date.now() + 3_000;
+  while (probeHolderLock(lockFile) === "held" && Date.now() < releaseDeadline) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.equal(probeHolderLock(lockFile), "free");
+});
+
+test("#762: ancestor worker PID parsing, traversal, and liveness (alive vs dead vs PID-reused vs zombie)", () => {
+  const weird = parseProcStat(makeProcStat(42, "Runner (v2) Worker", "S", 10, "987654"));
+  assert.deepEqual(weird, { pid: 42, comm: "Runner (v2) Worker", state: "S", ppid: 10, startTicks: "987654" });
+
+  const tree: Record<number, string> = {
+    300: makeProcStat(300, "node", "R", 200, "3000"),
+    200: makeProcStat(200, "Runner.Worker", "S", 100, "2000"),
+    100: makeProcStat(100, "Runner.Listener", "S", 1, "1000"),
+  };
+  const found = findAncestorWorker(300, (p) => tree[p] ?? null, () => "pid:[42]");
+  assert.deepEqual(found, { pid: 200, startTicks: "2000", pidNs: "pid:[42]", comm: "Runner.Worker" });
+
+  // Fallback to Runner.Listener when no Runner.Worker is in the chain.
+  const listenerOnly: Record<number, string> = {
+    300: makeProcStat(300, "node", "R", 100, "3000"),
+    100: makeProcStat(100, "Runner.Listener", "S", 1, "1000"),
+  };
+  assert.deepEqual(
+    findAncestorWorker(300, (p) => listenerOnly[p] ?? null, () => "pid:[42]"),
+    { pid: 100, startTicks: "1000", pidNs: "pid:[42]", comm: "Runner.Listener" },
+  );
+
+  // isWorkerAlive cases: alive, dead (ENOENT), PID reused (different startTicks), zombie (Z), different pidNs.
+  assert.equal(
+    isWorkerAlive(200, "2000", "pid:[42]", {
+      readStat: (p) => tree[p] ?? null,
+      readNs: () => "pid:[42]",
+    }),
+    true,
+  );
+  assert.equal(
+    isWorkerAlive(200, "2000", "pid:[42]", {
+      readStat: () => null,
+      readNs: () => "pid:[42]",
+    }),
+    false,
+  );
+  assert.equal(
+    isWorkerAlive(200, "2000", "pid:[42]", {
+      readStat: () => makeProcStat(200, "other-proc", "S", 1, "99999"),
+      readNs: () => "pid:[42]",
+    }),
+    false,
+  );
+  assert.equal(
+    isWorkerAlive(200, "2000", "pid:[42]", {
+      readStat: () => makeProcStat(200, "Runner.Worker", "Z", 100, "2000"),
+      readNs: () => "pid:[42]",
+    }),
+    false,
+  );
+  assert.equal(
+    isWorkerAlive(200, "2000", "pid:[42]", {
+      readStat: (p) => tree[p] ?? null,
+      readNs: () => "pid:[99]",
+    }),
+    false,
+  );
+
+  // End-to-end Tier 5 in openPersistentSession:
+  const root = mkTmp();
+  const now = Date.parse("2026-12-09T05:00:00Z");
+  openPersistentSession(root, identity("bare-metal-a", "100"), {
+    now: () => now,
+    linuxBootId: () => "boot-1",
+    findWorker: () => ({ pid: 200, startTicks: "2000", pidNs: "pid:[42]" }),
+  });
+  fs.mkdirSync(path.join(root, "cargo"));
+
+  // Alive worker -> busy even with matching slot!
+  const aliveBusy = openPersistentSession(root, identity("bare-metal-a", "101"), {
+    now: () => now + 10_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => ({ pid: 500, startTicks: "5000", pidNs: "pid:[42]" }),
+    isWorkerAlive: () => true,
+  });
+  assert.equal(aliveBusy.outcome, "busy");
+  assert.match(aliveBusy.detail, /live worker pid 200/);
+
+  // Dead/recycled worker -> recovered immediately even with different runner name!
+  const deadRecover = openPersistentSession(root, identity("bare-metal-renamed", "102"), {
+    now: () => now + 11_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => ({ pid: 500, startTicks: "5000", pidNs: "pid:[42]" }),
+    isWorkerAlive: () => false,
+  });
+  assert.equal(deadRecover.outcome, "recovered");
+  assert.match(deadRecover.detail, /worker pid 200 exited/);
+});
+
+test("#762: canonical slot match handles non-JIT runner names; backward clock skew clamps TTL; legacy session.json stays compatible", () => {
+  const root = mkTmp();
+  const now = Date.parse("2026-12-09T05:00:00Z");
+
+  // Legacy schema 1 session.json (no slot, bootId, holderId, holderLock, workerPid).
+  fs.mkdirSync(path.join(root, STATE_DIR), { recursive: true });
+  fs.mkdirSync(path.join(root, "cargo"));
+  writeFileAtomic(
+    path.join(root, STATE_DIR, "session.json"),
+    JSON.stringify({
+      schema: 1,
+      runner: "legacy-slot-1",
+      runId: "50",
+      runAttempt: "1",
+      job: "build",
+      pid: 999999,
+      openedAt: new Date(now).toISOString(),
+    }),
+  );
+
+  // Backward clock jump within 5 min tolerance (-2 min) -> still busy for a different runner.
+  const minorSkew = openPersistentSession(root, identity("other-runner", "51"), {
+    now: () => now - 2 * 60_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => null,
+  });
+  assert.equal(minorSkew.outcome, "busy");
+
+  // Backward clock jump beyond 5 min tolerance (-10 min) -> recovered instead of wedging >7h!
+  const majorSkew = openPersistentSession(root, identity("other-runner", "52"), {
+    now: () => now - 10 * 60_000,
+    linuxBootId: () => "boot-1",
+    findWorker: () => null,
+  });
+  assert.equal(majorSkew.outcome, "recovered");
+
+  // Canonical explicit `slot` recovers even when RUNNER_NAME changes to non-`-jit-<hex>` format.
+  const root2 = mkTmp();
+  const openedUlid = openPersistentSession(
+    root2,
+    { ...identity("runner-ulid-01HZY1", "60"), slot: "dell-slot-7" },
+    { now: () => now, linuxBootId: () => "boot-1", findWorker: () => null },
+  );
+  assert.equal(openedUlid.outcome, "fresh");
+  fs.mkdirSync(path.join(root2, "cargo"));
+  const sameCanonicalSlot = openPersistentSession(
+    root2,
+    { ...identity("runner-uuid-550e8400-e29b", "61"), slot: "dell-slot-7" },
+    { now: () => now + 5_000, linuxBootId: () => "boot-1", findWorker: () => null },
+  );
+  assert.equal(sameCanonicalSlot.outcome, "recovered");
+  assert.equal(fs.existsSync(path.join(root2, "cargo")), false);
+});
+
+test("#762: withSessionLock supports re-entrancy, O_CREAT|O_EXCL fallback, and stale excl lock recovery", () => {
+  const dir = mkTmp("session-lock-");
+  const stateDir = path.join(dir, STATE_DIR);
+
+  // Re-entrant call in the same process does not deadlock.
+  const val = withSessionLock(stateDir, () => withSessionLock(stateDir, () => "ok"));
+  assert.equal(val, "ok");
+
+  // O_CREAT|O_EXCL fallback cleans up lockfile and recovers stale lock from a dead PID / old boot.
+  const lockPath = path.join(stateDir, ".session.lock");
+  writeFileAtomic(lockPath, JSON.stringify({ pid: 999999999, bootId: "00000000-0000-0000-0000-000000000000" }));
+  const exclVal = withSessionLock(stateDir, () => "excl-ok", { forceExcl: true, timeoutMs: 2_000 });
+  assert.equal(exclVal, "excl-ok");
+  assert.equal(fs.existsSync(lockPath), false, "excl lockfile removed on release");
+});
+
+test("#762: preparePersistentRoot emits JSONL fallback telemetry and enforces failClosed on busy and unusable", () => {
+  const root = mkTmp();
+  const telemetryDir = mkTmp("fallback-log-");
+  const fallbackLog = path.join(telemetryDir, "fallback.jsonl");
+  openPersistentSession(root, identity("dell-2", "1"), { findWorker: () => null });
+  fs.mkdirSync(path.join(root, "cargo"));
+
+  // Default (non-fail-closed) busy fallback emits structured log + appends JSONL record.
+  const logs: string[] = [];
+  const warnings: string[] = [];
+  const degraded = preparePersistentRoot({
+    input: root,
+    env: {
+      ...SELF_HOSTED,
+      OBS_RUNNER_NAME: "dell-1",
+      GITHUB_RUN_ID: "9",
+      GITHUB_JOB: "build",
+      GITHUB_RUN_ATTEMPT: "1",
+      [PERSISTENT_FALLBACK_LOG_ENV]: fallbackLog,
+    },
+    dryRun: false,
+    log: (m) => logs.push(m),
+    warn: (m) => warnings.push(m),
+  });
+  assert.equal(degraded.root, null);
+  assert.match(logs.join("\n"), /setup-soldr: persistent-root-fallback outcome=busy/);
+  const lines1 = fs.readFileSync(fallbackLog, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+  assert.equal(lines1.length, 1);
+  assert.equal(lines1[0]!["schema"], 1);
+  assert.equal(lines1[0]!["outcome"], "busy");
+  assert.equal(lines1[0]!["root"], root);
+  assert.equal(lines1[0]!["runner"], "dell-1");
+  assert.equal(lines1[0]!["slot"], "dell-1");
+  assert.equal(lines1[0]!["runId"], "9");
+  assert.equal(lines1[0]!["job"], "build");
+
+  // Fail-closed via SETUP_SOLDR_PERSISTENT_FAIL_CLOSED=1 throws on busy (and still logs telemetry).
+  assert.throws(
+    () =>
+      preparePersistentRoot({
+        input: root,
+        env: {
+          ...SELF_HOSTED,
+          GITHUB_RUN_ID: "10",
+          GITHUB_JOB: "build",
+          GITHUB_RUN_ATTEMPT: "1",
+          [PERSISTENT_FAIL_CLOSED_ENV]: "1",
+          [PERSISTENT_FALLBACK_LOG_ENV]: fallbackLog,
+        },
+        dryRun: false,
+        log: () => undefined,
+        warn: () => undefined,
+      }),
+    /is busy.*fail-closed/,
+  );
+
+  // Fail-closed via descriptor.failClosed=true throws on unusable root (file in place of dir).
+  const blockerFile = path.join(mkTmp(), "not-a-dir");
+  fs.writeFileSync(blockerFile, "file");
+  const unusableRoot = path.join(blockerFile, "sub");
+  assert.throws(
+    () =>
+      preparePersistentRoot({
+        input: "auto",
+        env: {
+          ...SELF_HOSTED,
+          GITHUB_RUN_ID: "11",
+          GITHUB_JOB: "build",
+          GITHUB_RUN_ATTEMPT: "1",
+          [PERSISTENT_FALLBACK_LOG_ENV]: fallbackLog,
+        },
+        dryRun: false,
+        log: () => undefined,
+        warn: () => undefined,
+        choose: () => ({
+          root: unusableRoot,
+          source: "descriptor",
+          reason: "host descriptor /etc/forge/setup-soldr.json",
+          failClosed: true,
+        }),
+      }),
+    /unusable.*fail-closed/,
+  );
+
+  // Explicit SETUP_SOLDR_PERSISTENT_FAIL_CLOSED=0 overrides descriptor.failClosed=true.
+  const optedOut = preparePersistentRoot({
+    input: "auto",
+    env: {
+      ...SELF_HOSTED,
+      GITHUB_RUN_ID: "12",
+      GITHUB_JOB: "build",
+      GITHUB_RUN_ATTEMPT: "1",
+      [PERSISTENT_FAIL_CLOSED_ENV]: "0",
+      [PERSISTENT_FALLBACK_LOG_ENV]: fallbackLog,
+    },
+    dryRun: false,
+    log: () => undefined,
+    warn: () => undefined,
+    choose: () => ({
+      root: unusableRoot,
+      source: "descriptor",
+      reason: "host descriptor /etc/forge/setup-soldr.json",
+      failClosed: true,
+    }),
+  });
+  assert.equal(optedOut.root, null);
+
+  const allEvents = fs.readFileSync(fallbackLog, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+  assert.equal(allEvents.length, 4);
+  assert.deepEqual(
+    allEvents.map((e) => e["outcome"]),
+    ["busy", "busy", "unusable", "unusable"],
+  );
 });

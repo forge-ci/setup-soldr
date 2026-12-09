@@ -58518,7 +58518,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.ZCCACHE_SEED_ENV = exports.STATE_DIR = exports.CLEAN_MARKER = exports.DEFAULT_DESCRIPTOR_PATHS = exports.PERSISTENT_DESCRIPTOR_ENV = exports.PERSISTENT_ROOT_ENV = void 0;
+exports.ZCCACHE_SEED_ENV = exports.STATE_DIR = exports.CLEAN_MARKER = exports.DEFAULT_DESCRIPTOR_PATHS = exports.PERSISTENT_FALLBACK_LOG_ENV = exports.PERSISTENT_FAIL_CLOSED_ENV = exports.PERSISTENT_DESCRIPTOR_ENV = exports.PERSISTENT_ROOT_ENV = void 0;
 exports.parseDescriptor = parseDescriptor;
 exports.storeFromDescriptor = storeFromDescriptor;
 exports.fixedRoot = fixedRoot;
@@ -58526,7 +58526,16 @@ exports.slotRoot = slotRoot;
 exports.choosePersistentRoot = choosePersistentRoot;
 exports.writeFileAtomic = writeFileAtomic;
 exports.syncFilesystem = syncFilesystem;
+exports.readLinuxBootId = readLinuxBootId;
+exports.resolveSlotName = resolveSlotName;
 exports.sessionIdentity = sessionIdentity;
+exports.readReapedTombstone = readReapedTombstone;
+exports.probeHolderLock = probeHolderLock;
+exports.parseProcStat = parseProcStat;
+exports.readPidNamespace = readPidNamespace;
+exports.findAncestorWorker = findAncestorWorker;
+exports.isWorkerAlive = isWorkerAlive;
+exports.withSessionLock = withSessionLock;
 exports.runnerSlot = runnerSlot;
 exports.parseMountInfo = parseMountInfo;
 exports.openPersistentSession = openPersistentSession;
@@ -58544,6 +58553,7 @@ exports.persistentLayout = persistentLayout;
 exports.readLedgerHistory = readLedgerHistory;
 exports.appendLedgerHistory = appendLedgerHistory;
 exports.lastMissDurationMs = lastMissDurationMs;
+exports.recordFallbackEvent = recordFallbackEvent;
 exports.preparePersistentRoot = preparePersistentRoot;
 /**
  * `persistent-root`: keep setup-soldr's state on a self-hosted runner's own
@@ -58607,6 +58617,10 @@ const node_child_process_1 = __nccwpck_require__(31421);
 exports.PERSISTENT_ROOT_ENV = "SETUP_SOLDR_PERSISTENT_ROOT";
 /** Overrides the descriptor search list (tests, unusual hosts). */
 exports.PERSISTENT_DESCRIPTOR_ENV = "SETUP_SOLDR_PERSISTENT_DESCRIPTOR";
+/** When truthy (1/true/yes/on), fail loudly instead of falling back to Actions cache. */
+exports.PERSISTENT_FAIL_CLOSED_ENV = "SETUP_SOLDR_PERSISTENT_FAIL_CLOSED";
+/** Optional JSONL file path where persistent-root fallback events are appended. */
+exports.PERSISTENT_FALLBACK_LOG_ENV = "SETUP_SOLDR_FALLBACK_LOG";
 exports.DEFAULT_DESCRIPTOR_PATHS = [
     "/var/cache/soldr-store/descriptor.json",
     "/var/cache/obs-runner/.persistent-cache",
@@ -58617,10 +58631,16 @@ exports.CLEAN_MARKER = ".clean";
 exports.STATE_DIR = ".setup-soldr";
 const BOOT_MARKER = "clean-for-boot.json";
 const SESSION_FILE = "session.json";
+const REAPED_FILE = "session-reaped.json";
+const SESSION_LOCK_FILE = ".session.lock";
 const LEDGER_FILE = "ledger.json";
 /** A session older than this is stale even if another runner owns it (7 h > any job). */
 const STALE_SESSION_MS = 7 * 3600 * 1000;
+/** Backward wall-clock jump larger than this invalidates TTL-based busy claims. */
+const BACKWARD_SKEW_TOLERANCE_MS = 5 * 60_000;
+const SESSION_LOCK_TIMEOUT_MS = 30_000;
 const LEDGER_HISTORY_LIMIT = 200;
+const TRUTHY_ON = new Set(["1", "true", "yes", "on"]);
 const TRUTHY_OFF = new Set(["off", "false", "0", "no", "none", "disabled"]);
 function defaultReadFile(p) {
     try {
@@ -58648,7 +58668,13 @@ function parseDescriptor(descriptorPath, content) {
                     return null;
                 root = path.resolve(parsed.root);
             }
-            return { store: path.resolve(parsed.store), root };
+            if (parsed.failClosed !== undefined && typeof parsed.failClosed !== "boolean")
+                return null;
+            return {
+                store: path.resolve(parsed.store),
+                root,
+                ...(parsed.failClosed !== undefined ? { failClosed: parsed.failClosed } : {}),
+            };
         }
         catch {
             return null;
@@ -58718,15 +58744,17 @@ function choosePersistentRoot(opts) {
                 root: fixedRoot(descriptor.root, platform, arch, uid),
                 source: "descriptor",
                 reason: `host descriptor ${candidate} (fixed root)`,
+                ...(descriptor.failClosed ? { failClosed: true } : {}),
             };
         }
-        const runner = (env["RUNNER_NAME"] ?? "").trim();
-        if (!runner)
+        const slot = resolveSlotName(env);
+        if (!slot)
             return off(`descriptor ${candidate} but no RUNNER_NAME`);
         return {
-            root: slotRoot(descriptor.store, runner, platform, arch, uid),
+            root: slotRoot(descriptor.store, slot, platform, arch, uid),
             source: "descriptor",
             reason: `host descriptor ${candidate}`,
+            ...(descriptor.failClosed ? { failClosed: true } : {}),
         };
     }
     return off("no host descriptor");
@@ -58784,25 +58812,379 @@ function syncFilesystem(dir) {
     if (result.status !== 0)
         (0, node_child_process_1.spawnSync)("sync", [], { stdio: "ignore", timeout: 120_000 });
 }
-/** Boot-scoped checkpoints never trust a cache across a kernel restart. */
-function checkpointBootId() {
-    if (process.platform !== "linux" || process.env["SETUP_SOLDR_PERSISTENT_CHECKPOINT"] !== "boot")
+const BOOT_ID_RE = /^[0-9a-f-]{36}$/;
+/** Read the Linux kernel boot UUID unconditionally (`""` on non-Linux or unreadable). */
+function readLinuxBootId() {
+    if (process.platform !== "linux")
         return "";
     try {
         const id = fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
-        return /^[0-9a-f-]{36}$/.test(id) ? id : "";
+        return BOOT_ID_RE.test(id) ? id : "";
     }
     catch {
         return "";
     }
 }
+/** Boot-scoped checkpoints never trust a cache across a kernel restart. */
+function checkpointBootId() {
+    if (process.env["SETUP_SOLDR_PERSISTENT_CHECKPOINT"] !== "boot")
+        return "";
+    return readLinuxBootId();
+}
+/**
+ * Resolve the canonical slot name from explicit host/runner environment
+ * variables before falling back to `runnerSlot(RUNNER_NAME)`.
+ */
+function resolveSlotName(env) {
+    for (const key of ["SETUP_SOLDR_SLOT", "FORGE_SLOT_NAME", "OBS_RUNNER_NAME"]) {
+        const val = (env[key] ?? "").trim();
+        if (val)
+            return val;
+    }
+    const runner = (env["RUNNER_NAME"] ?? "").trim();
+    return runner ? runnerSlot(runner) : "";
+}
 function sessionIdentity(env) {
+    const slot = resolveSlotName(env);
+    const holderId = (env["SETUP_SOLDR_HOLDER_ID"] ?? "").trim();
+    const holderLock = (env["SETUP_SOLDR_HOLDER_LOCK"] ?? "").trim();
     return {
         runner: (env["RUNNER_NAME"] ?? "").trim(),
         runId: (env["GITHUB_RUN_ID"] ?? "").trim(),
         runAttempt: (env["GITHUB_RUN_ATTEMPT"] ?? "").trim(),
         job: (env["GITHUB_JOB"] ?? "").trim(),
+        ...(slot ? { slot } : {}),
+        ...(holderId ? { holderId } : {}),
+        ...(holderLock ? { holderLock } : {}),
     };
+}
+/**
+ * True when the host explicitly tombstoned `previous` (either inline via
+ * `previous.reaped === true` or via a matching `.setup-soldr/session-reaped.json`).
+ */
+function readReapedTombstone(stateDir, previous) {
+    if (previous.reaped === true)
+        return true;
+    const tombstone = readJson(path.join(stateDir, REAPED_FILE));
+    if (!tombstone)
+        return false;
+    if (tombstone.schema !== undefined && tombstone.schema !== 1)
+        return false;
+    return tombstone.openedAt === previous.openedAt && tombstone.pid === previous.pid;
+}
+/**
+ * Non-blocking kernel `flock` probe for a container-lifetime holder lock file.
+ * Checks existence first so `flock` never creates a missing lockfile.
+ */
+function probeHolderLock(lockPath) {
+    if (!lockPath)
+        return "missing";
+    try {
+        fs.statSync(lockPath);
+    }
+    catch (err) {
+        const code = err.code;
+        if (code === "ENOENT" || code === "ENOTDIR")
+            return "missing";
+        return "unavailable";
+    }
+    if (process.platform === "win32")
+        return "unavailable";
+    const res = (0, node_child_process_1.spawnSync)("flock", ["-n", lockPath, "true"], { stdio: "ignore", timeout: 5_000 });
+    if (res.error)
+        return "unavailable";
+    return res.status === 0 ? "free" : "held";
+}
+/** Parse a Linux `/proc/<pid>/stat` line, handling spaces and parens inside `comm`. */
+function parseProcStat(content) {
+    const open = content.indexOf("(");
+    const close = content.lastIndexOf(")");
+    if (open < 1 || close <= open)
+        return null;
+    const pid = Number.parseInt(content.slice(0, open).trim(), 10);
+    if (!Number.isInteger(pid) || pid <= 0)
+        return null;
+    const comm = content.slice(open + 1, close);
+    const rest = content.slice(close + 1).trim().split(/\s+/);
+    if (rest.length < 20)
+        return null;
+    const state = rest[0];
+    const ppid = Number.parseInt(rest[1], 10);
+    const startTicks = rest[19];
+    if (!Number.isInteger(ppid) || ppid < 0 || !/^\d+$/.test(startTicks))
+        return null;
+    return { pid, comm, state, ppid, startTicks };
+}
+function defaultReadProcStat(pid) {
+    if (process.platform !== "linux")
+        return null;
+    try {
+        return fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+    }
+    catch {
+        return null;
+    }
+}
+/** Read the current Linux PID namespace identifier (`""` on non-Linux). */
+function readPidNamespace() {
+    if (process.platform !== "linux")
+        return "";
+    try {
+        return fs.readlinkSync("/proc/self/ns/pid").trim();
+    }
+    catch {
+        return "";
+    }
+}
+/**
+ * Walk Linux `/proc/<pid>/stat` ancestors to locate the owning GitHub Actions
+ * `Runner.Worker` (preferred) or `Runner.Listener` process for bare-metal
+ * liveness checks when no kernel holder lock is provided.
+ */
+function findAncestorWorker(startPid = process.pid, readStat = defaultReadProcStat, readNs = readPidNamespace) {
+    if (readStat === defaultReadProcStat && process.platform !== "linux")
+        return null;
+    const pidNs = readNs();
+    if (!pidNs)
+        return null;
+    const visited = new Set();
+    let current = startPid;
+    let listenerFallback = null;
+    for (let depth = 0; depth < 64 && current > 1 && !visited.has(current); depth += 1) {
+        visited.add(current);
+        const raw = readStat(current);
+        if (!raw)
+            break;
+        const stat = parseProcStat(raw);
+        if (!stat)
+            break;
+        if (stat.comm === "Runner.Worker") {
+            return { pid: stat.pid, startTicks: stat.startTicks, pidNs, comm: stat.comm };
+        }
+        if (stat.comm === "Runner.Listener" && !listenerFallback) {
+            listenerFallback = { pid: stat.pid, startTicks: stat.startTicks, pidNs, comm: stat.comm };
+        }
+        if (stat.ppid <= 1 || stat.ppid === current)
+            break;
+        current = stat.ppid;
+    }
+    return listenerFallback;
+}
+/**
+ * Verify whether a recorded Linux ancestor worker is still alive with the exact
+ * same start ticks in the same PID namespace (protects against PID reuse and zombies).
+ */
+function isWorkerAlive(pid, startTicks, pidNs, opts = {}) {
+    if (!Number.isInteger(pid) || pid <= 0 || !startTicks || !pidNs)
+        return false;
+    const readStat = opts.readStat ?? defaultReadProcStat;
+    const readNs = opts.readNs ?? readPidNamespace;
+    if (readStat === defaultReadProcStat && process.platform !== "linux")
+        return false;
+    if (readNs() !== pidNs)
+        return false;
+    const raw = readStat(pid);
+    if (!raw)
+        return false;
+    const stat = parseProcStat(raw);
+    if (!stat)
+        return false;
+    if (stat.state === "Z" || stat.state === "X")
+        return false;
+    return stat.startTicks === startTicks;
+}
+const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));
+function sleepSyncMs(ms) {
+    if (ms <= 0)
+        return;
+    Atomics.wait(SLEEP_BUFFER, 0, 0, ms);
+}
+let cachedFlockAvailable = null;
+function isFlockAvailable() {
+    if (process.platform === "win32")
+        return false;
+    if (cachedFlockAvailable !== null)
+        return cachedFlockAvailable;
+    const res = (0, node_child_process_1.spawnSync)("flock", ["-h"], { stdio: "ignore", timeout: 2_000 });
+    cachedFlockAvailable = !res.error || res.error.code !== "ENOENT";
+    return cachedFlockAvailable;
+}
+function readSmallFile(file) {
+    try {
+        return fs.readFileSync(file, "utf8").trim();
+    }
+    catch {
+        return "";
+    }
+}
+function isPidDeadInNamespace(pid) {
+    try {
+        process.kill(pid, 0);
+        return false;
+    }
+    catch (err) {
+        return err.code === "ESRCH";
+    }
+}
+function isStaleExclLock(lockPath, staleMs, currentBootId, currentPidNs) {
+    let stat;
+    try {
+        stat = fs.statSync(lockPath);
+    }
+    catch {
+        return false;
+    }
+    if (Date.now() - stat.mtimeMs > staleMs)
+        return true;
+    const parsed = readJson(lockPath);
+    if (!parsed)
+        return false;
+    if (parsed.bootId && currentBootId && parsed.bootId !== currentBootId)
+        return true;
+    if (typeof parsed.pid === "number" &&
+        parsed.pid > 0 &&
+        (!parsed.bootId || !currentBootId || parsed.bootId === currentBootId) &&
+        (!parsed.pidNs || !currentPidNs || parsed.pidNs === currentPidNs) &&
+        isPidDeadInNamespace(parsed.pid)) {
+        return true;
+    }
+    return false;
+}
+function withExclFileLock(lockPath, timeoutMs, fn) {
+    const deadline = Date.now() + timeoutMs;
+    const staleMs = Math.max(timeoutMs, 30_000);
+    const currentBootId = readLinuxBootId();
+    const currentPidNs = readPidNamespace();
+    let acquired = false;
+    while (true) {
+        try {
+            const fd = fs.openSync(lockPath, "wx", 0o644);
+            try {
+                const payload = JSON.stringify({
+                    pid: process.pid,
+                    acquiredAt: new Date().toISOString(),
+                    ...(currentBootId ? { bootId: currentBootId } : {}),
+                    ...(currentPidNs ? { pidNs: currentPidNs } : {}),
+                });
+                fs.writeSync(fd, `${payload}\n`);
+            }
+            finally {
+                fs.closeSync(fd);
+            }
+            acquired = true;
+            break;
+        }
+        catch (err) {
+            if (err.code !== "EEXIST")
+                throw err;
+            if (isStaleExclLock(lockPath, staleMs, currentBootId, currentPidNs)) {
+                try {
+                    fs.unlinkSync(lockPath);
+                }
+                catch {
+                    // Another contender won the unlink race.
+                }
+                continue;
+            }
+            if (Date.now() >= deadline) {
+                throw new Error(`timed out waiting for session lock ${lockPath}`, { cause: err });
+            }
+            sleepSyncMs(25);
+        }
+    }
+    try {
+        return fn();
+    }
+    finally {
+        if (acquired) {
+            try {
+                fs.unlinkSync(lockPath);
+            }
+            catch {
+                // Best-effort release.
+            }
+        }
+    }
+}
+const heldSessionLocks = new Set();
+let sessionLockNonce = 0;
+/**
+ * Serialize session open/close mutations on `<root>/.setup-soldr/.session.lock`.
+ * Uses kernel `flock -w 30` on Linux/POSIX when available (holding the lock on a
+ * stdin-bound helper child that releases automatically on parent exit/SIGKILL),
+ * and falls back cleanly to atomic `O_CREAT | O_EXCL` on platforms without `flock`.
+ */
+function withSessionLock(stateDir, fn, opts = {}) {
+    fs.mkdirSync(stateDir, { recursive: true });
+    const lockPath = path.join(stateDir, SESSION_LOCK_FILE);
+    const resolved = path.resolve(lockPath);
+    if (heldSessionLocks.has(resolved))
+        return fn();
+    const timeoutMs = opts.timeoutMs ?? SESSION_LOCK_TIMEOUT_MS;
+    heldSessionLocks.add(resolved);
+    try {
+        if (opts.forceExcl || !isFlockAvailable()) {
+            return withExclFileLock(lockPath, timeoutMs, fn);
+        }
+        sessionLockNonce += 1;
+        const readyPath = path.join(stateDir, `.session.lock.ready.${process.pid}.${sessionLockNonce}`);
+        const timeoutSec = Math.max(1, Math.ceil(timeoutMs / 1000));
+        const script = 'flock -w "$1" "$2" sh -c \'printf ok > "$1"; read _ || true; exit 0\' -- "$3" || printf fail > "$3"';
+        const child = (0, node_child_process_1.spawn)("sh", ["-c", script, "--", String(timeoutSec), lockPath, readyPath], {
+            stdio: ["pipe", "ignore", "ignore"],
+            detached: true,
+        });
+        child.on("error", () => undefined);
+        child.stdin?.on("error", () => undefined);
+        const deadline = Date.now() + timeoutMs + 2_000;
+        let status = "";
+        try {
+            while (Date.now() < deadline) {
+                status = readSmallFile(readyPath);
+                if (status === "ok" || status === "fail")
+                    break;
+                sleepSyncMs(2);
+            }
+            if (status !== "ok") {
+                throw new Error(`failed to acquire session lock ${lockPath} within ${timeoutSec}s`);
+            }
+            return fn();
+        }
+        finally {
+            // Kill the helper's entire process group synchronously so the kernel
+            // releases the flock before we return (Node's stdin.end() only queues
+            // libuv teardown for the next event-loop tick).
+            if (child.pid) {
+                try {
+                    process.kill(-child.pid, "SIGKILL");
+                }
+                catch {
+                    try {
+                        child.kill("SIGKILL");
+                    }
+                    catch {
+                        // Process already exited.
+                    }
+                }
+            }
+            try {
+                child.stdin?.destroy();
+            }
+            catch {
+                // Ignore pipe teardown errors.
+            }
+            child.unref();
+            try {
+                fs.rmSync(readyPath, { force: true });
+            }
+            catch {
+                // Best-effort cleanup.
+            }
+        }
+    }
+    finally {
+        heldSessionLocks.delete(resolved);
+    }
 }
 function readJson(file) {
     try {
@@ -58974,109 +59356,220 @@ function openPersistentSession(root, identity, opts = {}) {
     const removePath = opts.removePath ?? removePathBounded;
     fs.mkdirSync(root, { recursive: true });
     fs.accessSync(root, fs.constants.W_OK);
-    const resolvedRoot = realOrResolved(root);
-    const mounts = (opts.mountPoints ?? defaultMountPoints)().map((m) => path.resolve(m));
-    const rootMounts = mounts.filter((m) => isStrictDescendant(resolvedRoot, m));
     const stateDir = path.join(root, exports.STATE_DIR);
-    const sessionPath = path.join(stateDir, SESSION_FILE);
-    const cleanPath = path.join(root, exports.CLEAN_MARKER);
-    const previous = readJson(sessionPath);
-    const bootMarkerPath = path.join(stateDir, BOOT_MARKER);
-    const bootId = (opts.bootId ?? checkpointBootId)();
-    const bootMarker = readJson(bootMarkerPath);
-    const sessionClosed = previous && bootMarker?.schema === 1
-        && bootMarker.openedAt === previous.openedAt && bootMarker.pid === previous.pid;
-    const wasClean = fs.existsSync(cleanPath) || (bootId !== "" && sessionClosed && bootMarker.bootId === bootId);
-    const entries = rootEntries(root);
-    let outcome;
-    let detail;
-    const quarantined = [];
-    const kept = [];
-    const removeDeadlineMs = now() + removeBudgetMs;
-    let deferredCleanup = false;
-    if (wasClean) {
-        outcome = entries.length === 0 ? "fresh" : "clean";
-        detail = previous ? `last closed by ${previous.runner || "?"} run ${previous.runId || "?"}` : "clean marker present";
-    }
-    else if (entries.length === 0) {
-        outcome = "fresh";
-        detail = "empty root";
-    }
-    else if (previous && !sessionClosed && sameJob(previous, identity)) {
-        return { outcome: "reentrant", detail: "session already open in this job", quarantined };
-    }
-    else if (previous &&
-        !sessionClosed &&
-        previous.runner &&
-        identity.runner &&
-        runnerSlot(previous.runner) !== runnerSlot(identity.runner) &&
-        now() - Date.parse(previous.openedAt) < STALE_SESSION_MS) {
-        return { outcome: "busy", detail: `open session held by runner ${previous.runner} run ${previous.runId}`, quarantined };
-    }
-    else {
-        outcome = "recovered";
-        if (sessionClosed) {
+    return withSessionLock(stateDir, () => {
+        const resolvedRoot = realOrResolved(root);
+        const mounts = (opts.mountPoints ?? defaultMountPoints)().map((m) => path.resolve(m));
+        const rootMounts = mounts.filter((m) => isStrictDescendant(resolvedRoot, m));
+        const sessionPath = path.join(stateDir, SESSION_FILE);
+        const cleanPath = path.join(root, exports.CLEAN_MARKER);
+        const bootMarkerPath = path.join(stateDir, BOOT_MARKER);
+        const reapedPath = path.join(stateDir, REAPED_FILE);
+        const previous = readJson(sessionPath);
+        const checkpointId = (opts.bootId ?? checkpointBootId)();
+        const currentBootId = opts.linuxBootId ? opts.linuxBootId() : opts.bootId ? opts.bootId() : readLinuxBootId();
+        const currentWorker = (opts.findWorker ?? findAncestorWorker)();
+        const currentPidNs = opts.pidNs ? opts.pidNs() : (currentWorker?.pidNs ?? readPidNamespace());
+        const checkHolderLock = opts.probeHolderLock ?? probeHolderLock;
+        const checkWorkerAlive = opts.isWorkerAlive ?? isWorkerAlive;
+        const checkReaped = opts.readReapedTombstone ?? readReapedTombstone;
+        const bootMarker = readJson(bootMarkerPath);
+        const sessionClosed = Boolean(previous &&
+            bootMarker?.schema === 1 &&
+            bootMarker.openedAt === previous.openedAt &&
+            bootMarker.pid === previous.pid);
+        const wasClean = fs.existsSync(cleanPath) || (checkpointId !== "" && sessionClosed && bootMarker.bootId === checkpointId);
+        const entries = rootEntries(root);
+        let outcome;
+        let detail;
+        const quarantined = [];
+        const kept = [];
+        const removeDeadlineMs = now() + removeBudgetMs;
+        let deferredCleanup = false;
+        if (wasClean) {
+            outcome = entries.length === 0 ? "fresh" : "clean";
+            detail = previous ? `last closed by ${previous.runner || "?"} run ${previous.runId || "?"}` : "clean marker present";
+        }
+        else if (entries.length === 0) {
+            outcome = "fresh";
+            detail = "empty root";
+        }
+        else if (sessionClosed) {
+            outcome = "recovered";
             detail = "previous boot checkpoint is ineligible";
         }
+        else if (!previous) {
+            outcome = "recovered";
+            detail = "content without a clean marker";
+        }
         else {
-            detail = previous
-                ? `session of ${previous.runner || "?"} run ${previous.runId || "?"} (opened ${previous.openedAt}) never closed`
-                : "content without a clean marker";
-        }
-        const quarantine = path.join(stateDir, `quarantine-${now()}-${process.pid}`);
-        fs.mkdirSync(quarantine, { recursive: true });
-        for (const name of entries) {
-            if (quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept)) {
-                quarantined.push(name);
+            // Liveness-first decision order when the previous session never closed:
+            // 1. Same job -> reentrant.
+            if (sameJob(previous, identity)) {
+                return { outcome: "reentrant", detail: "session already open in this job", quarantined };
             }
+            let decidedDetail = null;
+            // 2. Host-reaped tombstone -> recovered (0 ms).
+            if (checkReaped(stateDir, previous)) {
+                decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} (opened ${previous.openedAt}) reaped by host`;
+            }
+            // 3. Host reboot (unconditional Linux boot_id mismatch) -> recovered (0 ms).
+            if (decidedDetail === null && previous.bootId && currentBootId && previous.bootId !== currentBootId) {
+                decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} was from a previous boot (${previous.bootId})`;
+            }
+            // 4. Kernel flock holder-lock / holder-id proof (runs before slot-name matching!).
+            let holderLockDecided = false;
+            if (decidedDetail === null) {
+                if (previous.holderId && identity.holderId && previous.holderId === identity.holderId) {
+                    holderLockDecided = true;
+                    decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} (same holder ${previous.holderId}) never closed`;
+                }
+                else if (previous.holderLock) {
+                    const lockState = checkHolderLock(previous.holderLock);
+                    if (lockState === "held") {
+                        return {
+                            outcome: "busy",
+                            detail: `open session held by live holder lock ${previous.holderLock} (${previous.runner || "?"} run ${previous.runId || "?"})`,
+                            quarantined,
+                        };
+                    }
+                    if (lockState === "free" || lockState === "missing") {
+                        holderLockDecided = true;
+                        if (lockState === "free") {
+                            try {
+                                fs.unlinkSync(previous.holderLock);
+                            }
+                            catch {
+                                // Best-effort cleanup of dead lockfile.
+                            }
+                        }
+                        decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} (holder lock ${lockState}) never closed`;
+                    }
+                }
+            }
+            // 5. Ancestor worker PID liveness (Linux fallback when no holder lock decided).
+            if (decidedDetail === null && !holderLockDecided) {
+                const sameWorker = currentWorker !== null &&
+                    previous.workerPid === currentWorker.pid &&
+                    previous.workerStartTicks === currentWorker.startTicks;
+                if (!sameWorker &&
+                    previous.workerPid !== undefined &&
+                    previous.workerStartTicks &&
+                    previous.pidNs &&
+                    currentPidNs &&
+                    previous.pidNs === currentPidNs &&
+                    previous.bootId &&
+                    currentBootId &&
+                    previous.bootId === currentBootId) {
+                    if (checkWorkerAlive(previous.workerPid, previous.workerStartTicks, previous.pidNs)) {
+                        return {
+                            outcome: "busy",
+                            detail: `open session held by live worker pid ${previous.workerPid} (${previous.runner || "?"} run ${previous.runId || "?"})`,
+                            quarantined,
+                        };
+                    }
+                    decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} (worker pid ${previous.workerPid} exited) never closed`;
+                }
+            }
+            // 6. Canonical slot match fallback.
+            const prevSlot = (previous.slot ?? "").trim() || runnerSlot(previous.runner);
+            const currSlot = (identity.slot ?? "").trim() || runnerSlot(identity.runner);
+            if (decidedDetail === null && prevSlot && currSlot && prevSlot === currSlot) {
+                decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} (opened ${previous.openedAt}) never closed`;
+            }
+            // 7. Wall-clock TTL fallback clamped for backward clock skew.
+            if (decidedDetail === null) {
+                const openedMs = Date.parse(previous.openedAt);
+                const age = now() - openedMs;
+                if (Boolean(prevSlot || previous.runner) &&
+                    Boolean(currSlot || identity.runner) &&
+                    age >= -BACKWARD_SKEW_TOLERANCE_MS &&
+                    age < STALE_SESSION_MS) {
+                    return {
+                        outcome: "busy",
+                        detail: `open session held by runner ${previous.runner} run ${previous.runId}`,
+                        quarantined,
+                    };
+                }
+                decidedDetail = `session of ${previous.runner || "?"} run ${previous.runId || "?"} (opened ${previous.openedAt}) never closed`;
+            }
+            outcome = "recovered";
+            detail = decidedDetail;
         }
-        fsyncDir(root);
-        if (!removeQuarantineTree(quarantine, rootMounts, now, removeDeadlineMs, removePath)) {
-            deferredCleanup = true;
-        }
-        if (kept.length > 0)
-            detail += `; kept host mount point(s) ${kept.join(", ")}`;
-    }
-    // Remove leftovers of quarantines that a crash interrupted, respecting
-    // nested mount points and the shared wall-clock budget (setup-soldr#755).
-    try {
-        for (const name of fs.readdirSync(stateDir)) {
-            if (!name.startsWith("quarantine-"))
-                continue;
-            if (!removeQuarantineTree(path.join(stateDir, name), rootMounts, now, removeDeadlineMs, removePath)) {
+        if (outcome === "recovered") {
+            const quarantine = path.join(stateDir, `quarantine-${now()}-${process.pid}`);
+            fs.mkdirSync(quarantine, { recursive: true });
+            for (const name of entries) {
+                if (quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept)) {
+                    quarantined.push(name);
+                }
+            }
+            fsyncDir(root);
+            if (!removeQuarantineTree(quarantine, rootMounts, now, removeDeadlineMs, removePath)) {
                 deferredCleanup = true;
             }
+            if (kept.length > 0)
+                detail += `; kept host mount point(s) ${kept.join(", ")}`;
         }
-    }
-    catch {
-        // stateDir may not exist yet.
-    }
-    if (deferredCleanup)
-        detail += "; deferred remaining quarantine cleanup";
-    const record = { schema: 1, ...identity, pid: process.pid, openedAt: new Date(now()).toISOString() };
-    unlinkDurable(cleanPath);
-    unlinkDurable(bootMarkerPath);
-    writeFileAtomic(sessionPath, `${JSON.stringify(record)}\n`);
-    return kept.length > 0 ? { outcome, detail, quarantined, kept } : { outcome, detail, quarantined };
+        // Remove leftovers of quarantines that a crash interrupted, respecting
+        // nested mount points and the shared wall-clock budget (setup-soldr#755).
+        try {
+            for (const name of fs.readdirSync(stateDir)) {
+                if (!name.startsWith("quarantine-"))
+                    continue;
+                if (!removeQuarantineTree(path.join(stateDir, name), rootMounts, now, removeDeadlineMs, removePath)) {
+                    deferredCleanup = true;
+                }
+            }
+        }
+        catch {
+            // stateDir may not exist yet.
+        }
+        if (deferredCleanup)
+            detail += "; deferred remaining quarantine cleanup";
+        const effectiveSlot = (identity.slot ?? "").trim() || runnerSlot(identity.runner);
+        const record = {
+            schema: 1,
+            runner: identity.runner,
+            runId: identity.runId,
+            runAttempt: identity.runAttempt,
+            job: identity.job,
+            ...(effectiveSlot ? { slot: effectiveSlot } : {}),
+            ...(identity.holderId ? { holderId: identity.holderId } : {}),
+            ...(identity.holderLock ? { holderLock: identity.holderLock } : {}),
+            pid: process.pid,
+            openedAt: new Date(now()).toISOString(),
+            ...(currentBootId ? { bootId: currentBootId } : {}),
+            ...(currentWorker ? { workerPid: currentWorker.pid, workerStartTicks: currentWorker.startTicks } : {}),
+            ...(currentPidNs ? { pidNs: currentPidNs } : {}),
+        };
+        unlinkDurable(cleanPath);
+        unlinkDurable(bootMarkerPath);
+        unlinkDurable(reapedPath);
+        writeFileAtomic(sessionPath, `${JSON.stringify(record)}\n`);
+        return kept.length > 0 ? { outcome, detail, quarantined, kept } : { outcome, detail, quarantined };
+    });
 }
 /**
  * Close the session after all writers have stopped and setup has completed.
  * A boot-scoped checkpoint deliberately becomes invalid after a reboot.
  */
 function closePersistentSession(root, opts = {}) {
-    const bootId = (opts.bootId ?? checkpointBootId)();
-    const marker = { schema: 1, closedAt: new Date((opts.now ?? Date.now)()).toISOString() };
-    if (bootId) {
-        const stateDir = path.join(root, exports.STATE_DIR);
-        const session = readJson(path.join(stateDir, SESSION_FILE));
-        if (!session)
-            throw new Error("persistent session record is missing");
-        const checkpoint = { ...marker, bootId, openedAt: session.openedAt, pid: session.pid };
-        writeFileAtomic(path.join(stateDir, BOOT_MARKER), `${JSON.stringify(checkpoint)}\n`);
-        return;
-    }
-    (opts.sync ?? syncFilesystem)(root);
-    writeFileAtomic(path.join(root, exports.CLEAN_MARKER), `${JSON.stringify(marker)}\n`);
+    const stateDir = path.join(root, exports.STATE_DIR);
+    withSessionLock(stateDir, () => {
+        const bootId = (opts.bootId ?? checkpointBootId)();
+        const marker = { schema: 1, closedAt: new Date((opts.now ?? Date.now)()).toISOString() };
+        if (bootId) {
+            const session = readJson(path.join(stateDir, SESSION_FILE));
+            if (!session)
+                throw new Error("persistent session record is missing");
+            const checkpoint = { ...marker, bootId, openedAt: session.openedAt, pid: session.pid };
+            writeFileAtomic(path.join(stateDir, BOOT_MARKER), `${JSON.stringify(checkpoint)}\n`);
+            return;
+        }
+        (opts.sync ?? syncFilesystem)(root);
+        writeFileAtomic(path.join(root, exports.CLEAN_MARKER), `${JSON.stringify(marker)}\n`);
+    });
 }
 // ---------------------------------------------------------------------------
 // Gates read by every cache layer
@@ -59247,9 +59740,48 @@ function lastMissDurationMs(history, layer) {
     return null;
 }
 /**
- * Resolve the input and open the session. Every failure degrades to the
- * hosted profile with a warning: a persistent root is an optimization and
- * must never fail a job.
+ * Emit structured fallback telemetry and append a JSONL event to
+ * `SETUP_SOLDR_FALLBACK_LOG` (when set and writable) so host monitoring can
+ * count and alarm on every persistent-root fallback (setup-soldr#762).
+ */
+function recordFallbackEvent(event, env, log) {
+    const full = {
+        schema: 1,
+        at: event.at ?? new Date().toISOString(),
+        outcome: event.outcome,
+        root: event.root,
+        detail: event.detail,
+        runner: event.runner,
+        slot: event.slot,
+        runId: event.runId,
+        job: event.job,
+    };
+    log(`setup-soldr: persistent-root-fallback outcome=${full.outcome} root=${full.root} runner=${full.runner || "-"} slot=${full.slot || "-"} detail=${full.detail}`);
+    const logPath = (env[exports.PERSISTENT_FALLBACK_LOG_ENV] ?? "").trim();
+    if (logPath) {
+        try {
+            fs.mkdirSync(path.dirname(logPath), { recursive: true });
+            fs.appendFileSync(logPath, `${JSON.stringify(full)}\n`, "utf8");
+        }
+        catch {
+            // Telemetry write must never mask the fallback or crash on an unwritable path.
+        }
+    }
+    return full;
+}
+function isPersistentFailClosed(env, choice) {
+    const raw = (env[exports.PERSISTENT_FAIL_CLOSED_ENV] ?? "").trim().toLowerCase();
+    if (TRUTHY_ON.has(raw))
+        return true;
+    if (TRUTHY_OFF.has(raw))
+        return false;
+    return choice.failClosed === true;
+}
+/**
+ * Resolve the input and open the session. By default, failures degrade to the
+ * hosted profile with structured telemetry and a warning; when fail-closed mode
+ * is enabled (`SETUP_SOLDR_PERSISTENT_FAIL_CLOSED` or `descriptor.failClosed`),
+ * `busy` and `unusable` throw loudly instead of silently degrading.
  */
 function preparePersistentRoot(opts) {
     const chosen = (opts.choose ?? choosePersistentRoot)({ input: opts.input, env: opts.env });
@@ -59263,15 +59795,42 @@ function preparePersistentRoot(opts) {
     }
     if (opts.dryRun)
         return { root: choice.root, choice, session: null };
+    const id = sessionIdentity(opts.env);
+    const failClosed = isPersistentFailClosed(opts.env, choice);
     let session;
     try {
-        session = openPersistentSession(choice.root, sessionIdentity(opts.env));
+        session = openPersistentSession(choice.root, id);
     }
     catch (err) {
-        opts.warn(`setup-soldr: persistent-root ${choice.root} unusable (${err instanceof Error ? err.message : String(err)}); using the GitHub Actions cache`);
+        const detail = err instanceof Error ? err.message : String(err);
+        recordFallbackEvent({
+            outcome: "unusable",
+            root: choice.root,
+            detail,
+            runner: id.runner,
+            slot: id.slot ?? "",
+            runId: id.runId,
+            job: id.job,
+        }, opts.env, opts.log);
+        if (failClosed) {
+            throw new Error(`setup-soldr: persistent-root ${choice.root} unusable (${detail}); fail-closed mode is enabled (${exports.PERSISTENT_FAIL_CLOSED_ENV} or descriptor.failClosed), refusing fallback to GitHub Actions cache`, { cause: err });
+        }
+        opts.warn(`setup-soldr: persistent-root ${choice.root} unusable (${detail}); using the GitHub Actions cache`);
         return { root: null, choice, session: null };
     }
     if (session.outcome === "busy") {
+        recordFallbackEvent({
+            outcome: "busy",
+            root: choice.root,
+            detail: session.detail,
+            runner: id.runner,
+            slot: id.slot ?? "",
+            runId: id.runId,
+            job: id.job,
+        }, opts.env, opts.log);
+        if (failClosed) {
+            throw new Error(`setup-soldr: persistent-root ${choice.root} is busy (${session.detail}); fail-closed mode is enabled (${exports.PERSISTENT_FAIL_CLOSED_ENV} or descriptor.failClosed), refusing fallback to GitHub Actions cache`);
+        }
         opts.warn(`setup-soldr: persistent-root ${choice.root} is in use (${session.detail}); using the GitHub Actions cache for this job`);
         return { root: null, choice, session };
     }
