@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fetchToolchainJson } from "../src/lib/soldr-toolchain-origins.cjs";
+import { resolvePinnedSoldrRelease } from "../src/lib/pinned-soldr-release.cjs";
 
 const requiredTargets = [
   "x86_64-unknown-linux-gnu",
@@ -41,15 +42,44 @@ const requestedVersion = action.match(/^  version:\r?\n[\s\S]*?^    default:\s*[
 if (!requestedVersion) throw new Error("could not read inputs.version default from action.yml");
 
 const headers = { Accept: "application/vnd.github+json", "User-Agent": "setup-soldr-release-readiness" };
-const token = process.env.GITHUB_TOKEN?.trim();
-if (token) headers.Authorization = `Bearer ${token}`;
-const apiBase = (process.env.GITHUB_API_URL?.trim() || "https://api.github.com").replace(/\/+$/, "");
-const releaseEndpoint = requestedVersion.toLowerCase() === "latest"
-  ? `${apiBase}/repos/zackees/soldr/releases/latest`
-  : `${apiBase}/repos/zackees/soldr/releases/tags/${requestedVersion.startsWith("v") ? requestedVersion : `v${requestedVersion}`}`;
-const response = await fetch(releaseEndpoint, { headers });
-if (!response.ok) throw new Error(`default release ${requestedVersion} returned HTTP ${response.status}`);
-const release = await response.json();
+const pinnedRelease = resolvePinnedSoldrRelease("zackees/soldr", requestedVersion);
+let release;
+if (pinnedRelease) {
+  release = pinnedRelease;
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  for (const target of requiredTargets) {
+    const match = assets.find((asset) => {
+      const name = typeof asset?.name === "string" ? asset.name : "";
+      const url = typeof asset?.browser_download_url === "string" ? asset.browser_download_url.trim() : "";
+      const digest = typeof asset?.digest === "string" ? asset.digest.trim().toLowerCase() : "";
+      return name.includes(target) && /\.(tar\.zst|tar\.gz|zip)$/.test(name) && url.startsWith("https://") && /^sha256:[0-9a-f]{64}$/.test(digest);
+    });
+    if (!match) {
+      throw new Error(`pinned default release ${requestedVersion} lacks valid sha256 asset for ${target}`);
+    }
+    const probe = await fetch(match.browser_download_url, {
+      method: "HEAD",
+      headers: { "User-Agent": "setup-soldr-release-readiness" },
+    });
+    if (!probe.ok) {
+      throw new Error(`pinned default release asset ${match.browser_download_url} returned HTTP ${probe.status}`);
+    }
+    const contentLength = Number(probe.headers.get("content-length") ?? "0");
+    if (!Number.isFinite(contentLength) || contentLength <= 0) {
+      throw new Error(`pinned default release asset ${match.browser_download_url} has invalid content-length`);
+    }
+  }
+} else {
+  const token = process.env.GITHUB_TOKEN?.trim();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const apiBase = (process.env.GITHUB_API_URL?.trim() || "https://api.github.com").replace(/\/+$/, "");
+  const releaseEndpoint = requestedVersion.toLowerCase() === "latest"
+    ? `${apiBase}/repos/zackees/soldr/releases/latest`
+    : `${apiBase}/repos/zackees/soldr/releases/tags/${requestedVersion.startsWith("v") ? requestedVersion : `v${requestedVersion}`}`;
+  const response = await fetch(releaseEndpoint, { headers });
+  if (!response.ok) throw new Error(`default release ${requestedVersion} returned HTTP ${response.status}`);
+  release = await response.json();
+}
 const tag = typeof release.tag_name === "string" ? release.tag_name.trim() : "";
 if (!/^v?\d+\.\d+\.\d+$/.test(tag)) throw new Error("default release has no semantic tag_name");
 const version = tag.replace(/^v/, "");
