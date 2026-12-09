@@ -848,8 +848,12 @@ function quarantineEntry(
 function removePathBounded(target: string, remainingMs: number): boolean {
   if (remainingMs <= 0) return false;
   if (process.platform === "win32") {
-    fs.rmSync(target, { recursive: true, force: true });
-    return true;
+    try {
+      fs.rmSync(target, { recursive: true, force: true });
+      return true;
+    } catch {
+      return false;
+    }
   }
   const args = process.platform === "linux" ? ["-rf", "--one-file-system", target] : ["-rf", target];
   const res = spawnSync("rm", args, { stdio: "ignore", timeout: remainingMs });
@@ -857,8 +861,12 @@ function removePathBounded(target: string, remainingMs: number): boolean {
     const code = (res.error as NodeJS.ErrnoException).code;
     if (code === "ETIMEDOUT") return false;
     if (code === "ENOENT") {
-      fs.rmSync(target, { recursive: true, force: true });
-      return true;
+      try {
+        fs.rmSync(target, { recursive: true, force: true });
+        return true;
+      } catch {
+        return false;
+      }
     }
     return false;
   }

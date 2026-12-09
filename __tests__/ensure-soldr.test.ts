@@ -938,3 +938,89 @@ test("Forge soldr release installs reuse the verified tree without release or mi
   assert.equal(stats["extract_misses"], 1);
   assert.equal(stats["extract_hits"], 1);
 });
+
+test("pinned soldr 0.9.66 release resolves official repos with sha256 digests and rejects non-official repos", async () => {
+  const { isGitHubAssetUrl, resolvePinnedSoldrRelease } = await import(
+    "../src/lib/pinned-soldr-release.cjs"
+  );
+  for (const repo of ["zackees/soldr", "forge-ci/soldr"]) {
+    const release = resolvePinnedSoldrRelease(repo, "0.9.66");
+    assert.ok(release, `expected pinned release for ${repo}`);
+    assert.equal(release["tag_name"], "v0.9.66");
+    assert.equal(release["draft"], false);
+    const assets = release["assets"] as Array<Record<string, unknown>>;
+    assert.ok(assets.length >= 6);
+    for (const target of [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "aarch64-pc-windows-msvc",
+    ]) {
+      const selected = _internal.selectReleaseAsset(release, target, false);
+      assert.ok(selected, `missing pinned asset for ${target}`);
+      assert.ok(selected.url.startsWith("https://forge-ci-cache.sfo3.digitaloceanspaces.com/"));
+      assert.match(selected.expectedSha256 ?? "", /^[0-9a-f]{64}$/);
+      assert.equal(isGitHubAssetUrl(selected.url), false);
+    }
+  }
+  assert.equal(resolvePinnedSoldrRelease("other/soldr", "0.9.66"), null);
+  assert.equal(resolvePinnedSoldrRelease("zackees/soldr", "0.9.64"), null);
+  assert.equal(isGitHubAssetUrl("https://github.com/forge-ci/soldr/releases/download/v0.9.64/a.tar.zst"), true);
+  assert.equal(isGitHubAssetUrl("http://github.com/forge-ci/soldr/releases/download/v0.9.64/a.tar.zst"), false);
+});
+
+test("downloadReleaseAsset never sends Authorization header to non-GitHub object-store URLs and enforces sha256", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-pinned-mirror-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const payload = "pinned-spaces-archive-bytes";
+  const goodSha = createHash("sha256").update(payload).digest("hex");
+  const mirrorUrl = "https://forge-ci-cache.sfo3.digitaloceanspaces.com/soldr-releases/v0.9.66-8888e79e/soldr-v0.9.66-x86_64-unknown-linux-gnu.tar.zst";
+  const seenHeaders: Array<Record<string, string>> = [];
+  t.mock.method(globalThis, "fetch", async (_input: string | URL, init?: RequestInit) => {
+    const hdrs = new Headers(init?.headers);
+    seenHeaders.push(Object.fromEntries(hdrs.entries()));
+    return new Response(payload);
+  });
+
+  const ok = await _internal.downloadReleaseAsset({
+    asset: {
+      name: "soldr-v0.9.66-x86_64-unknown-linux-gnu.tar.zst",
+      url: mirrorUrl,
+      archiveExt: "tar.zst",
+      source: "github-release",
+      expectedSha256: goodSha,
+    },
+    version: "v0.9.66",
+    target: "x86_64-unknown-linux-gnu",
+    repo: "zackees/soldr",
+    directory: dir,
+    githubToken: "ghs_secret_token_must_not_leak",
+    log: () => {},
+    nodeCacheRoot: "",
+  });
+  assert.equal(fs.readFileSync(ok.archivePath, "utf8"), payload);
+  assert.equal(seenHeaders.length, 1);
+  assert.equal(seenHeaders[0]!["authorization"], undefined);
+
+  await assert.rejects(
+    _internal.downloadReleaseAsset({
+      asset: {
+        name: "soldr-v0.9.66-x86_64-unknown-linux-gnu.tar.zst",
+        url: mirrorUrl,
+        archiveExt: "tar.zst",
+        source: "github-release",
+        expectedSha256: "0".repeat(64),
+      },
+      version: "v0.9.66",
+      target: "x86_64-unknown-linux-gnu",
+      repo: "zackees/soldr",
+      directory: dir,
+      githubToken: "ghs_secret_token_must_not_leak",
+      log: () => {},
+      nodeCacheRoot: "",
+    }),
+    /SHA-256 mismatch/,
+  );
+});
