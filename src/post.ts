@@ -97,6 +97,13 @@ import { FAILED_JOB_SKIP_STATUS, readBuildOutputSaveGate } from "./lib/failed-jo
 import { configFromEnv as fleetConfigFromEnv } from "./lib/fleet-cache.js";
 import { attachFromState } from "./lib/fleet-restore-hook.js";
 import { publishFleetCache } from "./lib/fleet-cache-phase.js";
+import {
+  decideSnapshotCapture,
+  redactSnapshotRemoteUrl,
+  resolveSnapshotRemoteConfig,
+  runSnapshotRemoteCapture,
+  type SnapshotStatePayload,
+} from "./lib/snapshot-remote.js";
 
 type RestoreStatus = "disabled" | "exact-hit" | "restore-key-hit" | "miss";
 type SaveStatus =
@@ -1814,6 +1821,78 @@ async function runPost(): Promise<void> {
       }
     } catch (err) {
       log(`fleet-cache: publish failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Git-DAG snapshot remote capture (forge-ci/soldr#4708/#4717/#4259):
+  // Captures post-build only on main/default/canary when remote is configured,
+  // build succeeded, and runner has write access. Always non-fatal on transient
+  // failure or read-only runners.
+  const snapshotStateRaw = core.getState("snapshotRemote");
+  let snapshotRemoteUrl = "";
+  let snapshotCaptureMode: "auto" | "true" | "false" = "auto";
+  if (snapshotStateRaw) {
+    try {
+      const parsed = JSON.parse(snapshotStateRaw) as Partial<SnapshotStatePayload>;
+      if (typeof parsed.remoteUrl === "string") snapshotRemoteUrl = parsed.remoteUrl;
+      if (parsed.captureMode === "auto" || parsed.captureMode === "true" || parsed.captureMode === "false") {
+        snapshotCaptureMode = parsed.captureMode;
+      }
+    } catch {
+      log("snapshot-remote: unreadable saved state; re-resolving config");
+    }
+  }
+  const snapshotCacheEnabled = restoreState.buildCacheEnabled &&
+    !["0", "false", "no", "off"].includes(rawInputs.cache.trim().toLowerCase());
+  if (!snapshotRemoteUrl) {
+    const fallbackCfg = resolveSnapshotRemoteConfig({
+      snapshotRemote: rawInputs.snapshotRemote,
+      snapshotRestore: rawInputs.snapshotRestore,
+      snapshotCapture: rawInputs.snapshotCapture,
+      cacheEnabled: snapshotCacheEnabled,
+      soldrEnabled: result.enabled,
+      env: process.env,
+      warn: (m) => log(m),
+    });
+    snapshotRemoteUrl = fallbackCfg.remoteUrl;
+    snapshotCaptureMode = fallbackCfg.captureMode;
+  }
+  if (snapshotRemoteUrl) {
+    const captureDecision = decideSnapshotCapture({
+      mode: snapshotCaptureMode,
+      remoteUrl: snapshotRemoteUrl,
+      cacheEnabled: snapshotCacheEnabled,
+      soldrEnabled: result.enabled,
+      jobSucceeded: buildOutputGate.save,
+      env: process.env,
+    });
+    if (!captureDecision.capture) {
+      log(`snapshot-remote: capture skipped: ${captureDecision.reason}`);
+    } else {
+      const captureT0 = Date.now();
+      const capture = await runSnapshotRemoteCapture({
+        soldrPath: result.soldrPath,
+        remoteUrl: snapshotRemoteUrl,
+        workspace: result.workspace,
+        env: process.env,
+        setSecret: (s) => core.setSecret(s),
+        log: (m) => log(m),
+        warn: (m) => core.warning(m),
+      });
+      postCollector.record({
+        label: "snapshot-remote",
+        operation: "save",
+        status: capture.captured ? "saved" : "failed",
+        hit: false,
+        key: capture.keyId || redactSnapshotRemoteUrl(snapshotRemoteUrl),
+        matchedKey: "",
+        restoreKeys: [],
+        archiveBytes: capture.captured ? capture.archiveBytes : null,
+        inflatedBytes: capture.captured ? capture.baseBytes : null,
+        fileCount: null,
+        durationMs: Date.now() - captureT0,
+        timestamp: new Date().toISOString(),
+      });
     }
   }
 

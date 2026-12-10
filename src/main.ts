@@ -145,6 +145,14 @@ import {
 import { dumpDiagnostics, loggingEnabled } from "./lib/diagnostics.js";
 import { configFromEnv as fleetConfigFromEnv, deriveIdentity as fleetIdentity, fleetRestoreSummary } from "./lib/fleet-cache.js";
 import { isFleetHit, runFleetRestore } from "./lib/fleet-restore-hook.js";
+import {
+  isSnapshotHit,
+  planPostSnapshotLegacyLayers,
+  resolveSnapshotRemoteConfig,
+  runSnapshotRemoteRestore,
+  type SnapshotRestoreResult,
+  type SnapshotStatePayload,
+} from "./lib/snapshot-remote.js";
 import { diagnoseShimBypass } from "./lib/shim-bypass-check.js";
 import {
   assertMinimumSoldrVersion,
@@ -798,6 +806,94 @@ export async function run(): Promise<void> {
     return;
   }
 
+  // ---- Git-DAG snapshot remote restore (forge-ci/soldr#4708/#4717/#4259) ----
+  // Forge-ci-first: auto-discovers FORGE_SNAPSHOT_REMOTE / FORGE_SNAPSHOT_DIR
+  // on forge-ci nodes (FORGE_CACHE_MODE=node), stays inert on hosted runners
+  // unless explicitly configured. A hit hydrates the embedded compiler store
+  // and short-circuits legacy build-cache archive restores below; misses and
+  // unreachable remotes degrade cleanly without failing the job.
+  const snapshotConfig = resolveSnapshotRemoteConfig({
+    snapshotRemote: inputs.snapshotRemote,
+    snapshotRestore: inputs.snapshotRestore,
+    snapshotCapture: inputs.snapshotCapture,
+    cacheEnabled,
+    soldrEnabled: result.enabled,
+    env: process.env,
+    warn: (m) => core.warning(m),
+  });
+  let snapshotRestore: SnapshotRestoreResult | null = null;
+  core.setOutput("snapshot-remote", snapshotConfig.redactedUrl);
+  core.setOutput("snapshot-restore-status", snapshotConfig.restoreEnabled ? "skipped" : "disabled");
+  core.setOutput("snapshot-restore-hit", "false");
+  core.setOutput("snapshot-restore-key", "");
+  core.setOutput("snapshot-restore-json", JSON.stringify({
+    status: snapshotConfig.restoreEnabled ? "skipped" : "disabled",
+    hit: false,
+    remoteUrl: snapshotConfig.redactedUrl,
+    reason: snapshotConfig.disabledReason,
+    shortCircuitedBuildCache: false,
+  }));
+  if (snapshotConfig.restoreEnabled) {
+    await markPhase("snapshot-restore");
+    await installSoldr();
+    const snapT0 = Date.now();
+    snapshotRestore = await runSnapshotRemoteRestore({
+      soldrPath: result.soldrPath,
+      remoteUrl: snapshotConfig.remoteUrl,
+      workspace: result.workspace,
+      env: process.env,
+      setSecret: (s) => core.setSecret(s),
+      log: (m) => logger.log(m),
+      warn: (m) => logger.warning(m),
+    });
+    const shortCircuitedBuildCache = snapshotRestore.hit && buildCacheEnabled;
+    core.setOutput("snapshot-restore-status", snapshotRestore.status);
+    core.setOutput("snapshot-restore-hit", snapshotRestore.hit ? "true" : "false");
+    core.setOutput("snapshot-restore-key", snapshotRestore.keyId);
+    core.setOutput("snapshot-restore-json", JSON.stringify({
+      status: snapshotRestore.status,
+      hit: snapshotRestore.hit,
+      remoteUrl: snapshotRestore.remoteUrl,
+      keyId: snapshotRestore.keyId,
+      compatKey: snapshotRestore.compatKey,
+      matchKind: snapshotRestore.matchKind,
+      ancestorDistance: snapshotRestore.ancestorDistance,
+      zccacheSeed: snapshotRestore.zccacheSeed,
+      filesMaterialized: snapshotRestore.filesMaterialized,
+      filesReflinked: snapshotRestore.filesReflinked,
+      filesCopied: snapshotRestore.filesCopied,
+      elapsedMs: snapshotRestore.elapsedMs,
+      degraded: snapshotRestore.degraded,
+      reason: snapshotRestore.reason,
+      shortCircuitedBuildCache,
+    }));
+    statsCollector.record({
+      label: "snapshot-remote",
+      operation: "restore",
+      status: snapshotRestore.status,
+      hit: snapshotRestore.hit,
+      key: snapshotConfig.redactedUrl,
+      matchedKey: snapshotRestore.matchedKey,
+      restoreKeys: [],
+      archiveBytes: null,
+      inflatedBytes: null,
+      fileCount: snapshotRestore.hit ? snapshotRestore.filesMaterialized : null,
+      durationMs: Date.now() - snapT0,
+      timestamp: new Date().toISOString(),
+    });
+    await finishPhase("snapshot-restore");
+  } else if (snapshotConfig.remoteUrl) {
+    logger.log(`snapshot-remote: restore skipped (${snapshotConfig.disabledReason})`);
+  }
+  const snapshotState: SnapshotStatePayload = {
+    remoteUrl: snapshotConfig.remoteUrl,
+    captureMode: snapshotConfig.captureMode,
+    restoreStatus: snapshotRestore?.status ?? (snapshotConfig.restoreEnabled ? "skipped" : "disabled"),
+    restoreHit: Boolean(snapshotRestore?.hit),
+    restoreKeyId: snapshotRestore?.keyId ?? "",
+  };
+  core.saveState("snapshotRemote", JSON.stringify(snapshotState));
+
   // ---- parallel restores ----
   // setup-cache, target-cache, build-cache, and cargo-registry write to
   // disjoint paths and have no inter-dependencies, so they run concurrently.
@@ -970,10 +1066,21 @@ export async function run(): Promise<void> {
     // rustc bump — a store that then hands a build artifacts from another
     // compiler. There is no safe fallback, so the tier stays off instead.
     const fleetToolchain = result.buildCache.restoreKeyToolchain.trim();
-    if (fleetConfig && !fleetToolchain) {
+    const snapshotLegacyPlan = planPostSnapshotLegacyLayers(Boolean(snapshotRestore?.hit), {
+      fleetCache: Boolean(fleetConfig && fleetToolchain),
+      s3Cache: Boolean(s3),
+      actionsBuildCache: true,
+    });
+    if (snapshotLegacyPlan.shortCircuited && snapshotRestore?.matchedKey) {
+      restore = { hit: true, matchedKey: snapshotRestore.matchedKey };
+      logger.log(
+        `build-cache: short-circuited legacy restore tiers via snapshot-remote hit (${snapshotRestore.matchedKey})`,
+      );
+    }
+    if (fleetConfig && !fleetToolchain && !snapshotLegacyPlan.shortCircuited) {
       logger.log("fleet-cache: skipped — no build-cache toolchain prefix to key an identity on");
     }
-    if (fleetConfig && fleetToolchain) {
+    if (snapshotLegacyPlan.runFleetBuildCache && fleetConfig && fleetToolchain) {
       const fleet = await runFleetRestore({
         config: fleetConfig,
         repository: process.env["GITHUB_REPOSITORY"] ?? "",
@@ -1005,11 +1112,12 @@ export async function run(): Promise<void> {
       }
       if (fleet.hit) restore = { hit: true, matchedKey: fleet.matchedKey };
     }
+    const snapshotHit = isSnapshotHit(restore.matchedKey);
     const fleetHit = isFleetHit(restore.matchedKey);
     // Both tiers may be configured; the fleet one simply runs first. A fleet hit
     // means the cache dir is already populated, so S3 must not write an archive
     // over it -- two sources in one tree is neither.
-    if (s3 && !fleetHit) {
+    if (snapshotLegacyPlan.runS3BuildCache && s3 && !fleetHit && !snapshotHit) {
       for (const secret of s3CredentialValues(process.env)) core.setSecret(secret);
       const s3Restore = await s3RestoreFamily(s3.client(), {
         family: "build",
@@ -1040,7 +1148,7 @@ export async function run(): Promise<void> {
       liveReady: () => Boolean(result.buildCache.archivePath) && !zccacheStoreCold(buildCachePath),
     };
     const actionsRestoreFrom = restore.matchedKey;
-    if (!restore.matchedKey) {
+    if (!restore.matchedKey && snapshotLegacyPlan.runActionsBuildCache) {
       // setup-soldr#682: the legacy key is commit-free. Look up its newest
       // generation on its own first, then the bare key and the job fallback.
       const restoreLegacy = async (): Promise<{ hit: boolean; matchedKey: string }> => {
@@ -1075,8 +1183,8 @@ export async function run(): Promise<void> {
     // generation when the session still compiled, never under the bare key.
     // A fleet hit already wrote the cache dir itself; there is no archive and no
     // generation to classify.
-    restore.hit = fleetHit || isWarmBuildCacheMatch(restore.matchedKey, result.buildCache.key);
-    if (restore.matchedKey && restore.matchedKey !== result.buildCache.key && restore.hit) {
+    restore.hit = snapshotHit || fleetHit || isWarmBuildCacheMatch(restore.matchedKey, result.buildCache.key);
+    if (restore.matchedKey && restore.matchedKey !== result.buildCache.key && restore.hit && !snapshotHit) {
       logger.log(`build-cache: restored generation ${restore.matchedKey}`);
     }
     let buildArchiveBytes: number | null = null;
@@ -1084,7 +1192,7 @@ export async function run(): Promise<void> {
     let buildFileCount: number | null = null;
     const actionsMatchedBuildKey = restore.matchedKey;
     const nodeBuildWarm = forgeNodeCache.reusesLiveData("build-cache");
-    if (restore.matchedKey && !fleetHit && !nodeBuildWarm) {
+    if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm) {
       try {
         buildArchiveBytes = fs.statSync(archivePath).size;
       } catch {
@@ -1098,7 +1206,7 @@ export async function run(): Promise<void> {
         restore = { hit: false, matchedKey: "" };
       }
     }
-    if (restore.matchedKey && !fleetHit && !nodeBuildWarm && fileExists(archivePath)) {
+    if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm && fileExists(archivePath)) {
       const magic = await detectCompressMagic(archivePath);
       const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
       if (magic === "zstd" || magic === "gzip" || haveEncryptKey) {
