@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -31,9 +35,50 @@ def test_rematerialization_workflow_has_isolated_baseline_seed_delta_and_warm_jo
     assert jobs["warm"]["needs"] == ["baseline", "delta-seed"]
     assert "github.run_attempt" in workflow["env"]["CACHE_GENERATION"]
     for job_name in PIPELINE_JOBS:
-        checkout = jobs[job_name]["steps"][0]
-        assert checkout["uses"] == "actions/checkout@v4"
+        checkout = next(
+            step
+            for step in jobs[job_name]["steps"]
+            if step.get("uses") == "actions/checkout@v4"
+        )
         assert checkout["with"]["submodules"] == "recursive"
+
+
+@pytest.mark.parametrize(
+    ("job_name", "producer"), [("delta-seed", "seed"), ("warm", "delta-seed")]
+)
+@pytest.mark.parametrize(
+    ("producer_attempt", "expected_code"), [("2", 0), ("1", 1), ("", 1)]
+)
+def test_cache_consumers_check_the_producer_attempt_before_checkout(
+    job_name: str, producer: str, producer_attempt: str, expected_code: int
+) -> None:
+    jobs = _load()["jobs"]
+    assert jobs[producer]["outputs"]["cache-attempt"] == "${{ github.run_attempt }}"
+    guard = jobs[job_name]["steps"][0]
+    assert guard["shell"] == "bash"
+    assert (
+        guard["env"]["PRODUCER_ATTEMPT"]
+        == "${{ needs." + producer + ".outputs.cache-attempt }}"
+    )
+
+    bash = shutil.which("bash")
+    assert bash is not None
+    result = subprocess.run(
+        [bash, "-euo", "pipefail", "-c", guard["run"]],
+        env={
+            **os.environ,
+            "GITHUB_RUN_ATTEMPT": "2",
+            "CACHE_GENERATION": "cook-remat-123-2",
+            "PRODUCER_ATTEMPT": producer_attempt,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == expected_code, result.stderr
+    if expected_code:
+        assert "cook-remat-123-2" in result.stdout
+        assert "Re-run all jobs" in result.stdout
 
 
 def test_seed_asserts_the_cook_save_stayed_inside_the_inventory() -> None:
