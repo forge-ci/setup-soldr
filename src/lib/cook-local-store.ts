@@ -23,8 +23,21 @@ import * as path from "node:path";
 export const COOK_STORE_DIR = "cook-store";
 /** Entries kept per root: the current key plus a few recipe/lockfile neighbours. */
 export const COOK_STORE_KEEP = 4;
+/** Env var pointing to a tenant-shared cook-store root across runner slots (#765). */
+export const SHARED_COOK_STORE_ENV = "SETUP_SOLDR_SHARED_COOK_STORE";
+/** Shared tenant store serves multiple repos/branches, so retain more entries. */
+export const SHARED_COOK_STORE_KEEP = 16;
 const SUFFIX = ".tar.zst";
 const REFLINK_FALLBACK_CODES = new Set(["EXDEV", "ENOTSUP", "EOPNOTSUPP", "EINVAL", "ENOSYS"]);
+
+/**
+ * Resolve the optional tenant-shared cook-store root from the environment (#765).
+ * Returns "" when unset or non-absolute.
+ */
+export function resolveSharedCookStoreRoot(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = env[SHARED_COOK_STORE_ENV]?.trim() ?? "";
+  return raw && path.isAbsolute(raw) ? raw : "";
+}
 
 /**
  * Copy `src` to `dest` preferring a copy-on-write reflink (`COPYFILE_FICLONE`)

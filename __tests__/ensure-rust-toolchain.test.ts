@@ -391,6 +391,121 @@ targets = ["wasm32-unknown-unknown"]
   });
 }
 
+test("#765 Forge public cache hits when rust-toolchain.toml omits profile (default satisfies minimal)", async () => {
+  const helper = "/var/lib/forge-rollout/runtime/current/bin/forge-public-cache";
+  const helperToolchains: Array<string | undefined> = [];
+  const exported: Record<string, string> = {};
+  const paths: string[] = [];
+  const hit = await provisionForgePublicToolchain({
+    workspace: "/checkout",
+    toolchain: {
+      channel: "1.95.0",
+      profile: "minimal",
+      components: [],
+      targets: [],
+    },
+  }, {
+    platform: "linux",
+    arch: "x64",
+    env: {
+      FORGE_NODE_CACHE: "1",
+      SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: "1",
+      RUNNER_ENVIRONMENT: "self-hosted",
+    },
+    which: async (name) => name === "forge-public-cache" ? helper : null,
+    exists: (name) => name === "/checkout/rust-toolchain.toml" ||
+      name === "/opt/forge-cache/public" ||
+      String(name).startsWith(publicTree + "/"),
+    read: (name) => {
+      const rustlib = publicTree + "/lib/rustlib/";
+      if (name === rustlib + "components") {
+        return [
+          "cargo", "rustc", "rust-std-x86_64-unknown-linux-gnu",
+          "clippy-preview", "rustfmt-preview", "rust-docs",
+        ].join("\n");
+      }
+      if (name.startsWith(rustlib + "manifest-")) {
+        return "file:/var/lib/forge-cache/.public-staging/tmp42/payload/bin/rustc\n";
+      }
+      assert.equal(name, "/checkout/rust-toolchain.toml");
+      return `[toolchain]\nchannel = "1.95.0"\n`;
+    },
+    exec: async (_command, _cwd, env) => {
+      helperToolchains.push(env.RUSTUP_TOOLCHAIN);
+      return { stdout: `export RUSTUP_TOOLCHAIN=${publicTree}\n`, stderr: "" };
+    },
+    checkExecutable: (name) => assert.ok([publicTree + "/bin/cargo", publicTree + "/bin/rustc"].includes(name)),
+    addPath: (p) => { paths.push(p); },
+    exportVariable: (name, value) => { exported[name] = value; },
+    log: () => {},
+  });
+  assert.equal(hit, true, "default profile in rust-toolchain.toml satisfies minimal request");
+  assert.deepEqual(helperToolchains, [undefined], "must not suppress rustup publishing via RUSTUP_TOOLCHAIN");
+  assert.deepEqual(exported, { RUSTUP_TOOLCHAIN: publicTree });
+  assert.deepEqual(paths, [publicTree + "/bin"]);
+});
+
+test("#765 provisionForgePublicDylintToolchain links public RO nightly into RUSTUP_HOME/toolchains", async () => {
+  const { provisionForgePublicDylintToolchain } = await import("../src/lib/ensure-rust-toolchain.js");
+  const tmpRustup = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-dylint-ro-"));
+  const helper = "/var/lib/forge-rollout/runtime/current/bin/forge-public-cache";
+  const requests: string[] = [];
+  try {
+    const hit = await provisionForgePublicDylintToolchain({
+      workspace: "/checkout",
+      rustupHome: tmpRustup,
+      dylintToolchain: "nightly-2026-08-15",
+      crossTargets: ["x86_64-pc-windows-msvc"],
+    }, {
+      platform: "linux",
+      arch: "x64",
+      env: {
+        FORGE_NODE_CACHE: "1",
+        SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: "1",
+        RUNNER_ENVIRONMENT: "self-hosted",
+      },
+      which: async (name) => name === "forge-public-cache" ? helper : null,
+      exists: (name) => name === "/opt/forge-cache/public" || String(name).startsWith(publicTree + "/"),
+      read: (name) => {
+        const rustlib = publicTree + "/lib/rustlib/";
+        if (name === rustlib + "components") {
+          return [
+            "cargo", "rustc", "rust-std-x86_64-unknown-linux-gnu",
+            "rust-std-x86_64-pc-windows-msvc",
+            "rustc-dev-x86_64-unknown-linux-gnu",
+            "rust-src",
+            "llvm-tools-preview-x86_64-unknown-linux-gnu",
+          ].join("\n");
+        }
+        if (name.startsWith(rustlib + "manifest-")) {
+          return "file:/var/lib/forge-cache/.public-staging/tmp42/payload/bin/rustc\n";
+        }
+        throw new Error(`unexpected read: ${name}`);
+      },
+      exec: async (_command, _cwd, env, args) => {
+        assert.deepEqual(args, ["--rustup-only"]);
+        requests.push(String(env["FORGE_PUBLIC_RUSTUP_REQUEST"] ?? ""));
+        return { stdout: `export RUSTUP_TOOLCHAIN=${publicTree}\n`, stderr: "" };
+      },
+      checkExecutable: (name) => assert.ok([publicTree + "/bin/cargo", publicTree + "/bin/rustc"].includes(name)),
+      addPath: () => {},
+      exportVariable: () => {},
+      log: () => {},
+    });
+    assert.equal(hit, true);
+    assert.equal(requests.length, 1);
+    const parsedReq = JSON.parse(requests[0]!) as Record<string, unknown>;
+    assert.equal(parsedReq["channel"], "nightly-2026-08-15");
+    assert.deepEqual(parsedReq["components"], ["rustc-dev", "rust-src", "llvm-tools-preview"]);
+    assert.deepEqual(parsedReq["targets"], ["x86_64-pc-windows-msvc"]);
+    const linkPath = path.join(tmpRustup, "toolchains", "nightly-2026-08-15-x86_64-unknown-linux-gnu");
+    assert.equal(fs.lstatSync(linkPath).isSymbolicLink(), true);
+    assert.equal(fs.readlinkSync(linkPath), publicTree);
+  } finally {
+    fs.rmSync(tmpRustup, { recursive: true, force: true });
+  }
+});
+
 // --- Warm filesystem readiness fast-path (forge-ci/soldr#4519) ---
 
 function makeWarmToolchainFixture(overrides?: {
