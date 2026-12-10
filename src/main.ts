@@ -66,7 +66,11 @@ import {
   setupPhaseSummaryOneLine,
   timeSubPhase,
 } from "./lib/phase-timing.js";
-import { ensureRustToolchain, provisionForgePublicToolchain } from "./lib/ensure-rust-toolchain.js";
+import {
+  ensureRustToolchain,
+  provisionForgePublicDylintToolchain,
+  provisionForgePublicToolchain,
+} from "./lib/ensure-rust-toolchain.js";
 import { READONLY_PATHS_ENV, provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
 import { forgeNodeCache, forgeNodeMount } from "./lib/forge-node-cache.js";
 import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
@@ -2084,6 +2088,14 @@ export async function run(): Promise<void> {
   // pinned command binaries, dated nightly/components, and matching driver.
   // Direct Dylint UI tests also need the managed linker directory on PATH.
   await markPhase("dylint-prepare");
+  if (result.dylintCache.cacheIdentity !== "" && result.dylintCache.toolchain) {
+    await provisionForgePublicDylintToolchain({
+      workspace: result.workspace,
+      rustupHome: result.rustupHome,
+      dylintToolchain: result.dylintCache.toolchain,
+      crossTargets: result.dylintCache.crossTargets,
+    });
+  }
   await prepareDylint({
     // cacheIdentity exists for Dylint mode even when every cache layer is
     // disabled; preparation is functionality, not a cache side effect.

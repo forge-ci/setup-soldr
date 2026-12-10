@@ -35,8 +35,13 @@ const publicCacheIO = {
   which: whichOrNull,
   exists: fs.existsSync,
   read: (file: string) => fs.readFileSync(file, "utf8"),
-  async exec(helper: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ stdout: string; stderr: string }> {
-    return execFileAsync(helper, [], { cwd, env, timeout: 120_000, maxBuffer: 64 * 1024 });
+  async exec(
+    helper: string,
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+    args: string[] = [],
+  ): Promise<{ stdout: string; stderr: string }> {
+    return execFileAsync(helper, args, { cwd, env, timeout: 120_000, maxBuffer: 64 * 1024 });
   },
   checkExecutable: (file: string) => fs.accessSync(file, fs.constants.X_OK),
   addPath: core.addPath,
@@ -44,11 +49,26 @@ const publicCacheIO = {
   log: (msg: string) => createLogger(process.env).log(msg),
 };
 
+const PUBLIC_PROFILE_RANK: Record<string, number> = {
+  minimal: 1,
+  default: 2,
+  complete: 3,
+};
+
+function profileSatisfies(provided: unknown, requested: string): boolean {
+  const providedName = typeof provided === "string" && provided.trim() ? provided.trim() : "default";
+  const requestedName = requested.trim() || "minimal";
+  if (providedName === requestedName) return true;
+  const providedRank = PUBLIC_PROFILE_RANK[providedName];
+  const requestedRank = PUBLIC_PROFILE_RANK[requestedName];
+  return providedRank !== undefined && requestedRank !== undefined && providedRank >= requestedRank;
+}
+
 function matchesPublicRequest(values: unknown, requested: string[]): boolean {
   const names = values ?? [];
   if (!Array.isArray(names) || names.some((name) => typeof name !== "string")) return false;
   const unique = new Set(names);
-  return unique.size === new Set(requested).size && requested.every((name) => unique.has(name));
+  return requested.every((name) => unique.has(name));
 }
 
 function publicToolchainComplete(
@@ -132,18 +152,35 @@ export async function provisionForgePublicToolchain(result: {
     const channel = toolchain.channel.trim() || "stable";
     // Rustup treats an absolute toolchain as custom and rejects component
     // or target operations even when the requested package is already present.
+    // #765: an omitted `profile` in rust-toolchain.toml means "default", which
+    // is a strict superset of setup-soldr's default "minimal" profile.
     const matches = publicReadOnly &&
       !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"] &&
       spec && !("path" in spec) &&
       spec["channel"] === channel &&
-      (spec["profile"] ?? "default") === (toolchain.profile.trim() || "minimal") &&
+      profileSatisfies(spec["profile"], toolchain.profile) &&
       matchesPublicRequest(spec["components"], toolchain.components) &&
       matchesPublicRequest(spec["targets"], toolchain.targets);
+
+    if (publicReadOnly && !matches && !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"]) {
+      const reason = !spec
+        ? "missing rust-toolchain.toml"
+        : "path" in spec
+          ? "rust-toolchain.toml uses path"
+          : spec["channel"] !== channel
+            ? `channel mismatch (file=${String(spec["channel"])} requested=${channel})`
+            : !profileSatisfies(spec["profile"], toolchain.profile)
+              ? `profile mismatch (file=${String(spec["profile"] ?? "default")} requested=${toolchain.profile.trim() || "minimal"})`
+              : !matchesPublicRequest(spec["components"], toolchain.components)
+                ? "requested components not covered by rust-toolchain.toml"
+                : "requested targets not covered by rust-toolchain.toml";
+      client.log(`Forge public Rust toolchain skipped (${reason}); seeding Cargo only`);
+    }
 
     // An existing RUSTUP_TOOLCHAIN tells the client to seed only Cargo's cache.
     const { stdout, stderr } = await client.exec(path.resolve(helper), result.workspace, matches
       ? env
-      : { ...env, RUSTUP_TOOLCHAIN: env["RUSTUP_TOOLCHAIN"] || channel });
+      : { ...env, RUSTUP_TOOLCHAIN: env["RUSTUP_TOOLCHAIN"] || channel }, []);
     if (!matches || stderr.trim()) return false;
     const line = stdout.trim();
     const key = /([0-9a-f]{64})'?$/.exec(line)?.[1];
@@ -165,6 +202,111 @@ export async function provisionForgePublicToolchain(result: {
     return true;
   } catch {
     client.log("Forge public cache unavailable; continuing with normal Rust setup");
+    return false;
+  }
+}
+
+const DYLINT_REQUIRED_COMPONENTS = ["rustc-dev", "rust-src", "llvm-tools-preview"];
+
+/**
+ * #765: Provision the pinned Dylint nightly toolchain + compiler components
+ * from the host's read-only Forge public rustup cache and symlink it into
+ * `$RUSTUP_HOME/toolchains/<channel>-x86_64-unknown-linux-gnu` so
+ * `soldr dylint prepare` starts warm with zero per-slot download/decompression.
+ * Fails open to the normal `soldr dylint prepare` path on older hosts or misses.
+ */
+export async function provisionForgePublicDylintToolchain(opts: {
+  workspace: string;
+  rustupHome: string;
+  dylintToolchain: string;
+  crossTargets?: string[];
+}, client = publicCacheIO): Promise<boolean> {
+  const { env } = client;
+  const channel = opts.dylintToolchain.trim();
+  if (!channel || env["RUNNER_ENVIRONMENT"] === "github-hosted" ||
+      client.platform !== "linux" || client.arch !== "x64") return false;
+
+  try {
+    const root = env["FORGE_NODE_CACHE_ROOT"] || "/opt/forge-cache";
+    if (!path.isAbsolute(root)) return false;
+    const bucket = path.join(root, "public");
+    const publicReadOnly = env["SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY"] === "1";
+    if (!publicReadOnly) return false;
+    if (env["FORGE_NODE_CACHE"] !== "1" && !client.exists(bucket)) return false;
+
+    const host = "x86_64-unknown-linux-gnu";
+    const toolchainsDir = path.join(opts.rustupHome, "toolchains");
+    const linkName = channel.endsWith(`-${host}`) ? channel : `${channel}-${host}`;
+    const linkPath = path.join(toolchainsDir, linkName);
+    // If a non-symlink directory already exists in the slot's RUSTUP_HOME, leave it intact.
+    try {
+      const st = fs.lstatSync(linkPath);
+      if (st.isDirectory()) return false;
+    } catch {
+      // Not present yet — continue.
+    }
+
+    let helper = await client.which("forge-public-cache");
+    if (!helper && client.exists(bucket)) {
+      const runtime = env["FORGE_RUNTIME_DIR"] || "/var/lib/forge-rollout/runtime/current";
+      if (path.isAbsolute(runtime)) {
+        helper = await client.which(path.join(runtime, "bin", "forge-public-cache"));
+      }
+    }
+    if (!helper) return false;
+
+    const crossTargets = Array.from(
+      new Set((opts.crossTargets ?? []).map((t) => t.trim()).filter(Boolean)),
+    );
+    const requestPayload = JSON.stringify({
+      kind: "rustup",
+      channel,
+      profile: "minimal",
+      components: DYLINT_REQUIRED_COMPONENTS,
+      targets: crossTargets,
+    });
+    const reqEnv: NodeJS.ProcessEnv = {
+      ...env,
+      FORGE_PUBLIC_RUSTUP_REQUEST: requestPayload,
+    };
+    delete reqEnv["RUSTUP_TOOLCHAIN"];
+
+    const { stdout, stderr } = await client.exec(
+      path.resolve(helper),
+      opts.workspace,
+      reqEnv,
+      ["--rustup-only"],
+    );
+    if (stderr.trim()) return false;
+    const line = stdout.trim();
+    const key = /([0-9a-f]{64})'?$/.exec(line)?.[1];
+    if (!key) return false;
+    const tree = path.join(bucket, "rustup", key);
+    const quoted = /^[\w@%+=:,./-]+$/u.test(tree) ? tree : "'" + tree.replaceAll("'", "'\"'\"'") + "'";
+    if (line !== `export RUSTUP_TOOLCHAIN=${quoted}`) return false;
+    const bin = path.join(tree, "bin");
+    client.checkExecutable(path.join(bin, "rustc"));
+    client.checkExecutable(path.join(bin, "cargo"));
+    if (!publicToolchainComplete(tree, {
+      profile: "minimal",
+      components: DYLINT_REQUIRED_COMPONENTS,
+      targets: crossTargets,
+    }, client)) {
+      client.log(`Forge public Dylint toolchain ${channel} is incomplete; falling back to rustup`);
+      return false;
+    }
+    fs.mkdirSync(toolchainsDir, { recursive: true });
+    try {
+      const existing = fs.lstatSync(linkPath);
+      if (existing.isSymbolicLink()) fs.unlinkSync(linkPath);
+      else return false;
+    } catch {
+      // absent
+    }
+    fs.symlinkSync(tree, linkPath);
+    client.log(`Forge public cache hit: linked Dylint toolchain ${channel} -> ${tree}`);
+    return true;
+  } catch {
     return false;
   }
 }

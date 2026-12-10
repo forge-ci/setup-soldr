@@ -21,7 +21,13 @@ import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as cache from "@actions/cache";
 import { forgeNodeCache } from "./forge-node-cache.js";
 import { activePersistentRoot, remoteCacheBypassed } from "./persistent-root.js";
-import { cookStoreGet, cookStorePath, cookStorePut } from "./cook-local-store.js";
+import {
+  cookStoreGet,
+  cookStorePath,
+  cookStorePut,
+  resolveSharedCookStoreRoot,
+  SHARED_COOK_STORE_KEEP,
+} from "./cook-local-store.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
 import { formatLogLine } from "./log-utils.js";
 import { isReservationConflict, saveReservedCache } from "./two-phase-actions-cache.js";
@@ -663,6 +669,15 @@ async function restorePersistentBase(
       } catch (err) {
         warn(`${label}: local store write-back failed: ${err instanceof Error ? err.message : String(err)}`);
       }
+      const sharedRoot = resolveSharedCookStoreRoot();
+      if (sharedRoot && path.resolve(sharedRoot) !== path.resolve(root)) {
+        try {
+          await cookStorePut(sharedRoot, opts.baseKey, opts.baseArchivePath, SHARED_COOK_STORE_KEEP);
+          opts.log(`${label}: published remote hit to shared store ${cookStorePath(sharedRoot, opts.baseKey)} (#765)`);
+        } catch (err) {
+          warn(`${label}: shared store write-back skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
     }
     return remote;
   }
@@ -675,6 +690,21 @@ async function restorePersistentBase(
     }
   } catch (err) {
     warn(`${label}: local store read failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const sharedRoot = resolveSharedCookStoreRoot();
+  if (sharedRoot && path.resolve(sharedRoot) !== path.resolve(root)) {
+    try {
+      const bytes = await cookStoreGet(sharedRoot, opts.baseKey, opts.baseArchivePath, false);
+      if (bytes > 0) {
+        opts.log(`${label}: shared store hit key=${opts.baseKey} archive=${bytes}B (#765)`);
+        return {
+          hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath,
+          archiveBytes: bytes, retryRemote: restoreRemote,
+        };
+      }
+    } catch (err) {
+      warn(`${label}: shared store read failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   const peer = opts.persistentCookPeerRoot;
   if (peer && path.isAbsolute(peer) && path.resolve(peer) !== path.resolve(root)) {
@@ -1146,6 +1176,21 @@ export async function saveLayeredCookCache(opts: CookLayeredSaveOpts): Promise<C
         `cook-cache-${layer}: saved to local store ${cookStorePath(persistentRoot, exactKey)} ` +
           `archive=${archive.archiveBytes}B files=${archive.fileCount ?? "?"} (#675)`,
       );
+      const sharedRoot = resolveSharedCookStoreRoot();
+      if (layer === "base" && sharedRoot && path.resolve(sharedRoot) !== path.resolve(persistentRoot)) {
+        try {
+          await cookStorePut(sharedRoot, exactKey, archivePath, SHARED_COOK_STORE_KEEP);
+          log(
+            `cook-cache-${layer}: published to shared store ${cookStorePath(sharedRoot, exactKey)} ` +
+              `archive=${archive.archiveBytes}B (#765)`,
+          );
+        } catch (err) {
+          log(
+            `cook-cache-${layer}: shared store publish skipped: ` +
+              `${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
       return {
         status: "saved-local",
         archiveBytes: archive.archiveBytes,

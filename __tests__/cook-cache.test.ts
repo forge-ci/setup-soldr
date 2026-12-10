@@ -1220,3 +1220,74 @@ test("#675 runCookRecipes cooks each recipe in order and stops at the first fail
   assert.deepEqual(ran, ["--profile dev", "--target t1"]);
   assert.equal(failed.exitCode, 101);
 });
+
+test("#765 shared cook-store publishes from slot 1 and serves slot 2 without remote restore", async () => {
+  const { resolveSharedCookStoreRoot, cookStorePath } = await import("../src/lib/cook-local-store.js");
+  const { PERSISTENT_ROOT_ENV, resetPersistentRootLogForTest } = await import("../src/lib/persistent-root.js");
+  const tmp = mkTmp("cook-shared-");
+  const slot1Root = path.join(tmp, "slot1");
+  const slot2Root = path.join(tmp, "slot2");
+  const sharedRoot = path.join(tmp, "shared-cook");
+  const targetDir = path.join(tmp, "target");
+  fs.mkdirSync(slot1Root, { recursive: true });
+  fs.mkdirSync(slot2Root, { recursive: true });
+  fs.mkdirSync(sharedRoot, { recursive: true });
+  fs.mkdirSync(targetDir, { recursive: true });
+  fs.writeFileSync(path.join(targetDir, "libfoo.rlib"), "compiled");
+
+  assert.equal(resolveSharedCookStoreRoot({ SETUP_SOLDR_SHARED_COOK_STORE: sharedRoot }), sharedRoot);
+  assert.equal(resolveSharedCookStoreRoot({}), "");
+
+  const prevShared = process.env["SETUP_SOLDR_SHARED_COOK_STORE"];
+  const prevRoot = process.env[PERSISTENT_ROOT_ENV];
+  process.env["SETUP_SOLDR_SHARED_COOK_STORE"] = sharedRoot;
+  resetPersistentRootLogForTest();
+  try {
+    // Slot 1 saves cooked base -> lands in both slot1 local cook-store and tenant-shared cook-store.
+    process.env[PERSISTENT_ROOT_ENV] = slot1Root;
+    const saveArchive = path.join(tmp, "slot1.base.tar.zst");
+    const saveRes = await saveLayeredCookCache({
+      soldrBinary: "soldr",
+      projectRoot: tmp,
+      targetDir,
+      exactKey: "cook-base-v4-shared-test",
+      archivePath: saveArchive,
+      layer: "base",
+      zstdLevel: "1",
+      log: () => {},
+      runSoldrJson: async () => {
+        fs.writeFileSync(saveArchive, "shared-cooked-closure-bytes");
+        return { code: 0, stdout: "", stderr: "", payload: { cache_files: 3 } };
+      },
+    });
+    assert.equal(saveRes.status, "saved-local");
+    assert.equal(fs.existsSync(cookStorePath(sharedRoot, "cook-base-v4-shared-test")), true);
+
+    // Slot 2 (empty local cook-store) hits the tenant-shared cook-store with 0 remote restores.
+    process.env[PERSISTENT_ROOT_ENV] = slot2Root;
+    let remoteCalls = 0;
+    const restoreDest = path.join(tmp, "slot2.base.tar.zst");
+    const restoreRes = await restoreLayeredCookCacheArchives({
+      baseKey: "cook-base-v4-shared-test",
+      deltaKey: "cook-delta-v4-shared-test",
+      baseArchivePath: restoreDest,
+      deltaArchivePath: path.join(tmp, "slot2.delta.tar.zst"),
+      deltaEnabled: false,
+      log: () => {},
+      restoreCache: async () => {
+        remoteCalls += 1;
+        return undefined;
+      },
+    });
+    assert.equal(restoreRes.base.hit, true);
+    assert.equal(remoteCalls, 0);
+    assert.equal(fs.readFileSync(restoreDest, "utf8"), "shared-cooked-closure-bytes");
+  } finally {
+    if (prevRoot === undefined) delete process.env[PERSISTENT_ROOT_ENV];
+    else process.env[PERSISTENT_ROOT_ENV] = prevRoot;
+    if (prevShared === undefined) delete process.env["SETUP_SOLDR_SHARED_COOK_STORE"];
+    else process.env["SETUP_SOLDR_SHARED_COOK_STORE"] = prevShared;
+    resetPersistentRootLogForTest();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

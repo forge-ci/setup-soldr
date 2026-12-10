@@ -53447,6 +53447,16 @@ async function restorePersistentBase(root, opts, warn, restore) {
             catch (err) {
                 warn(`${label}: local store write-back failed: ${err instanceof Error ? err.message : String(err)}`);
             }
+            const sharedRoot = (0, cook_local_store_js_1.resolveSharedCookStoreRoot)();
+            if (sharedRoot && path.resolve(sharedRoot) !== path.resolve(root)) {
+                try {
+                    await (0, cook_local_store_js_1.cookStorePut)(sharedRoot, opts.baseKey, opts.baseArchivePath, cook_local_store_js_1.SHARED_COOK_STORE_KEEP);
+                    opts.log(`${label}: published remote hit to shared store ${(0, cook_local_store_js_1.cookStorePath)(sharedRoot, opts.baseKey)} (#765)`);
+                }
+                catch (err) {
+                    warn(`${label}: shared store write-back skipped: ${err instanceof Error ? err.message : String(err)}`);
+                }
+            }
         }
         return remote;
     }
@@ -53460,6 +53470,22 @@ async function restorePersistentBase(root, opts, warn, restore) {
     }
     catch (err) {
         warn(`${label}: local store read failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    const sharedRoot = (0, cook_local_store_js_1.resolveSharedCookStoreRoot)();
+    if (sharedRoot && path.resolve(sharedRoot) !== path.resolve(root)) {
+        try {
+            const bytes = await (0, cook_local_store_js_1.cookStoreGet)(sharedRoot, opts.baseKey, opts.baseArchivePath, false);
+            if (bytes > 0) {
+                opts.log(`${label}: shared store hit key=${opts.baseKey} archive=${bytes}B (#765)`);
+                return {
+                    hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath,
+                    archiveBytes: bytes, retryRemote: restoreRemote,
+                };
+            }
+        }
+        catch (err) {
+            warn(`${label}: shared store read failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
     }
     const peer = opts.persistentCookPeerRoot;
     if (peer && path.isAbsolute(peer) && path.resolve(peer) !== path.resolve(root)) {
@@ -53880,6 +53906,18 @@ async function saveLayeredCookCache(opts) {
             await (0, cook_local_store_js_1.cookStorePut)(persistentRoot, exactKey, archivePath);
             log(`cook-cache-${layer}: saved to local store ${(0, cook_local_store_js_1.cookStorePath)(persistentRoot, exactKey)} ` +
                 `archive=${archive.archiveBytes}B files=${archive.fileCount ?? "?"} (#675)`);
+            const sharedRoot = (0, cook_local_store_js_1.resolveSharedCookStoreRoot)();
+            if (layer === "base" && sharedRoot && path.resolve(sharedRoot) !== path.resolve(persistentRoot)) {
+                try {
+                    await (0, cook_local_store_js_1.cookStorePut)(sharedRoot, exactKey, archivePath, cook_local_store_js_1.SHARED_COOK_STORE_KEEP);
+                    log(`cook-cache-${layer}: published to shared store ${(0, cook_local_store_js_1.cookStorePath)(sharedRoot, exactKey)} ` +
+                        `archive=${archive.archiveBytes}B (#765)`);
+                }
+                catch (err) {
+                    log(`cook-cache-${layer}: shared store publish skipped: ` +
+                        `${err instanceof Error ? err.message : String(err)}`);
+                }
+            }
             return {
                 status: "saved-local",
                 archiveBytes: archive.archiveBytes,
@@ -54050,7 +54088,8 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.COOK_STORE_KEEP = exports.COOK_STORE_DIR = void 0;
+exports.SHARED_COOK_STORE_KEEP = exports.SHARED_COOK_STORE_ENV = exports.COOK_STORE_KEEP = exports.COOK_STORE_DIR = void 0;
+exports.resolveSharedCookStoreRoot = resolveSharedCookStoreRoot;
 exports.copyFileReflink = copyFileReflink;
 exports.cookStoreDir = cookStoreDir;
 exports.cookStorePath = cookStorePath;
@@ -54080,8 +54119,20 @@ const path = __importStar(__nccwpck_require__(76760));
 exports.COOK_STORE_DIR = "cook-store";
 /** Entries kept per root: the current key plus a few recipe/lockfile neighbours. */
 exports.COOK_STORE_KEEP = 4;
+/** Env var pointing to a tenant-shared cook-store root across runner slots (#765). */
+exports.SHARED_COOK_STORE_ENV = "SETUP_SOLDR_SHARED_COOK_STORE";
+/** Shared tenant store serves multiple repos/branches, so retain more entries. */
+exports.SHARED_COOK_STORE_KEEP = 16;
 const SUFFIX = ".tar.zst";
 const REFLINK_FALLBACK_CODES = new Set(["EXDEV", "ENOTSUP", "EOPNOTSUPP", "EINVAL", "ENOSYS"]);
+/**
+ * Resolve the optional tenant-shared cook-store root from the environment (#765).
+ * Returns "" when unset or non-absolute.
+ */
+function resolveSharedCookStoreRoot(env = process.env) {
+    const raw = env[exports.SHARED_COOK_STORE_ENV]?.trim() ?? "";
+    return raw && path.isAbsolute(raw) ? raw : "";
+}
 /**
  * Copy `src` to `dest` preferring a copy-on-write reflink (`COPYFILE_FICLONE`)
  * when supported (e.g. Btrfs/XFS/APFS) and falling back to a regular copy when
