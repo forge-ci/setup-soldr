@@ -24,7 +24,8 @@ inputs:
       Soldr version or tag to install. Defaults to the soldr release this
       setup-soldr build is vendor-locked to (resolved with no network lookup;
       bumped on every soldr release). Pass `latest` to resolve the newest
-      release at run time instead.
+      stable release at run time. Pass `dev-<40-hex commit>` to opt into an
+      exact development prerelease with a SHA-256 sidecar.
     required: false
     default: "0.9.66"
   repo:
