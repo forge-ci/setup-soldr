@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { ensureSoldr, _internal } from "../src/lib/ensure-soldr.js";
+import { ensureSoldr, installedSoldrReleaseIsUsable, _internal } from "../src/lib/ensure-soldr.js";
 
 // Most of ensure-soldr's logic depends on external HTTP + subprocess, both of
 // which we don't want to actually exercise in unit tests. We focus on the
@@ -184,6 +184,63 @@ test("selectReleaseAsset keeps prior first-match behaviour for older releases wi
     archiveExt: "zip",
     source: "github-release",
   });
+});
+
+test("a dev release requires its exact target archive and verifies the published checksum", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-dev-release-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const { target, binaryName } = _internal.detectTarget();
+  const tag = `dev-${"a".repeat(40)}`;
+  const repo = "forge-ci/soldr";
+  const name = `soldr-${target}.tar.zst`;
+  const url = `https://github.com/${repo}/releases/download/${tag}/${name}`;
+  const wrongName = `soldr-${target}-other.tar.zst`;
+  const alternative = { name: wrongName, browser_download_url: url.replace(name, wrongName) };
+  const release = { tag_name: tag, prerelease: true, assets: [alternative, { name, browser_download_url: url }] };
+  assert.equal(_internal.selectReleaseAsset({ ...release, assets: [alternative] }, target), null);
+
+  let hasChecksum = false;
+  let archiveRequests = 0;
+  t.mock.method(globalThis, "fetch", async (input: string | URL) => {
+    const request = String(input);
+    if (request === `https://api.github.com/repos/${repo}/releases/tags/${tag}`) return Response.json(release);
+    if (request === `${url}.sha256`) {
+      return hasChecksum ? new Response(`${"a".repeat(64)}  ${name}\n`) : new Response(null, { status: 404 });
+    }
+    assert.equal(request, url);
+    archiveRequests++;
+    return new Response("archive with the wrong digest");
+  });
+  const soldrPath = path.join(root, binaryName);
+  const install = () => ensureSoldr({
+    githubToken: "",
+    nodeCacheRoot: "",
+    resolveResult: {
+      soldrPath, soldrRepo: repo, soldrRef: "", soldrSourcePath: "", soldrSourceIdentity: "",
+      soldrVersionRequested: tag, soldrVersionResolved: tag,
+    } as Parameters<typeof ensureSoldr>[0]["resolveResult"],
+  });
+  await assert.rejects(install(), /missing or inconsistent SHA-256 sidecar/);
+  assert.equal(archiveRequests, 0);
+  hasChecksum = true;
+  await assert.rejects(install(), /SHA-256 mismatch/);
+  assert.equal(archiveRequests, 1);
+  assert.equal(fs.existsSync(soldrPath), false);
+});
+
+test("cached dev binaries must report the pinned commit as well as a usable release version", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-dev-identity-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const commit = "a".repeat(40);
+  const windows = process.platform === "win32";
+  const binary = path.join(root, windows ? "soldr.cmd" : "soldr");
+  const payload = JSON.stringify({ soldr_version: "0.9.65", build_commit: commit });
+  fs.writeFileSync(binary, windows ? `@echo off\r\necho ${payload}\r\n` : `#!/bin/sh\nprintf '%s\\n' '${payload}'\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "soldr-daemon"), "fixture");
+  fs.writeFileSync(path.join(root, "cargo-chef"), "fixture");
+
+  assert.equal(await installedSoldrReleaseIsUsable(binary, `dev-${commit}`), true);
+  assert.equal(await installedSoldrReleaseIsUsable(binary, `dev-${"a".repeat(39)}b`), false);
 });
 
 test("selectPypiWheel maps an official wheel to the requested target and digest", () => {

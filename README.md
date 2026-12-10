@@ -435,7 +435,7 @@ preferred for new workflows.
 
 | Input | Meaning |
 |---|---|
-| `version` | Soldr release tag or version to install. Defaults to the soldr release this setup-soldr build is vendor-locked to (`src/lib/default-soldr-version.ts`), resolved with no network lookup; `ingest-soldr-release.yml` bumps it on each soldr release. Pass `latest` to resolve the newest release at run time. |
+| `version` | Soldr release tag or version to install. Defaults to the soldr release this setup-soldr build is vendor-locked to (`src/lib/default-soldr-version.ts`), resolved with no network lookup. `ingest-soldr-release.yml` bumps it on each soldr release. Pass `latest` to resolve the newest stable release or `dev-<40-hex commit>` to opt into a published development prerelease. Development builds require a SHA-256 sidecar for the runner's archive, and the executable must report the pinned commit. |
 | `source-path` | Internal development override that builds Soldr from a pinned local Git checkout such as `_vender/soldr`; the checkout must include required submodules. Release assets remain the production default. |
 | `cross-targets` | One canonical target per job for Soldr blessed preparation; use a matrix for multiple targets. |
 | `token` | GitHub token used for authenticated release metadata and asset download requests. Defaults to `${{ github.token }}`. |

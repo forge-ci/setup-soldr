@@ -13,7 +13,7 @@ import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as tc from "@actions/tool-cache";
 import * as fzstd from "fzstd";
 import { createLogger, streamExec } from "./log-utils.js";
-import { isSymbolsSidecar, pypiWheelHasTarget, retryReleaseRequest } from "./release-readiness.js";
+import { isDevReleaseTag, isSymbolsSidecar, pypiWheelHasTarget, retryReleaseRequest } from "./release-readiness.js";
 import type { ResolveResult } from "./types.js";
 import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
@@ -155,7 +155,7 @@ async function fetchJson(url: string, githubToken: string, source = "GitHub API"
 
 function releaseUrl(repo: string, version: string): string {
   if (version) {
-    const tag = version.startsWith("v") ? version : `v${version}`;
+    const tag = version.startsWith("v") || isDevReleaseTag(version) ? version : `v${version}`;
     return githubApiUrl(`repos/${repo}/releases/tags/${tag}`);
   }
   return githubApiUrl(`repos/${repo}/releases/latest`);
@@ -173,7 +173,7 @@ export async function probeReleaseWithoutApi(
   target: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Record<string, unknown> | null> {
-  if (!version || !target) return null;
+  if (!version || !target || isDevReleaseTag(version)) return null;
   const tag = version.startsWith("v") ? version : `v${version}`;
   for (const ext of ["tar.zst", "tar.gz", "zip"]) {
     const name = `soldr-${tag}-${target}.${ext}`;
@@ -206,6 +206,7 @@ async function fetchRelease(
   target = "",
   preferDigest = false,
 ): Promise<Record<string, unknown>> {
+  const devRelease = isDevReleaseTag(version);
   const pinned = resolvePinnedSoldrRelease(repo, version);
   if (pinned) return pinned;
   if (!githubToken.trim() && !preferDigest) {
@@ -214,7 +215,7 @@ async function fetchRelease(
   }
   const url = releaseUrl(repo, version);
   try {
-    return await retryReleaseRequest(() => fetchJson(url, githubToken), {
+    const release = await retryReleaseRequest(() => fetchJson(url, githubToken), {
       isRetryable: error => {
         const message = error instanceof Error ? error.message : String(error);
         const status = message.match(/HTTP\s+(\d{3})\b/)?.[1];
@@ -225,6 +226,10 @@ async function fetchRelease(
         core.info(`Release ${version || "latest"} was not ready (attempt ${attempt}/3): ${detail}; retrying exact tag`);
       },
     });
+    if (devRelease && (release["tag_name"] !== version || release["prerelease"] !== true || release["draft"] === true)) {
+      throw new Error(`expected a published Soldr prerelease with exact tag ${version}`);
+    }
+    return release;
   } catch (error) {
     if (preferDigest && !githubToken.trim()) {
       const probed = await probeReleaseWithoutApi(repo, version, target);
@@ -274,7 +279,7 @@ async function resolveRefCommitSha(repo: string, ref: string, githubToken: strin
   return sha;
 }
 
-async function installedVersion(binaryPath: string): Promise<string | null> {
+async function installedVersion(binaryPath: string, expectedTag = ""): Promise<string | null> {
   if (!fs.existsSync(binaryPath)) return null;
   let stdout = "";
   const code = await new ToolRunner(binaryPath, ["version", "--json"], {
@@ -292,6 +297,7 @@ async function installedVersion(binaryPath: string): Promise<string | null> {
     // regression (empty stdout, e.g. soldr v0.7.85/v0.7.87) all resolve to
     // null here, which makes the caller refresh the cached install.
     const payload = parseVersionJsonOutput(stdout);
+    if (isDevReleaseTag(expectedTag) && payload["build_commit"] !== expectedTag.slice(4).toLowerCase()) return null;
     const v = payload["soldr_version"];
     return typeof v === "string" ? v : null;
   } catch {
@@ -308,8 +314,9 @@ export async function installedSoldrReleaseIsUsable(
   binaryPath: string,
   expectedVersion: string,
 ): Promise<boolean> {
-  const current = await installedVersion(binaryPath);
-  if (current === null || normalizeVersion(current) !== normalizeVersion(expectedVersion)) {
+  const devRelease = isDevReleaseTag(expectedVersion);
+  const current = await installedVersion(binaryPath, expectedVersion);
+  if (current === null || (!devRelease && normalizeVersion(current) !== normalizeVersion(expectedVersion))) {
     return false;
   }
   const installDir = path.dirname(binaryPath);
@@ -323,7 +330,7 @@ export async function installedSoldrReleaseIsUsable(
   return hasRequiredReleasePayload(
     installDir,
     binaryName,
-    expectedVersion,
+    devRelease ? current : expectedVersion,
     !isPypiWheelInstall || bundledCargoChefVersionForSoldr(expectedVersion) !== null,
   );
 }
@@ -418,6 +425,7 @@ function selectReleaseAsset(
   const assets = release["assets"];
   if (!Array.isArray(assets)) throw new Error("release payload has no assets array");
   const tag = typeof release["tag_name"] === "string" ? (release["tag_name"] as string).trim() : "";
+  const devRelease = isDevReleaseTag(tag);
   // Preference order: tar.zst (newer releases — soldr 0.7.30+ ships these
   // for every platform including Windows MSVC), tar.gz (older Linux/macOS),
   // zip (older Windows). Within each extension class, an asset named exactly
@@ -425,15 +433,16 @@ function selectReleaseAsset(
   // wins (matching earlier, pre-#1010 release naming). Debug-symbol sidecar
   // assets (`soldr-vX.Y.Z-<triple>-symbols.tar.zst`, soldr#? / DEBUG_SIDECARS.md)
   // are never eligible — GitHub lists them ahead of the real binary archive.
-  const extPreference: ArchiveExt[] = ["tar.zst", "tar.gz", "zip"];
+  const extPreference: ArchiveExt[] = devRelease ? ["tar.zst"] : ["tar.zst", "tar.gz", "zip"];
   for (const ext of extPreference) {
     const suffix = `.${ext}`;
-    const exactName = tag ? `soldr-${tag}-${target}.${ext}` : null;
+    const exactName = devRelease ? `soldr-${target}.${ext}` : tag ? `soldr-${tag}-${target}.${ext}` : null;
     let fallback: InstallAsset | null = null;
     for (const asset of assets) {
       if (typeof asset !== "object" || asset === null) continue;
       const a = asset as Record<string, unknown>;
       const name = typeof a["name"] === "string" ? (a["name"] as string) : "";
+      if (devRelease && name !== exactName) continue;
       if (!name.includes(target) || !name.endsWith(suffix) || isSymbolsSidecar(name)) continue;
       const url = a["browser_download_url"];
       if (typeof url !== "string") continue;
@@ -1140,7 +1149,7 @@ function pinnedReleaseAsset(root: string, repo: string, tag: string, target: str
 }
 
 async function releaseChecksum(repo: string, tag: string, filename: string): Promise<string | undefined> {
-  const manifest = `soldr-${tag}-SHA256SUMS.txt`;
+  const manifest = isDevReleaseTag(tag) ? `${filename}.sha256` : `soldr-${tag}-SHA256SUMS.txt`;
   const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${manifest}`;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
@@ -1422,10 +1431,12 @@ export async function ensureSoldr(opts: {
 
   // Release branch
   const resolvedVersion = resolveResult.soldrVersionResolved.trim() || requestedVersion;
+  const devRelease = isDevReleaseTag(resolvedVersion);
   const nodeCacheRoot = opts.nodeCacheRoot ?? forgeNodeCacheRoot(process.env);
-  const current = nodeCacheRoot ? null : await installedVersion(binaryPath);
+  const current = nodeCacheRoot ? null : await installedVersion(binaryPath, resolvedVersion);
   if (current !== null && resolvedVersion) {
-    if (normalizeVersion(current) === normalizeVersion(resolvedVersion)) {
+    const matches = devRelease || normalizeVersion(current) === normalizeVersion(resolvedVersion);
+    if (matches) {
       const installMetadata = loadReleaseInstallMetadata(installDir);
       const isPypiWheelInstall =
         installMetadata?.source === "pypi-wheel" &&
@@ -1434,18 +1445,18 @@ export async function ensureSoldr(opts: {
       const hasRequiredPayload = hasRequiredReleasePayload(
         installDir,
         binaryName,
-        resolvedVersion,
+        devRelease ? current : resolvedVersion,
         !isPypiWheelInstall || bundledCargoChefVersionForSoldr(resolvedVersion) !== null,
       );
       if (hasRequiredPayload) {
         exportBundledCargoChefIfPresent(installDir, binaryName);
         log(`Using cached soldr ${current} at ${binaryPath}`);
-        core.setOutput("installed_version", current);
+        core.setOutput("installed_version", devRelease ? resolvedVersion : current);
         return;
       }
       log(`Cached soldr ${current} is missing bundled release payload; refreshing`);
     }
-    if (normalizeVersion(current) !== normalizeVersion(resolvedVersion)) {
+    if (!matches) {
       log(`Cached soldr ${current} does not match requested release ${resolvedVersion}; refreshing`);
     }
   }
@@ -1453,8 +1464,8 @@ export async function ensureSoldr(opts: {
   log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
   const treeRoot = extractCacheRoot();
   // Cache tag-to-digest pins only for exact official releases.
-  const pinRoot = treeRoot && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;
-  let tagName = resolvedVersion.startsWith("v") ? resolvedVersion : `v${resolvedVersion}`;
+  const pinRoot = treeRoot && !devRelease && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;
+  let tagName = resolvedVersion.startsWith("v") || devRelease ? resolvedVersion : `v${resolvedVersion}`;
   let releaseAsset = pinRoot && resolvedVersion ? pinnedReleaseAsset(pinRoot, repo, tagName, target) : null;
   if (!releaseAsset) {
     const preferDigest = Boolean(nodeCacheRoot || treeRoot);
@@ -1463,9 +1474,16 @@ export async function ensureSoldr(opts: {
     if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
       throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
     }
-    releaseAsset = selectReleaseAsset(release, target, preferDigest);
-    if (preferDigest && releaseAsset && !releaseAsset.expectedSha256 && tagName) {
-      releaseAsset.expectedSha256 = await releaseChecksum(repo, tagName, releaseAsset.name);
+    releaseAsset = selectReleaseAsset(release, target, preferDigest || devRelease);
+    if (devRelease && !releaseAsset) {
+      throw new Error(`Soldr prerelease ${tagName} does not contain soldr-${target}.tar.zst`);
+    }
+    if (releaseAsset && tagName && (devRelease || (preferDigest && !releaseAsset.expectedSha256))) {
+      const checksum = await releaseChecksum(repo, tagName, releaseAsset.name);
+      if (devRelease && (!checksum || (releaseAsset.expectedSha256 && releaseAsset.expectedSha256 !== checksum))) {
+        throw new Error(`missing or inconsistent SHA-256 sidecar for ${releaseAsset.name} in ${tagName}`);
+      }
+      releaseAsset.expectedSha256 = checksum;
     }
   }
   let asset: InstallAsset;
@@ -1476,9 +1494,12 @@ export async function ensureSoldr(opts: {
       asset: releaseAsset, version: tagName, target, repo,
       directory: tmp, githubToken, log: core.info, nodeCacheRoot,
     });
-    const install = (selected: InstallAsset, tree: string, fromCache = false): string[] => {
+    const install = async (selected: InstallAsset, tree: string, fromCache = false): Promise<string[]> => {
       const sourceBinary = findFile(tree, binaryName);
       if (!sourceBinary) throw new Error(`downloaded archive did not contain ${binaryName}`);
+      if (devRelease && !(await installedSoldrReleaseIsUsable(sourceBinary, tagName))) {
+        throw new Error(`Soldr development build does not match ${tagName} or is missing its runtime payload`);
+      }
       clearBundledReleasePayload(installDir, binaryName);
       fs.copyFileSync(sourceBinary, binaryPath);
       if (process.platform !== "win32") fs.chmodSync(binaryPath, 0o755);
@@ -1504,8 +1525,8 @@ export async function ensureSoldr(opts: {
             }
             await extractBinary(downloaded.archivePath, selected.archiveExt, binaryName, dir);
           },
-          use: (tree, stamp) => {
-            const installed = install(selected, tree, Boolean(stamp));
+          use: async (tree, stamp) => {
+            const installed = await install(selected, tree, Boolean(stamp));
             if (stamp && pinRoot && resolvedVersion) rememberReleaseDigest(pinRoot, selected.url, sha256);
             return installed;
           },
@@ -1520,7 +1541,7 @@ export async function ensureSoldr(opts: {
       const downloaded = alternate ?? await download();
       asset = downloaded.asset;
       await extractBinary(downloaded.archivePath, asset.archiveExt, binaryName, fallback);
-      copied = install(asset, fallback);
+      copied = await install(asset, fallback);
     }
     const cargoChefVersion = asset.source === "pypi-wheel"
       ? bundledCargoChefVersionForSoldr(tagName)
