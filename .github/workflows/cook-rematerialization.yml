@@ -114,6 +114,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
+      cache-attempt: ${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -202,7 +203,18 @@ jobs:
     needs: seed
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      cache-attempt: ${{ github.run_attempt }}
     steps:
+      - name: Require a cache seeded in this attempt
+        shell: bash
+        env:
+          PRODUCER_ATTEMPT: ${{ needs.seed.outputs.cache-attempt }}
+        run: |
+          if [[ "$PRODUCER_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then
+            printf '::error::Cache generation %s was not seeded in this attempt. Re-run all jobs to rebuild the base and delta.\n' "$CACHE_GENERATION"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -256,6 +268,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Require a cache seeded in this attempt
+        shell: bash
+        env:
+          PRODUCER_ATTEMPT: ${{ needs.delta-seed.outputs.cache-attempt }}
+        run: |
+          if [[ "$PRODUCER_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then
+            printf '::error::Cache generation %s was not seeded in this attempt. Re-run all jobs to rebuild the base and delta.\n' "$CACHE_GENERATION"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           submodules: recursive
