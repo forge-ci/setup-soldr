@@ -220,7 +220,7 @@ EXPECTED_OUTPUTS = {
     "zstd-level",
 }
 
-EXPECTED_SOLDR_DEFAULT_VERSION = "0.9.66"
+EXPECTED_SOLDR_DEFAULT_VERSION = "0.9.67"
 
 
 def _load_action() -> dict:
