@@ -688,6 +688,7 @@ export async function run(): Promise<void> {
   if (miniEnabled) {
     const eligibility = isEligibleForMiniCache({
       hasRef: Boolean(result.soldrRef.trim()),
+      override: Boolean(result.soldrOverride),
       enable: result.enabled,
       resolvedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
     });

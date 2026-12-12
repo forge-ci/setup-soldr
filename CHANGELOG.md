@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fleet soldr override (gh-runner#930): `SETUP_SOLDR_SOLDR_URL` +
+  mandatory `SETUP_SOLDR_SOLDR_SHA256` (+ optional `SETUP_SOLDR_SOLDR_VERSION`)
+  job env installs a locally built soldr archive instead of the release pick,
+  sha256-verified and version-checked, with a loud `SOLDR OVERRIDE` notice.
 - Build-cache generation restore, second fix (#682, after #686). GitHub's
   cache lookup exact-matches the primary key and every restore key before it
   tries any prefix, so #686's `[<exact>-g, <exact>, ...]` still exact-hit the

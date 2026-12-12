@@ -2652,3 +2652,21 @@ test("runner component carry is macOS-only; the system strategy already uses the
   assert.deepEqual(result.toolchain.components, []);
   assert.deepEqual(probed, []);
 });
+
+test("gh-runner#930: SETUP_SOLDR_SOLDR_URL replaces the release pick; an explicit ref wins", async () => {
+  const sha = "c".repeat(64);
+  const overrideEnv = {
+    SETUP_SOLDR_SOLDR_URL: "http://172.17.0.1:7879/soldr-dell/soldr-x86_64-unknown-linux-gnu.tar.zst",
+    SETUP_SOLDR_SOLDR_SHA256: sha,
+    SETUP_SOLDR_SOLDR_VERSION: "0.9.67+dell.0a6491f5abcd",
+  };
+  const { result } = await run({}, { ...overrideEnv, INPUT_VERSION: "0.9.67" });
+  assert.equal(result.soldrVersionResolved, "0.9.67+dell.0a6491f5abcd");
+  assert.equal(result.soldrVersionRequested, "0.9.67+dell.0a6491f5abcd");
+  assert.equal(result.soldrOverride?.sha256, sha);
+
+  const withRef = await run({}, { ...overrideEnv, INPUT_REF: "main" });
+  assert.equal(withRef.result.soldrOverride, undefined);
+
+  await assert.rejects(run({}, { SETUP_SOLDR_SOLDR_URL: overrideEnv.SETUP_SOLDR_SOLDR_URL }), /SHA256/);
+});

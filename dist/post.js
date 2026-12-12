@@ -54999,6 +54999,7 @@ exports.restoreNodeArchive = restoreNodeArchive;
 exports.publishNodeArchive = publishNodeArchive;
 exports.downloadReleaseAsset = downloadReleaseAsset;
 exports.ensureSoldr = ensureSoldr;
+exports.installSoldrOverride = installSoldrOverride;
 const fs = __importStar(__nccwpck_require__(73024));
 const node_crypto_1 = __nccwpck_require__(77598);
 const os = __importStar(__nccwpck_require__(48161));
@@ -55016,6 +55017,7 @@ const download_mirror_js_1 = __nccwpck_require__(69640);
 const pinned_soldr_release_cjs_1 = __nccwpck_require__(45349);
 const extract_cache_js_1 = __nccwpck_require__(67541);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
+const soldr_override_js_1 = __nccwpck_require__(15684);
 const CARGO_CHEF_VERSION_BY_SOLDR = {
     "0.9.0": "0.1.73",
     "0.9.1": "0.1.73",
@@ -56247,6 +56249,12 @@ async function ensureSoldr(opts) {
         core.setOutput("installed_version", current ?? requestedRef);
         return;
     }
+    if (resolveResult.soldrOverride) {
+        await installSoldrOverride({
+            override: resolveResult.soldrOverride, installDir, binaryName, binaryPath, target, log,
+        });
+        return;
+    }
     // Release branch
     const resolvedVersion = resolveResult.soldrVersionResolved.trim() || requestedVersion;
     const nodeCacheRoot = opts.nodeCacheRoot ?? forgeNodeCacheRoot(process.env);
@@ -56396,6 +56404,86 @@ async function ensureSoldr(opts) {
     });
     log(`Installed soldr ${tagName} at ${binaryPath}`);
     core.setOutput("installed_version", tagName);
+}
+/** Whether the override names the version the binary must report. */
+function overrideVersionIsExplicit(override) {
+    return !override.version.startsWith("override-");
+}
+/**
+ * gh-runner#930: install the job-env override archive. The sha256 is always
+ * verified; an explicit version must match what the binary reports, so a
+ * patched build can never pass for the release it is based on.
+ */
+async function installSoldrOverride(opts) {
+    const { override, installDir, binaryName, binaryPath, target, log } = opts;
+    const notice = opts.notice ?? ((message) => core.notice(message));
+    const setOutput = opts.setOutput ?? ((name, value) => core.setOutput(name, value));
+    const expectVersion = (reported) => !overrideVersionIsExplicit(override) || normalizeVersion(reported) === override.version;
+    const metadata = loadReleaseInstallMetadata(installDir);
+    if (metadata?.source === "override" &&
+        metadata.sha256 === override.sha256 &&
+        metadata.target === target &&
+        fs.existsSync(binaryPath)) {
+        const current = await installedVersion(binaryPath);
+        if (current !== null && expectVersion(current)) {
+            exportBundledCargoChefIfPresent(installDir, binaryName);
+            notice(`${(0, soldr_override_js_1.overrideBanner)(override, "reusing")} (reports ${current}) at ${binaryPath}`);
+            setOutput("installed_version", current);
+            return current;
+        }
+    }
+    notice((0, soldr_override_js_1.overrideBanner)(override, "installing"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-override-"));
+    try {
+        const archivePath = path.join(tmp, override.name);
+        if (override.localPath) {
+            (0, soldr_override_js_1.copyLocalOverride)(override, archivePath);
+        }
+        else {
+            // No mirror: the override URL is already the fleet's local cache.
+            await (opts.download ?? downloadWithHeaders)(override.url, archivePath, { "User-Agent": "setup-soldr-action" });
+        }
+        verifyDownloadedAsset(archivePath, override.sha256);
+        const tree = path.join(tmp, "extract");
+        await extractBinary(archivePath, override.archiveExt, binaryName, tree);
+        const sourceBinary = findFile(tree, binaryName);
+        if (!sourceBinary)
+            throw new Error(`override archive ${override.name} did not contain ${binaryName}`);
+        clearBundledReleasePayload(installDir, binaryName);
+        fs.copyFileSync(sourceBinary, binaryPath);
+        if (process.platform !== "win32")
+            fs.chmodSync(binaryPath, 0o755);
+        const copied = copyBundledReleasePayload(tree, installDir, binaryName);
+        if (copied.length > 0)
+            log(`Installed bundled override payload: ${copied.join(", ")}`);
+        exportBundledCargoChefIfPresent(installDir, binaryName);
+    }
+    finally {
+        try {
+            fs.rmSync(tmp, { recursive: true, force: true });
+        }
+        catch {
+            // best effort cleanup
+        }
+    }
+    const installed = await installedVersion(binaryPath);
+    if (installed === null || !expectVersion(installed)) {
+        throw new Error(`SETUP_SOLDR_SOLDR_URL archive reports soldr ${installed ?? "(no valid version)"}, ` +
+            `expected ${override.version}`);
+    }
+    const sourceMetadata = sourceMetadataPath(installDir);
+    if (fs.existsSync(sourceMetadata))
+        fs.unlinkSync(sourceMetadata);
+    writeReleaseInstallMetadata(installDir, {
+        source: "override",
+        version: override.version,
+        target,
+        asset_name: override.name,
+        sha256: override.sha256,
+    });
+    notice(`setup-soldr: SOLDR OVERRIDE installed soldr ${installed} at ${binaryPath} (sha256=${override.sha256})`);
+    setOutput("installed_version", installed);
+    return installed;
 }
 exports._internal = {
     detectTarget,
@@ -62652,6 +62740,9 @@ async function saveMiniCache(opts) {
 function isEligibleForMiniCache(opts) {
     if (!opts.enable)
         return { eligible: false, reason: "enable=false (passthrough stub mode)" };
+    if (opts.override) {
+        return { eligible: false, reason: "SETUP_SOLDR_SOLDR_URL override installs exact sha256-pinned bytes" };
+    }
     if (opts.hasRef) {
         return {
             eligible: false,
@@ -62662,6 +62753,149 @@ function isEligibleForMiniCache(opts) {
         return { eligible: false, reason: "no resolved version available" };
     }
     return { eligible: true, reason: "eligible" };
+}
+
+
+/***/ }),
+
+/***/ 15684:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// Job-env soldr override (gh-runner#930): install a locally built, patched
+// soldr archive instead of the release this action would pick.
+//
+// Set as job (or runner) environment, so a runner fleet can swap the soldr
+// every workflow installs without editing workflows:
+//
+//   SETUP_SOLDR_SOLDR_URL      http(s):// URL, file:// URL or absolute path of
+//                              a release-layout archive (.tar.zst/.tar.gz/.zip)
+//   SETUP_SOLDR_SOLDR_SHA256   its sha256 -- mandatory; a mismatch is fatal
+//   SETUP_SOLDR_SOLDR_VERSION  optional label, e.g. 0.9.67+dell.0a6491f5abcd;
+//                              the installed binary must report it exactly
+//
+// An explicit `ref` or `source-path` input still wins: those build soldr from
+// source on purpose (soldr's own CI). Everything else -- the `version` input,
+// `latest`, the pinned default -- is replaced, loudly.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.OVERRIDE_VERSION_ENV = exports.OVERRIDE_SHA256_ENV = exports.OVERRIDE_URL_ENV = void 0;
+exports.parseSoldrOverride = parseSoldrOverride;
+exports.overrideBanner = overrideBanner;
+exports.copyLocalOverride = copyLocalOverride;
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const node_url_1 = __nccwpck_require__(73136);
+exports.OVERRIDE_URL_ENV = "SETUP_SOLDR_SOLDR_URL";
+exports.OVERRIDE_SHA256_ENV = "SETUP_SOLDR_SOLDR_SHA256";
+exports.OVERRIDE_VERSION_ENV = "SETUP_SOLDR_SOLDR_VERSION";
+const SHA256_RE = /^[0-9a-f]{64}$/;
+// Semver with optional build metadata: 0.9.67, 0.9.67+dell.0a6491f5abcd.
+const VERSION_RE = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+function archiveExt(name) {
+    if (name.endsWith(".tar.zst"))
+        return "tar.zst";
+    if (name.endsWith(".tar.gz"))
+        return "tar.gz";
+    if (name.endsWith(".zip"))
+        return "zip";
+    return null;
+}
+/**
+ * The override requested by `env`, or null when none is. Throws when one is
+ * requested but incomplete or malformed: a fleet that asked for a patched
+ * soldr must never silently get the release one.
+ */
+function parseSoldrOverride(env = process.env) {
+    const url = (env[exports.OVERRIDE_URL_ENV] ?? "").trim();
+    const sha256 = (env[exports.OVERRIDE_SHA256_ENV] ?? "").trim().toLowerCase();
+    const version = (env[exports.OVERRIDE_VERSION_ENV] ?? "").trim();
+    if (!url) {
+        if (sha256 || version) {
+            throw new Error(`${exports.OVERRIDE_SHA256_ENV}/${exports.OVERRIDE_VERSION_ENV} are set without ${exports.OVERRIDE_URL_ENV}; ` +
+                "set all of the override or none of it");
+        }
+        return null;
+    }
+    if (!SHA256_RE.test(sha256)) {
+        throw new Error(`${exports.OVERRIDE_URL_ENV} requires ${exports.OVERRIDE_SHA256_ENV} (64 hex chars); got ${JSON.stringify(sha256)}`);
+    }
+    if (version && !VERSION_RE.test(version)) {
+        throw new Error(`${exports.OVERRIDE_VERSION_ENV} must be a semver version, got ${JSON.stringify(version)}`);
+    }
+    let localPath = null;
+    let pathname;
+    if (url.startsWith("file://")) {
+        localPath = (0, node_url_1.fileURLToPath)(url);
+        pathname = localPath;
+    }
+    else if (/^https?:\/\//i.test(url)) {
+        pathname = new URL(url).pathname;
+    }
+    else if (path.isAbsolute(url)) {
+        localPath = url;
+        pathname = url;
+    }
+    else {
+        throw new Error(`${exports.OVERRIDE_URL_ENV} must be an http(s):// or file:// URL or an absolute path, got ${JSON.stringify(url)}`);
+    }
+    const name = path.posix.basename(pathname.replaceAll("\\", "/"));
+    const ext = archiveExt(name);
+    if (!ext) {
+        throw new Error(`${exports.OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive, got ${JSON.stringify(name)}`);
+    }
+    return {
+        url,
+        localPath,
+        sha256,
+        version: version.replace(/^v/, "") || `override-${sha256.slice(0, 12)}`,
+        name,
+        archiveExt: ext,
+    };
+}
+/** The one-line banner every override install prints. */
+function overrideBanner(override, action) {
+    return `setup-soldr: SOLDR OVERRIDE (${exports.OVERRIDE_URL_ENV}) ${action} soldr ${override.version} ` +
+        `from ${override.url} sha256=${override.sha256}`;
+}
+/** Copy a local override archive to `destination`. */
+function copyLocalOverride(override, destination) {
+    if (!override.localPath)
+        throw new Error("override is not a local file");
+    fs.copyFileSync(override.localPath, destination);
 }
 
 

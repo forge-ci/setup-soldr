@@ -65,6 +65,7 @@ import {
   MIN_SOLDR_VERSION_FOR_SAVE_ROUNDTRIP,
 } from "./soldr-load-shim.js";
 import { pythonDefaultJson } from "./python-json.js";
+import { parseSoldrOverride } from "./soldr-override.js";
 import {
   loadToolchainSpec,
   mergeCarriedComponents,
@@ -869,12 +870,29 @@ export async function resolveSetup(
     );
   }
   const soldrRef = soldrSourcePath ? "local-source" : inputs.ref.trim();
-  const soldrVersionRequested = soldrSourcePath ? "" : inputs.version.trim();
+  // gh-runner#930: a job-env override replaces the release pick; an explicit
+  // ref or source-path (a deliberate source build) still wins over it.
+  const requestedOverride = parseSoldrOverride(env);
+  const soldrOverride = requestedOverride && !soldrRef ? requestedOverride : undefined;
+  if (requestedOverride && !soldrOverride) {
+    core.warning(
+      `setup-soldr: ignoring SETUP_SOLDR_SOLDR_URL (${requestedOverride.version}): ` +
+        "this step builds soldr from an explicit ref/source-path",
+    );
+  }
+  if (soldrOverride && inputs.version.trim()) {
+    core.notice(
+      `setup-soldr: SOLDR OVERRIDE replaces version=${inputs.version.trim()} with ${soldrOverride.version}`,
+    );
+  }
+  const soldrVersionRequested = soldrSourcePath ? "" : soldrOverride?.version ?? inputs.version.trim();
   const soldrVersionResolved = soldrSourcePath
     ? soldrSourceVersion
-    : await timeSubPhase("resolve", "soldr-version", () =>
-      resolveSoldrReleaseVersion(soldrRepo, soldrVersionRequested, soldrRef, env, deps),
-    );
+    : soldrOverride
+      ? soldrOverride.version
+      : await timeSubPhase("resolve", "soldr-version", () =>
+        resolveSoldrReleaseVersion(soldrRepo, soldrVersionRequested, soldrRef, env, deps),
+      );
 
   const toolchainSignature = {
     channel: toolchain.cacheChannel,
@@ -1884,6 +1902,7 @@ export async function resolveSetup(
     soldrSourceIdentity,
     soldrVersionRequested,
     soldrVersionResolved,
+    ...(soldrOverride ? { soldrOverride } : {}),
     setupCache,
     buildCache,
     targetCache,

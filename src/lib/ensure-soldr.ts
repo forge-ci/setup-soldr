@@ -22,6 +22,7 @@ import { withMirror } from "./download-mirror.js";
 import { isGitHubAssetUrl, resolvePinnedSoldrRelease } from "./pinned-soldr-release.cjs";
 import { extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
+import { copyLocalOverride, overrideBanner, type SoldrOverride } from "./soldr-override.js";
 
 type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 
@@ -341,10 +342,12 @@ interface SourceMetadata {
 }
 
 interface ReleaseInstallMetadata {
-  source: "github-release" | "pypi-wheel";
+  source: "github-release" | "pypi-wheel" | "override";
   version: string;
   target: string;
   asset_name: string;
+  /** Override installs only: the archive's pinned sha256. */
+  sha256?: string;
 }
 
 function releaseInstallMetadataPath(installDir: string): string {
@@ -1420,6 +1423,13 @@ export async function ensureSoldr(opts: {
     return;
   }
 
+  if (resolveResult.soldrOverride) {
+    await installSoldrOverride({
+      override: resolveResult.soldrOverride, installDir, binaryName, binaryPath, target, log,
+    });
+    return;
+  }
+
   // Release branch
   const resolvedVersion = resolveResult.soldrVersionResolved.trim() || requestedVersion;
   const nodeCacheRoot = opts.nodeCacheRoot ?? forgeNodeCacheRoot(process.env);
@@ -1569,6 +1579,98 @@ export async function ensureSoldr(opts: {
   });
   log(`Installed soldr ${tagName} at ${binaryPath}`);
   core.setOutput("installed_version", tagName);
+}
+
+/** Whether the override names the version the binary must report. */
+function overrideVersionIsExplicit(override: SoldrOverride): boolean {
+  return !override.version.startsWith("override-");
+}
+
+/**
+ * gh-runner#930: install the job-env override archive. The sha256 is always
+ * verified; an explicit version must match what the binary reports, so a
+ * patched build can never pass for the release it is based on.
+ */
+export async function installSoldrOverride(opts: {
+  override: SoldrOverride;
+  installDir: string;
+  binaryName: string;
+  binaryPath: string;
+  target: string;
+  log: (message: string) => void;
+  download?: typeof downloadWithHeaders;
+  notice?: (message: string) => void;
+  setOutput?: (name: string, value: string) => void;
+}): Promise<string> {
+  const { override, installDir, binaryName, binaryPath, target, log } = opts;
+  const notice = opts.notice ?? ((message: string) => core.notice(message));
+  const setOutput = opts.setOutput ?? ((name: string, value: string) => core.setOutput(name, value));
+  const expectVersion = (reported: string): boolean =>
+    !overrideVersionIsExplicit(override) || normalizeVersion(reported) === override.version;
+
+  const metadata = loadReleaseInstallMetadata(installDir);
+  if (
+    metadata?.source === "override" &&
+    metadata.sha256 === override.sha256 &&
+    metadata.target === target &&
+    fs.existsSync(binaryPath)
+  ) {
+    const current = await installedVersion(binaryPath);
+    if (current !== null && expectVersion(current)) {
+      exportBundledCargoChefIfPresent(installDir, binaryName);
+      notice(`${overrideBanner(override, "reusing")} (reports ${current}) at ${binaryPath}`);
+      setOutput("installed_version", current);
+      return current;
+    }
+  }
+
+  notice(overrideBanner(override, "installing"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-override-"));
+  try {
+    const archivePath = path.join(tmp, override.name);
+    if (override.localPath) {
+      copyLocalOverride(override, archivePath);
+    } else {
+      // No mirror: the override URL is already the fleet's local cache.
+      await (opts.download ?? downloadWithHeaders)(override.url, archivePath, { "User-Agent": "setup-soldr-action" });
+    }
+    verifyDownloadedAsset(archivePath, override.sha256);
+    const tree = path.join(tmp, "extract");
+    await extractBinary(archivePath, override.archiveExt, binaryName, tree);
+    const sourceBinary = findFile(tree, binaryName);
+    if (!sourceBinary) throw new Error(`override archive ${override.name} did not contain ${binaryName}`);
+    clearBundledReleasePayload(installDir, binaryName);
+    fs.copyFileSync(sourceBinary, binaryPath);
+    if (process.platform !== "win32") fs.chmodSync(binaryPath, 0o755);
+    const copied = copyBundledReleasePayload(tree, installDir, binaryName);
+    if (copied.length > 0) log(`Installed bundled override payload: ${copied.join(", ")}`);
+    exportBundledCargoChefIfPresent(installDir, binaryName);
+  } finally {
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // best effort cleanup
+    }
+  }
+  const installed = await installedVersion(binaryPath);
+  if (installed === null || !expectVersion(installed)) {
+    throw new Error(
+      `SETUP_SOLDR_SOLDR_URL archive reports soldr ${installed ?? "(no valid version)"}, ` +
+        `expected ${override.version}`,
+    );
+  }
+  const sourceMetadata = sourceMetadataPath(installDir);
+  if (fs.existsSync(sourceMetadata)) fs.unlinkSync(sourceMetadata);
+  writeReleaseInstallMetadata(installDir, {
+    source: "override",
+    version: override.version,
+    target,
+    asset_name: override.name,
+    sha256: override.sha256,
+  });
+  notice(`setup-soldr: SOLDR OVERRIDE installed soldr ${installed} at ${binaryPath} (sha256=${override.sha256})`);
+  setOutput("installed_version", installed);
+  return installed;
 }
 
 export const _internal = {
