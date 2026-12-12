@@ -292,8 +292,13 @@ export function isEligibleForMiniCache(opts: {
   hasRef: boolean;
   enable: boolean;
   resolvedVersion: string;
+  /** gh-runner#930: a job-env override pins exact bytes by sha256. */
+  override?: boolean;
 }): { eligible: boolean; reason: string } {
   if (!opts.enable) return { eligible: false, reason: "enable=false (passthrough stub mode)" };
+  if (opts.override) {
+    return { eligible: false, reason: "SETUP_SOLDR_SOLDR_URL override installs exact sha256-pinned bytes" };
+  }
   if (opts.hasRef) {
     return {
       eligible: false,

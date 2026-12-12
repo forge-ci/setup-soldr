@@ -1024,3 +1024,94 @@ test("downloadReleaseAsset never sends Authorization header to non-GitHub object
     /SHA-256 mismatch/,
   );
 });
+
+// gh-runner#930: job-env soldr override.
+import { installSoldrOverride } from "../src/lib/ensure-soldr.js";
+import { parseSoldrOverride, OVERRIDE_URL_ENV, OVERRIDE_SHA256_ENV, OVERRIDE_VERSION_ENV } from "../src/lib/soldr-override.js";
+
+const OVERRIDE_SHA = "a".repeat(64);
+
+test("parseSoldrOverride: unset is null; url demands a sha256", () => {
+  assert.equal(parseSoldrOverride({}), null);
+  assert.throws(() => parseSoldrOverride({ [OVERRIDE_URL_ENV]: "http://172.17.0.1:7879/x/soldr.tar.zst" }), /SHA256/);
+  assert.throws(() => parseSoldrOverride({ [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA }), /without/);
+  assert.throws(
+    () => parseSoldrOverride({ [OVERRIDE_URL_ENV]: "http://h/soldr.exe", [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA }),
+    /archive/,
+  );
+  assert.throws(
+    () => parseSoldrOverride({ [OVERRIDE_URL_ENV]: "relative/soldr.tar.zst", [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA }),
+    /absolute/,
+  );
+  assert.throws(
+    () => parseSoldrOverride({
+      [OVERRIDE_URL_ENV]: "http://h/soldr.tar.zst", [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA, [OVERRIDE_VERSION_ENV]: "dell",
+    }),
+    /semver/,
+  );
+});
+
+test("parseSoldrOverride: http, file and path forms", () => {
+  const http = parseSoldrOverride({
+    [OVERRIDE_URL_ENV]: "http://172.17.0.1:7879/soldr-dell/soldr-0.9.67+dell.0a6491f5abcd-x86_64-unknown-linux-gnu.tar.zst",
+    [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA.toUpperCase(),
+    [OVERRIDE_VERSION_ENV]: "v0.9.67+dell.0a6491f5abcd",
+  });
+  assert.equal(http?.sha256, OVERRIDE_SHA);
+  assert.equal(http?.version, "0.9.67+dell.0a6491f5abcd");
+  assert.equal(http?.archiveExt, "tar.zst");
+  assert.equal(http?.localPath, null);
+  const file = parseSoldrOverride({ [OVERRIDE_URL_ENV]: "file:///opt/x/soldr.tar.gz", [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA });
+  assert.equal(file?.localPath, "/opt/x/soldr.tar.gz");
+  assert.equal(file?.version, `override-${OVERRIDE_SHA.slice(0, 12)}`);
+  assert.equal(parseSoldrOverride({ [OVERRIDE_URL_ENV]: "/opt/x/soldr.zip", [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA })?.archiveExt, "zip");
+});
+
+function fakeSoldrArchive(dir: string, version: string): { archive: string; sha256: string } {
+  const script = `#!/bin/sh\necho '{"soldr_version": "${version}"}'\n`;
+  const archive = path.join(dir, "soldr-patched.tar.gz");
+  fs.writeFileSync(archive, gzipSync(tarArchive([tarEntry("soldr", script)])));
+  return { archive, sha256: createHash("sha256").update(fs.readFileSync(archive)).digest("hex") };
+}
+
+test("installSoldrOverride installs, verifies, reuses and refuses a wrong version", { skip: process.platform === "win32" }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ensure-soldr-override-"));
+  try {
+    const version = "0.9.67+dell.0a6491f5abcd";
+    const { archive, sha256 } = fakeSoldrArchive(root, version);
+    const installDir = path.join(root, "bin");
+    fs.mkdirSync(installDir);
+    const binaryPath = path.join(installDir, "soldr");
+    const notices: string[] = [];
+    const outputs: Record<string, string> = {};
+    const run = (env: NodeJS.ProcessEnv, download?: () => Promise<void>) => installSoldrOverride({
+      override: parseSoldrOverride(env)!,
+      installDir, binaryName: "soldr", binaryPath, target: "x86_64-unknown-linux-gnu",
+      log: () => {},
+      notice: (m) => notices.push(m),
+      setOutput: (k, v) => { outputs[k] = v; },
+      ...(download ? { download } : {}),
+    });
+    const env = { [OVERRIDE_URL_ENV]: archive, [OVERRIDE_SHA256_ENV]: sha256, [OVERRIDE_VERSION_ENV]: version };
+
+    assert.equal(await run(env), version);
+    assert.equal(outputs["installed_version"], version);
+    assert.ok(notices.some((m) => m.includes("SOLDR OVERRIDE") && m.includes("installing soldr 0.9.67+dell.0a6491f5abcd")));
+    const metadata = JSON.parse(fs.readFileSync(path.join(installDir, ".setup-soldr-install.json"), "utf8"));
+    assert.equal(metadata.source, "override");
+    assert.equal(metadata.sha256, sha256);
+
+    // Same sha256: reused without fetching again.
+    notices.length = 0;
+    assert.equal(await run(env, async () => { throw new Error("must not download"); }), version);
+    assert.ok(notices.some((m) => m.includes("reusing")));
+
+    // A digest mismatch is fatal.
+    await assert.rejects(run({ ...env, [OVERRIDE_SHA256_ENV]: "b".repeat(64) }), /SHA-256 mismatch/);
+
+    // A binary that reports another version than declared is refused.
+    await assert.rejects(run({ ...env, [OVERRIDE_VERSION_ENV]: "0.9.67" }), /expected 0\.9\.67/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -1183,6 +1183,22 @@ archive from the [Soldr 0.9.41 release](https://github.com/forge-ci/soldr/releas
 The action checks the pinned digest before extraction and rejects a mismatched
 archive; the requested final Soldr version remains independently selected.
 
+### Fleet soldr override (patched soldr)
+
+A self-hosted fleet can make every `setup-soldr` step install its own soldr
+build without editing workflows, by setting job (or runner) environment:
+
+| Variable | Meaning |
+|---|---|
+| `SETUP_SOLDR_SOLDR_URL` | `http(s)://` or `file://` URL, or absolute path, of a release-layout `.tar.zst`/`.tar.gz`/`.zip` archive |
+| `SETUP_SOLDR_SOLDR_SHA256` | the archive's sha256 — mandatory; a mismatch fails the step |
+| `SETUP_SOLDR_SOLDR_VERSION` | optional, e.g. `0.9.67+dell.0a6491f5abcd`; the installed binary must report exactly this |
+
+The override replaces the `version` input (and `latest`); an explicit `ref`
+or `source-path` still wins. The step prints a `SOLDR OVERRIDE` notice naming
+the version, URL and sha256, and the soldr-mini-cache is skipped. gh-runner
+injects these on the Dell runners (gh-runner#930).
+
 ### Forge node cache on self-hosted runners
 
 The Forge job hook can opt in with `FORGE_NODE_CACHE=1` and a persistent,

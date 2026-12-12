@@ -359,6 +359,8 @@ export interface ResolveResult {
   soldrSourceIdentity: string;
   soldrVersionRequested: string;
   soldrVersionResolved: string;
+  /** gh-runner#930: job-env patched soldr (SETUP_SOLDR_SOLDR_URL/_SHA256). */
+  soldrOverride?: import("./soldr-override.js").SoldrOverride;
 
   // Cache plans
   setupCache: SetupCachePlan;
