@@ -3,7 +3,8 @@
 
     scripts/publish-patched-soldr.py --commit <40-hex soldr sha> --built DIR [--publish]
 
-DIR holds one freshly built soldr per target, `DIR/<target>/soldr[.exe]`,
+DIR holds one freshly built soldr per target (build each with
+scripts/build-patched-soldr.sh), `DIR/<target>/soldr[.exe]`,
 compiled from forge-ci/soldr at --commit with
 `SOLDR_VERSION_SUFFIX=patch.<sha12> SOLDR_BUILD_COMMIT=<sha>` (and without
 `SOLDR_RELEASE_CI`, which refuses a suffix). For every target found, the script
