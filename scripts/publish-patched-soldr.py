@@ -72,13 +72,26 @@ def default_base() -> str:
     return m.group(1)
 
 
-def repack(target: str, built: Path, base: str, version: str, commit: str, out: Path) -> tuple[str, str]:
+def repack(
+    target: str, built: Path, base: str, version: str, commit: str, out: Path
+) -> tuple[str, str]:
     exe = ".exe" if "windows" in target else ""
     name = f"soldr-v{base}-patch.{commit[:12]}-{target}.tar.zst"
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         official = f"soldr-v{base}-{target}.tar.zst"
-        run("gh", "release", "download", f"v{base}", "-R", REPO, "-p", official, "-D", tmp)
+        run(
+            "gh",
+            "release",
+            "download",
+            f"v{base}",
+            "-R",
+            REPO,
+            "-p",
+            official,
+            "-D",
+            tmp,
+        )
         tree = tmp_path / "tree"
         tree.mkdir()
         run("tar", "--zstd", "-xf", str(tmp_path / official), "-C", str(tree))
@@ -104,9 +117,12 @@ def repack(target: str, built: Path, base: str, version: str, commit: str, out: 
     return name, sha256(archive)
 
 
-def render_ts(base: str, version: str, tag: str, assets: dict[str, tuple[str, str]]) -> str:
+def render_ts(
+    base: str, version: str, tag: str, assets: dict[str, tuple[str, str]]
+) -> str:
     rows = "".join(
-        f'    "{t}": {{ name: "{n}", sha256: "{s}" }},\n' for t, (n, s) in sorted(assets.items())
+        f'    "{t}": {{ name: "{n}", sha256: "{s}" }},\n'
+        for t, (n, s) in sorted(assets.items())
     )
     return (
         "export const PATCHED_SOLDR: PatchedSoldr | null = {\n"
@@ -119,12 +135,24 @@ def render_ts(base: str, version: str, tag: str, assets: dict[str, tuple[str, st
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--commit", required=True, help="full soldr commit the binaries were built from")
-    ap.add_argument("--built", required=True, type=Path, help="DIR/<target>/soldr[.exe]")
-    ap.add_argument("--base", default=None, help="release this replaces (default: DEFAULT_SOLDR_VERSION)")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--commit", required=True, help="full soldr commit the binaries were built from"
+    )
+    ap.add_argument(
+        "--built", required=True, type=Path, help="DIR/<target>/soldr[.exe]"
+    )
+    ap.add_argument(
+        "--base",
+        default=None,
+        help="release this replaces (default: DEFAULT_SOLDR_VERSION)",
+    )
     ap.add_argument("--out", type=Path, default=Path("patched-out"))
-    ap.add_argument("--publish", action="store_true", help="create the GitHub pre-release")
+    ap.add_argument(
+        "--publish", action="store_true", help="create the GitHub pre-release"
+    )
     args = ap.parse_args()
     if not SHA_RE.fullmatch(args.commit):
         raise SystemExit("--commit must be a full 40-hex sha")
@@ -147,9 +175,20 @@ def main() -> int:
     if args.publish:
         files = [str(args.out / n) for n, _ in assets.values()] + [str(sums)]
         run(
-            "gh", "release", "create", tag, *files, "-R", REPO, "--prerelease", "--target", args.commit,
-            "--title", f"soldr {version} (patched main, not a release)",
-            "--notes", (
+            "gh",
+            "release",
+            "create",
+            tag,
+            *files,
+            "-R",
+            REPO,
+            "--prerelease",
+            "--target",
+            args.commit,
+            "--title",
+            f"soldr {version} (patched main, not a release)",
+            "--notes",
+            (
                 f"Patched soldr main {args.commit} with the admission stall / Barrier deadlock fixes "
                 f"(soldr#4858, #4740, #4767). Reports `{version}`; installed by setup-soldr's built-in "
                 "pin (setup-soldr#773). Not a release: never latest, no PyPI or npm."
@@ -158,7 +197,12 @@ def main() -> int:
 
     body = TS.read_text()
     new = render_ts(base, version, tag, assets)
-    body = re.sub(r"export const PATCHED_SOLDR: PatchedSoldr \| null = (?:null;|\{.*?\n\};)\n", lambda _: new, body, flags=re.S)
+    body = re.sub(
+        r"export const PATCHED_SOLDR: PatchedSoldr \| null = (?:null;|\{.*?\n\};)\n",
+        lambda _: new,
+        body,
+        flags=re.S,
+    )
     TS.write_text(body)
     print(json.dumps({"version": version, "tag": tag, "assets": assets}, indent=2))
     return 0
