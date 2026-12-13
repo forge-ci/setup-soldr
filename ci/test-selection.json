@@ -77,6 +77,7 @@
       "__tests__/soldr-toolchain-client.test.ts",
       "__tests__/soldr-toolchain-origins.test.ts",
       "__tests__/ensure-soldr.test.ts",
+      "__tests__/patched-soldr.test.ts",
       "__tests__/bootstrap-soldr.test.ts",
       "__tests__/verify-soldr.test.ts",
       "__tests__/toolchain-snapshot.test.ts",
@@ -145,6 +146,7 @@
       "paths": [
         "src/lib/types.ts",
         "src/lib/soldr-override.ts",
+        "src/lib/patched-soldr.ts",
         "src/lib/log-utils.ts",
         "src/lib/raw-inputs.ts",
         "src/lib/run-pipe.ts",

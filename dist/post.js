@@ -54986,6 +54986,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports._internal = exports.DOWNLOAD_RETRY_BUDGET_MS = exports.DOWNLOAD_ATTEMPTS = void 0;
+exports.detectTarget = detectTarget;
 exports.probeReleaseWithoutApi = probeReleaseWithoutApi;
 exports.installedSoldrReleaseIsUsable = installedSoldrReleaseIsUsable;
 exports.releaseTreeExtractor = releaseTreeExtractor;

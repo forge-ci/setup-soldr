@@ -91,7 +91,7 @@ interface TargetInfo {
   binaryName: string;
 }
 
-function detectTarget(): TargetInfo {
+export function detectTarget(): TargetInfo {
   const machine = process.arch;
   let arch: string;
   if (machine === "x64") arch = "x86_64";

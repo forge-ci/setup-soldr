@@ -1199,6 +1199,25 @@ or `source-path` still wins. The step prints a `SOLDR OVERRIDE` notice naming
 the version, URL and sha256, and the soldr-mini-cache is skipped. gh-runner
 injects these on the Dell runners (gh-runner#930).
 
+### Built-in patched soldr (default pin)
+
+Release soldr 0.9.67 has an admission stall and a Barrier deadlock
+(soldr#4858, #4740, #4767). While `DEFAULT_SOLDR_VERSION` is still that
+release, a step that asks for the default soldr (no `version` input, or exactly
+the default) installs a pinned build of soldr main instead. It is published as a
+pre-release of `forge-ci/soldr`, verified against a sha256 compiled into this
+action, and reports a `+patch.<sha12>` version (for example
+`0.9.67+patch.16ff74832166`) so it never passes for a release and never shares
+a version-keyed cache with one. It rides the override machinery above, so the
+step prints the same `SOLDR OVERRIDE` notice.
+
+- Targets with no patched asset keep the plain release.
+- `version: latest` or any other explicit version keeps the release.
+- `SETUP_SOLDR_PATCHED=0` opts out; an operator `SETUP_SOLDR_SOLDR_URL` or an
+  explicit `ref`/`source-path` always wins.
+- The pin lives in `src/lib/patched-soldr.ts` and expires on its own: once the
+  default release moves past its `base`, nothing applies.
+
 ### Forge node cache on self-hosted runners
 
 The Forge job hook can opt in with `FORGE_NODE_CACHE=1` and a persistent,

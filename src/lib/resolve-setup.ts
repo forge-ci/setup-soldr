@@ -1,5 +1,6 @@
 import { forgeNodeMount } from "./forge-node-cache.js";
-import { forgeNodeCacheRoot } from "./ensure-soldr.js";
+import { detectTarget, forgeNodeCacheRoot } from "./ensure-soldr.js";
+import { patchedDefaultOverride } from "./patched-soldr.js";
 // Top-level resolve-setup entry point. Owned by Agent 1.
 //
 // Full port of resolve_setup.py::main(). Reads INPUT_* / GITHUB_* env vars,
@@ -872,7 +873,11 @@ export async function resolveSetup(
   const soldrRef = soldrSourcePath ? "local-source" : inputs.ref.trim();
   // gh-runner#930: a job-env override replaces the release pick; an explicit
   // ref or source-path (a deliberate source build) still wins over it.
-  const requestedOverride = parseSoldrOverride(env);
+  // setup-soldr#773: no operator override -> the built-in patched pin (when it
+  // covers this target and the step asked for the default soldr).
+  const requestedOverride =
+    parseSoldrOverride(env) ??
+    (soldrRef ? null : patchedDefaultOverride({ versionInput: inputs.version, target: detectTarget().target, env }));
   const soldrOverride = requestedOverride && !soldrRef ? requestedOverride : undefined;
   if (requestedOverride && !soldrOverride) {
     core.warning(
