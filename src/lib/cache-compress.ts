@@ -8,6 +8,7 @@
 // zstd vs gzip magic bytes for back-compat.
 
 import * as fs from "node:fs/promises";
+import { spawn } from "node:child_process";
 import type { Dirent, Stats } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -62,7 +63,7 @@ function resolveCacheEncryption(opts: {
 /**
  * Recursively walk a directory and sum file sizes.
  */
-export async function walkDirSize(dir: string): Promise<{ bytes: number; files: number }> {
+export async function walkDirSize(dir: string, signal?: AbortSignal): Promise<{ bytes: number; files: number }> {
   let bytes = 0;
   let files = 0;
   async function walk(d: string): Promise<void> {
@@ -73,6 +74,7 @@ export async function walkDirSize(dir: string): Promise<{ bytes: number; files: 
       return;
     }
     for (const entry of entries) {
+      signal?.throwIfAborted();
       const full = path.join(d, entry.name);
       if (entry.isDirectory()) {
         await walk(full);
@@ -558,6 +560,7 @@ export function paxTarCreateArgs(parent: string, manifestPath: string): string[]
 export async function decompressCache(opts: {
   archivePath: string;
   targetDir: string;
+  signal?: AbortSignal;
   debug?: boolean;
   log?: (msg: string) => void;
   /**
@@ -633,7 +636,7 @@ export async function decompressCache(opts: {
         log(`[debug] decrypt ${path.basename(archivePath)} → ${path.basename(decryptedTempPath)} (AES-256-GCM, archive=${fmtBytesDebug(archiveBytes)})`);
       }
       try {
-        await decryptFile(archivePath, decryptedTempPath, encryption);
+        await decryptFile(archivePath, decryptedTempPath, encryption, opts.signal);
       } catch (err) {
         const code = (err as NodeJS.ErrnoException).code;
         if (code === "EAUTHFAIL") {
@@ -662,6 +665,7 @@ export async function decompressCache(opts: {
       debug,
       log,
       longWindow,
+      signal: opts.signal,
     });
   } finally {
     if (decryptedTempPath) {
@@ -677,13 +681,14 @@ export async function decompressCache(opts: {
 async function decompressInner(opts: {
   archivePath: string;
   targetDir: string;
+  signal?: AbortSignal;
   extractRoot: string;
   archiveBytes: number;
   debug: boolean;
   log: (msg: string) => void;
   longWindow?: number;
 }): Promise<DecompressResult> {
-  const { archivePath, targetDir, extractRoot, archiveBytes, debug, log, longWindow } = opts;
+  const { archivePath, targetDir, extractRoot, archiveBytes, debug, log, longWindow, signal } = opts;
   const magic = await detectCompressMagic(archivePath);
   if (debug) {
     log(`[debug] decompress ${path.basename(archivePath)}: magic=${magic} archive=${fmtBytesDebug(archiveBytes)}`);
@@ -691,7 +696,7 @@ async function decompressInner(opts: {
 
   if (magic === "gzip") {
     if (debug) log(`[debug] decompress cmd: tar -xzf ${archivePath} -C ${extractRoot}`);
-    await exec.exec("tar", ["-xzf", archivePath, "-C", extractRoot]);
+    await extractTar(["-xzf", archivePath, "-C", extractRoot], signal);
   } else if (magic === "zstd") {
     const zstdPath = await io.which("zstd", false);
     const longFlag = typeof longWindow === "number" ? [`--long=${longWindow}`] : [];
@@ -709,24 +714,45 @@ async function decompressInner(opts: {
       // so we can pass through --long when the archive needs it. tar --zstd
       // doesn't accept extra zstd flags directly.
       const program = longFlag.length ? `zstd -d -T0 --long=${longWindow}` : "zstd -d -T0";
-      await exec.exec("tar", ["--use-compress-program", program, "-xf", archivePath, "-C", extractRoot]);
+      await extractTar(["--use-compress-program", program, "-xf", archivePath, "-C", extractRoot], signal);
     } else {
       if (debug) log(`[debug] decompress cmd: zstd -d -T0 ${longFlag.join(" ")} -c ${archivePath} | tar -xf - -C ${extractRoot}`);
       await runPipe(
         [zstdPath, ["-d", ...threadsFlag, ...longFlag, "-c", archivePath]],
         ["tar", ["-xf", "-", "-C", extractRoot]],
+        signal,
       );
     }
   } else {
     throw new Error(`decompressCache: unrecognized archive magic for ${archivePath}`);
   }
 
-  const { bytes: inflatedBytes, files: fileCount } = await walkDirSize(targetDir);
+  const { bytes: inflatedBytes, files: fileCount } = await walkDirSize(targetDir, signal);
   if (debug) {
     const ratio = archiveBytes > 0 && inflatedBytes > 0 ? (archiveBytes / inflatedBytes).toFixed(2) : "n/a";
     log(`[debug] decompress result: inflated=${fmtBytesDebug(inflatedBytes)} files=${fileCount} ratio=${ratio}`);
   }
   return { archiveBytes, inflatedBytes, fileCount };
+}
+
+async function extractTar(args: string[], signal?: AbortSignal): Promise<void> {
+  if (!signal) {
+    await exec.exec("tar", args);
+    return;
+  }
+  signal.throwIfAborted();
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn("tar", args, { stdio: ["ignore", "inherit", "inherit"], windowsHide: true });
+    const stop = (): void => { child.kill("SIGKILL"); };
+    signal.addEventListener("abort", stop, { once: true });
+    child.once("error", reject);
+    child.once("close", (code) => {
+      signal.removeEventListener("abort", stop);
+      if (signal.aborted) reject(signal.reason);
+      else if (code !== 0) reject(new Error(`tar exited with code ${code}`));
+      else resolve();
+    });
+  });
 }
 
 export interface CompressResult {

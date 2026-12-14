@@ -3,6 +3,7 @@
 // what keeps `restoreFleetCache` from "succeeding" while putting the tree in the
 // wrong place (the double-nesting failure zccache hit before).
 
+import { OptionalAttemptBudget } from "../src/lib/optional-attempt.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -257,4 +258,35 @@ test("a failed publish still seals the session", async () => {
   assert.match(published.reason, /store is full/);
   const [session] = [...sessions.values()];
   assert.equal(session!.closed.length, 1, "closed exactly once, after the failure");
+});
+
+test("a stalled fleet layer degrades to a miss before modifying the live cache", async () => {
+  const cacheDir = seedCacheDir(tempDir("stalled-layer"));
+  const before = fs.readdirSync(cacheDir);
+  const calls: string[] = [];
+  let cancelled = false;
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    calls.push(new URL(url).pathname);
+    if (url.endsWith("/sessions")) return Response.json({ id: "fixture" });
+    if (url.endsWith("/restore")) return Response.json({ hit: true, layers: [{ seq: 1, digest: "fixture" }] });
+    const signal = init?.signal;
+    assert.ok(signal);
+    return new Promise<Response>((_, reject) => {
+      const guard = setTimeout(() => reject(new Error("test guard reached")), 2000);
+      signal.addEventListener("abort", () => {
+        clearTimeout(guard);
+        cancelled = true;
+        reject(signal.reason);
+      }, { once: true });
+    });
+  }) as typeof fetch;
+  const restored = await restoreFleetCache({
+    ...options({ cacheDir, fetchImpl }), budget: new OptionalAttemptBudget(200, 200),
+  });
+  assert.equal(restored.restore.hit, false);
+  assert.equal(restored.restore.degraded, true);
+  assert.equal(restored.applied, 0);
+  assert.equal(cancelled, true);
+  assert.deepEqual(calls, ["/sessions", "/sessions/fixture/restore", "/blobs/fixture"]);
+  assert.deepEqual(fs.readdirSync(cacheDir), before);
 });

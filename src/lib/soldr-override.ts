@@ -25,6 +25,7 @@ export const OVERRIDE_VERSION_ENV = "SETUP_SOLDR_SOLDR_VERSION";
 export type OverrideArchiveExt = "tar.zst" | "tar.gz" | "zip";
 
 export interface SoldrOverride {
+  source?: "built-in patch" | "operator override";
   /** As given: an http(s) URL, a file:// URL or an absolute path. */
   url: string;
   /** Local file to copy instead of downloading, for file:// and paths. */
@@ -91,6 +92,7 @@ export function parseSoldrOverride(env: NodeJS.ProcessEnv = process.env): SoldrO
     throw new Error(`${OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive, got ${JSON.stringify(name)}`);
   }
   return {
+    source: "operator override",
     url,
     localPath,
     sha256,
@@ -102,7 +104,8 @@ export function parseSoldrOverride(env: NodeJS.ProcessEnv = process.env): SoldrO
 
 /** The one-line banner every override install prints. */
 export function overrideBanner(override: SoldrOverride, action: "installing" | "reusing"): string {
-  return `setup-soldr: SOLDR OVERRIDE (${OVERRIDE_URL_ENV}) ${action} soldr ${override.version} ` +
+  const description = override.source === "built-in patch" ? "built-in patch" : `SOLDR OVERRIDE (${OVERRIDE_URL_ENV})`;
+  return `setup-soldr: ${description} ${action} soldr ${override.version} ` +
     `from ${override.url} sha256=${override.sha256}`;
 }
 

@@ -49250,6 +49250,7 @@ exports.paxTarCreateArgs = paxTarCreateArgs;
 exports.decompressCache = decompressCache;
 exports.compressCache = compressCache;
 const fs = __importStar(__nccwpck_require__(51455));
+const node_child_process_1 = __nccwpck_require__(31421);
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
 const core = __importStar(__nccwpck_require__(37484));
@@ -49282,7 +49283,7 @@ function resolveCacheEncryption(opts) {
 /**
  * Recursively walk a directory and sum file sizes.
  */
-async function walkDirSize(dir) {
+async function walkDirSize(dir, signal) {
     let bytes = 0;
     let files = 0;
     async function walk(d) {
@@ -49294,6 +49295,7 @@ async function walkDirSize(dir) {
             return;
         }
         for (const entry of entries) {
+            signal?.throwIfAborted();
             const full = path.join(d, entry.name);
             if (entry.isDirectory()) {
                 await walk(full);
@@ -49760,7 +49762,7 @@ async function decompressCache(opts) {
                 log(`[debug] decrypt ${path.basename(archivePath)} → ${path.basename(decryptedTempPath)} (AES-256-GCM, archive=${fmtBytesDebug(archiveBytes)})`);
             }
             try {
-                await (0, cache_encrypt_js_1.decryptFile)(archivePath, decryptedTempPath, encryption);
+                await (0, cache_encrypt_js_1.decryptFile)(archivePath, decryptedTempPath, encryption, opts.signal);
             }
             catch (err) {
                 const code = err.code;
@@ -49787,6 +49789,7 @@ async function decompressCache(opts) {
             debug,
             log,
             longWindow,
+            signal: opts.signal,
         });
     }
     finally {
@@ -49800,7 +49803,7 @@ async function decompressCache(opts) {
  * wrapper above stays focused on auth / dispatch.
  */
 async function decompressInner(opts) {
-    const { archivePath, targetDir, extractRoot, archiveBytes, debug, log, longWindow } = opts;
+    const { archivePath, targetDir, extractRoot, archiveBytes, debug, log, longWindow, signal } = opts;
     const magic = await detectCompressMagic(archivePath);
     if (debug) {
         log(`[debug] decompress ${path.basename(archivePath)}: magic=${magic} archive=${fmtBytesDebug(archiveBytes)}`);
@@ -49808,7 +49811,7 @@ async function decompressInner(opts) {
     if (magic === "gzip") {
         if (debug)
             log(`[debug] decompress cmd: tar -xzf ${archivePath} -C ${extractRoot}`);
-        await exec.exec("tar", ["-xzf", archivePath, "-C", extractRoot]);
+        await extractTar(["-xzf", archivePath, "-C", extractRoot], signal);
     }
     else if (magic === "zstd") {
         const zstdPath = await io.which("zstd", false);
@@ -49828,23 +49831,45 @@ async function decompressInner(opts) {
             // so we can pass through --long when the archive needs it. tar --zstd
             // doesn't accept extra zstd flags directly.
             const program = longFlag.length ? `zstd -d -T0 --long=${longWindow}` : "zstd -d -T0";
-            await exec.exec("tar", ["--use-compress-program", program, "-xf", archivePath, "-C", extractRoot]);
+            await extractTar(["--use-compress-program", program, "-xf", archivePath, "-C", extractRoot], signal);
         }
         else {
             if (debug)
                 log(`[debug] decompress cmd: zstd -d -T0 ${longFlag.join(" ")} -c ${archivePath} | tar -xf - -C ${extractRoot}`);
-            await (0, run_pipe_js_1.runPipe)([zstdPath, ["-d", ...threadsFlag, ...longFlag, "-c", archivePath]], ["tar", ["-xf", "-", "-C", extractRoot]]);
+            await (0, run_pipe_js_1.runPipe)([zstdPath, ["-d", ...threadsFlag, ...longFlag, "-c", archivePath]], ["tar", ["-xf", "-", "-C", extractRoot]], signal);
         }
     }
     else {
         throw new Error(`decompressCache: unrecognized archive magic for ${archivePath}`);
     }
-    const { bytes: inflatedBytes, files: fileCount } = await walkDirSize(targetDir);
+    const { bytes: inflatedBytes, files: fileCount } = await walkDirSize(targetDir, signal);
     if (debug) {
         const ratio = archiveBytes > 0 && inflatedBytes > 0 ? (archiveBytes / inflatedBytes).toFixed(2) : "n/a";
         log(`[debug] decompress result: inflated=${fmtBytesDebug(inflatedBytes)} files=${fileCount} ratio=${ratio}`);
     }
     return { archiveBytes, inflatedBytes, fileCount };
+}
+async function extractTar(args, signal) {
+    if (!signal) {
+        await exec.exec("tar", args);
+        return;
+    }
+    signal.throwIfAborted();
+    await new Promise((resolve, reject) => {
+        const child = (0, node_child_process_1.spawn)("tar", args, { stdio: ["ignore", "inherit", "inherit"], windowsHide: true });
+        const stop = () => { child.kill("SIGKILL"); };
+        signal.addEventListener("abort", stop, { once: true });
+        child.once("error", reject);
+        child.once("close", (code) => {
+            signal.removeEventListener("abort", stop);
+            if (signal.aborted)
+                reject(signal.reason);
+            else if (code !== 0)
+                reject(new Error(`tar exited with code ${code}`));
+            else
+                resolve();
+        });
+    });
 }
 /**
  * tar -cf - <cache-dir-basename> | zstd -T0 -<level> > <cache-dir>.tar.zst
@@ -50215,7 +50240,7 @@ async function encryptFile(srcPath, dstPath, cfg) {
  * partial output file is removed before the error propagates so the caller
  * never observes half-decrypted bytes that look like a valid archive.
  */
-async function decryptFile(srcPath, dstPath, cfg) {
+async function decryptFile(srcPath, dstPath, cfg, signal) {
     const stat = await fsp.stat(srcPath);
     if (stat.size < exports.HEADER_BYTES + exports.TAG_BYTES) {
         throw makeDecryptError("encrypted archive is shorter than header+tag");
@@ -50252,13 +50277,15 @@ async function decryptFile(srcPath, dstPath, cfg) {
                     plaintextBytes += chunk.length;
                     yield chunk;
                 }
-            }, writer);
+            }, writer, { signal });
         }
         catch (err) {
+            signal?.throwIfAborted();
             // node:crypto raises "Unsupported state or unable to authenticate data"
             // on tag mismatch — normalize so callers can `catch (e) { if (e.code === "EAUTHFAIL") ... }`.
             throw makeDecryptError(err instanceof Error ? err.message : String(err));
         }
+        signal?.throwIfAborted();
         await fsp.rename(tmpPath, dstPath);
     }
     finally {
@@ -51600,6 +51627,7 @@ const cache_encrypt_js_1 = __nccwpck_require__(67173);
 const extract_cache_js_1 = __nccwpck_require__(67541);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const download_mirror_js_1 = __nccwpck_require__(69640);
+const ensure_soldr_js_1 = __nccwpck_require__(49252);
 const run_pipe_js_1 = __nccwpck_require__(35791);
 const local_profile_js_1 = __nccwpck_require__(29720);
 const soldr_load_shim_js_1 = __nccwpck_require__(18084);
@@ -51676,7 +51704,7 @@ async function findNamedFile(root, basename) {
     }
     return null;
 }
-async function resolveCargoRegistryZstd() {
+async function resolveCargoRegistryZstd(budget) {
     const existing = await io.which("zstd", false);
     if (existing)
         return existing;
@@ -51689,14 +51717,17 @@ async function resolveCargoRegistryZstd() {
         return cached;
     await fs.mkdir(root, { recursive: true });
     const zipPath = path.join(root, "zstd.zip");
-    await (0, download_mirror_js_1.withMirror)(cargoRegistryZstdAsset(), process.env, async (url) => {
+    await (0, download_mirror_js_1.withMirror)(cargoRegistryZstdAsset(), process.env, async (url, _mirrored, signal) => {
         await fs.rm(zipPath, { force: true });
-        await tc.downloadTool(url, zipPath);
+        if (signal)
+            await (0, ensure_soldr_js_1.downloadWithHeaders)(url, zipPath, {}, {}, signal);
+        else
+            await tc.downloadTool(url, zipPath);
         const digest = (0, node_crypto_1.createHash)("sha256").update(await fs.readFile(zipPath)).digest("hex");
         if (digest !== CARGO_REGISTRY_ZSTD_WIN64_SHA256) {
             throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
         }
-    });
+    }, undefined, budget);
     const extracted = await tc.extractZip(zipPath, path.join(root, "extracted"));
     const downloaded = await findNamedFile(extracted, "zstd.exe");
     if (!downloaded)
@@ -51719,8 +51750,8 @@ level = (0, local_profile_js_1.cacheProfileDefault)("cargo-registry-extras-zstd-
         await fs.rm(manifestRoot, { recursive: true, force: true }).catch(() => undefined);
     }
 }
-async function extractCargoRegistryExtrasArchive(cargoHome, archivePath) {
-    const zstd = await resolveCargoRegistryZstd();
+async function extractCargoRegistryExtrasArchive(cargoHome, archivePath, budget) {
+    const zstd = await resolveCargoRegistryZstd(budget);
     await fs.mkdir(cargoHome, { recursive: true });
     await (0, run_pipe_js_1.runPipe)([zstd, ["-d", "-T0", "-c", archivePath]], ["tar", ["-xf", "-", "-C", cargoHome]]);
 }
@@ -51935,7 +51966,7 @@ async function restoreCargoRegistryArchive(input) {
             if (input.operations?.restoreExtras)
                 await input.operations.restoreExtras(directory, extrasArchivePath);
             else
-                await extractCargoRegistryExtrasArchive(directory, extrasArchivePath);
+                await extractCargoRegistryExtrasArchive(directory, extrasArchivePath, input.budget);
             return {};
         });
     }
@@ -54680,6 +54711,7 @@ exports.isMirrorStrict = isMirrorStrict;
 exports.mirrorUrl = mirrorUrl;
 exports.withMirror = withMirror;
 const core = __importStar(__nccwpck_require__(37484));
+const optional_attempt_js_1 = __nccwpck_require__(57695);
 exports.MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
 const RUNNER_RELEASE_MIRROR_ENV = "FORGE_PUBLIC_RELEASE_MIRROR_URL";
 exports.MIRROR_STRICT_ENV = "SOLDR_DOWNLOAD_MIRROR_STRICT";
@@ -54761,21 +54793,20 @@ function runnerReleaseMirror(url, env) {
  * throws (unless strict). The attempt must verify integrity itself, so a
  * tampered mirror response fails here and is never accepted.
  */
-async function withMirror(url, env, attempt, warn = (m) => core.warning(m)) {
+async function withMirror(url, env, attempt, warn = (m) => core.warning(m), budget = new optional_attempt_js_1.OptionalAttemptBudget()) {
     const mirror = resolveDownloadMirror("", env) || runnerReleaseMirror(url, env);
     const target = mirrorUrl(url, mirror);
     if (target === url)
         return attempt(url, false);
-    try {
-        return await attempt(target, true);
-    }
-    catch (error) {
-        if (isMirrorStrict(env))
-            throw error;
-        const detail = error instanceof Error ? error.message : String(error);
-        warn(`${exports.MIRROR_ENV}: ${target} failed (${detail}); falling back to ${url} once`);
-        return attempt(url, false);
-    }
+    if (isMirrorStrict(env))
+        return attempt(target, true);
+    const result = await budget.run((signal) => attempt(target, true, signal));
+    if (result.kind === "completed")
+        return result.value;
+    const detail = result.error instanceof Error ? result.error.message : String(result.error);
+    const origin = new URL(target).origin;
+    warn(`${exports.MIRROR_ENV}: ${origin} failed (${detail.replaceAll(target, origin)}); trying the public URL`);
+    return attempt(url, false);
 }
 
 
@@ -55015,6 +55046,7 @@ const github_api_js_1 = __nccwpck_require__(33757);
 const verify_soldr_js_1 = __nccwpck_require__(82947);
 const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(66820);
 const download_mirror_js_1 = __nccwpck_require__(69640);
+const optional_attempt_js_1 = __nccwpck_require__(57695);
 const pinned_soldr_release_cjs_1 = __nccwpck_require__(45349);
 const extract_cache_js_1 = __nccwpck_require__(67541);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
@@ -55140,7 +55172,7 @@ function releaseUrl(repo, version) {
  * counted against the anonymous API quota). Returns null when no candidate
  * exists so the caller can fall back to the REST API.
  */
-async function probeReleaseWithoutApi(repo, version, target, env = process.env) {
+async function probeReleaseWithoutApi(repo, version, target, env = process.env, budget = new optional_attempt_js_1.OptionalAttemptBudget()) {
     if (!version || !target)
         return null;
     const tag = version.startsWith("v") ? version : `v${version}`;
@@ -55148,17 +55180,18 @@ async function probeReleaseWithoutApi(repo, version, target, env = process.env) 
         const name = `soldr-${tag}-${target}.${ext}`;
         const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
         try {
-            // #717: probe the mirror (no credentials sent); a 5xx or network error
-            // counts as an outage and retries direct once, a 4xx is "not found".
-            const ok = await (0, download_mirror_js_1.withMirror)(url, env, async (candidate, viaMirror) => {
+            // Probe the mirror without credentials, then try the exact public URL
+            // when the mirror is unavailable or cannot serve that asset.
+            const ok = await (0, download_mirror_js_1.withMirror)(url, env, async (candidate, viaMirror, signal) => {
                 const response = await fetch(candidate, {
                     method: "HEAD",
+                    signal,
                     headers: { "User-Agent": "setup-soldr-action" },
                 });
-                if (viaMirror && response.status >= 500)
+                if (viaMirror && !response.ok)
                     throw new Error(`HTTP ${response.status}`);
                 return response.ok;
-            });
+            }, undefined, budget);
             if (ok) {
                 return { tag_name: tag, assets: [{ name, browser_download_url: url }] };
             }
@@ -55169,12 +55202,12 @@ async function probeReleaseWithoutApi(repo, version, target, env = process.env) 
     }
     return null;
 }
-async function fetchRelease(repo, version, githubToken, target = "", preferDigest = false) {
+async function fetchRelease(repo, version, githubToken, target = "", preferDigest = false, budget) {
     const pinned = (0, pinned_soldr_release_cjs_1.resolvePinnedSoldrRelease)(repo, version);
     if (pinned)
         return pinned;
     if (!githubToken.trim() && !preferDigest) {
-        const probed = await probeReleaseWithoutApi(repo, version, target);
+        const probed = await probeReleaseWithoutApi(repo, version, target, process.env, budget);
         if (probed)
             return probed;
     }
@@ -55926,13 +55959,15 @@ function isRetryableDownloadError(error) {
     const code = Number(status);
     return code >= 500;
 }
-async function downloadOnce(url, dest, headers) {
+async function downloadOnce(url, dest, headers, signal) {
     // Never leave (or reuse) a stale/partial file from a previous attempt.
     fs.rmSync(dest, { force: true });
     let buffer;
     try {
-        const response = await fetch(url, { headers });
+        const response = await fetch(url, { headers, signal });
         if (!response.ok || !response.body) {
+            if (signal)
+                await response.body?.cancel();
             throw new Error(`download failed for ${url}: HTTP ${response.status}`);
         }
         buffer = Buffer.from(await response.arrayBuffer());
@@ -55943,18 +55978,19 @@ async function downloadOnce(url, dest, headers) {
         const detail = error instanceof Error ? error.message : String(error);
         throw new Error(`download failed for ${url}: network error: ${detail}`, { cause: error });
     }
+    signal?.throwIfAborted();
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, buffer);
 }
-async function downloadWithHeaders(url, dest, headers, retry = {}) {
+async function downloadWithHeaders(url, dest, headers, retry = {}, signal) {
     // Manual fetch (not tc.downloadTool) for header parity with the Python
     // implementation. Transient GitHub CDN failures are retried with a bounded
     // delay; integrity (SHA-256 / trust mode) is checked by callers afterwards
     // against the final, fully re-downloaded file.
-    const attempts = retry.attempts ?? exports.DOWNLOAD_ATTEMPTS;
+    const attempts = signal ? 1 : retry.attempts ?? exports.DOWNLOAD_ATTEMPTS;
     const sleep = retry.sleep ?? ((delay) => new Promise(resolve => setTimeout(resolve, delay)));
     let retryDetail = "";
-    await (0, release_readiness_js_1.retryReleaseRequest)(() => downloadOnce(url, dest, headers), {
+    await (0, release_readiness_js_1.retryReleaseRequest)(() => downloadOnce(url, dest, headers, signal), {
         attempts,
         delayMs: retry.delayMs ?? DOWNLOAD_RETRY_DELAY_MS,
         backoffFactor: 2,
@@ -56068,9 +56104,9 @@ async function downloadReleaseAsset(opts) {
             // #717: a mirror attempt carries no GitHub token, is not retried (a dead
             // mirror must not burn the backoff budget) and is digest-verified before
             // it is accepted; failure falls back to the direct URL once.
-            await (0, download_mirror_js_1.withMirror)(asset.url, env, async (url, viaMirror) => {
+            await (0, download_mirror_js_1.withMirror)(asset.url, env, async (url, viaMirror, signal) => {
                 if (viaMirror) {
-                    await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 });
+                    await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal);
                 }
                 else {
                     const headers = (0, pinned_soldr_release_cjs_1.isGitHubAssetUrl)(url)
@@ -56079,7 +56115,7 @@ async function downloadReleaseAsset(opts) {
                     await downloadWithHeaders(url, archivePath, headers, retry);
                 }
                 verifyDownloadedAsset(archivePath, asset.expectedSha256);
-            }, log);
+            }, log, opts.budget);
             if (cached)
                 publishNodeArchive(archivePath, cached);
             log("soldr source: github-release");
@@ -56287,7 +56323,7 @@ async function ensureSoldr(opts) {
     let releaseAsset = pinRoot && resolvedVersion ? pinnedReleaseAsset(pinRoot, repo, tagName, target) : null;
     if (!releaseAsset) {
         const preferDigest = Boolean(nodeCacheRoot || treeRoot);
-        const release = await fetchRelease(repo, resolvedVersion, githubToken, target, preferDigest);
+        const release = await fetchRelease(repo, resolvedVersion, githubToken, target, preferDigest, opts.budget);
         tagName = typeof release["tag_name"] === "string" ? release["tag_name"] : resolvedVersion;
         if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
             throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
@@ -56303,7 +56339,7 @@ async function ensureSoldr(opts) {
         const fallback = path.join(tmp, "extract");
         const download = () => downloadReleaseAsset({
             asset: releaseAsset, version: tagName, target, repo,
-            directory: tmp, githubToken, log: core.info, nodeCacheRoot,
+            directory: tmp, githubToken, log: core.info, nodeCacheRoot, budget: opts.budget,
         });
         const install = (selected, tree, fromCache = false) => {
             const sourceBinary = findFile(tree, binaryName);
@@ -56970,6 +57006,7 @@ exports.publishFleetCache = publishFleetCache;
 const fs = __importStar(__nccwpck_require__(73024));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
+const optional_attempt_js_1 = __nccwpck_require__(57695);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const fleet_cache_js_1 = __nccwpck_require__(31544);
 const defaultLog = (message) => console.log(message);
@@ -56981,11 +57018,24 @@ const defaultLog = (message) => console.log(message);
  * corrupt the tree, which is worse than a cold build.
  */
 async function restoreFleetCache(opts) {
+    const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
+    const outcome = await budget.run((signal) => restoreFleetCacheWithinBudget(opts, signal));
+    if (outcome.kind === "completed")
+        return outcome.value;
+    const reason = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+    (opts.log ?? defaultLog)(`fleet-cache: miss (${reason})`);
+    return {
+        session: null, applied: 0, failure: reason,
+        restore: { hit: false, reason, layers: [], identity: opts.identity, degraded: true },
+    };
+}
+async function restoreFleetCacheWithinBudget(opts, signal) {
     const log = opts.log ?? defaultLog;
     const session = await fleet_cache_js_1.FleetSession.open(opts.config, {
         repository: opts.repository,
         identity: opts.identity,
         fetchImpl: opts.fetchImpl,
+        signal,
     });
     if (session === null) {
         return {
@@ -57000,7 +57050,7 @@ async function restoreFleetCache(opts) {
             },
         };
     }
-    const decision = await session.restore();
+    const decision = await session.restore(signal);
     if (!decision.hit) {
         log(`fleet-cache: miss (${decision.reason})`);
         return { session, restore: decision, applied: 0 };
@@ -57015,10 +57065,11 @@ async function restoreFleetCache(opts) {
             const stagedCache = path.join(staging, "payload", path.basename(opts.cacheDir));
             const archive = path.join(staging, "layer.tar.zst");
             for (const layer of decision.layers) {
-                fs.writeFileSync(archive, await session.download(layer.digest));
-                await (0, cache_compress_js_1.decompressCache)({ archivePath: archive, targetDir: stagedCache, log });
+                fs.writeFileSync(archive, await session.download(layer.digest, signal));
+                await (0, cache_compress_js_1.decompressCache)({ archivePath: archive, targetDir: stagedCache, log, signal });
                 applied += 1;
             }
+            signal.throwIfAborted();
             if (fs.existsSync(opts.cacheDir)) {
                 fs.cpSync(stagedCache, opts.cacheDir, { recursive: true, verbatimSymlinks: true });
             }
@@ -57222,38 +57273,37 @@ function keyFor(parts) {
 }
 class FleetUnavailable extends Error {
 }
-async function call(config, fetchImpl, method, path, body, contentType = "application/json") {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.timeoutMs);
-    try {
-        const response = await fetchImpl(`${config.url}${path}`, {
-            method,
-            body,
-            signal: controller.signal,
-            headers: {
-                ...(body === undefined ? {} : { "Content-Type": contentType }),
-                ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
-                "User-Agent": `setup-soldr-fleet-cache/${exports.SCHEMA} ${(0, node_os_1.hostname)()}`,
-            },
-        });
-        const text = await response.text();
-        if (!response.ok) {
-            let message = text.slice(0, 200);
-            try {
-                const parsed = JSON.parse(text);
-                if (parsed.error)
-                    message = parsed.error;
-            }
-            catch {
-                /* not JSON: keep the raw prefix */
-            }
-            throw new FleetUnavailable(`${response.status} ${path}: ${message}`);
+async function call(config, fetchImpl, method, path, body, contentType = "application/json", signal) {
+    const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(config.timeoutMs)]) : AbortSignal.timeout(config.timeoutMs);
+    requestSignal.throwIfAborted();
+    const response = await fetchImpl(`${config.url}${path}`, {
+        method,
+        body,
+        signal: requestSignal,
+        headers: {
+            ...(body === undefined ? {} : { "Content-Type": contentType }),
+            ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
+            "User-Agent": `setup-soldr-fleet-cache/${exports.SCHEMA} ${(0, node_os_1.hostname)()}`,
+        },
+    });
+    if (signal && !response.ok) {
+        await response.body?.cancel();
+        throw new FleetUnavailable(`${response.status} ${path}`);
+    }
+    const text = await response.text();
+    if (!response.ok) {
+        let message = text.slice(0, 200);
+        try {
+            const parsed = JSON.parse(text);
+            if (parsed.error)
+                message = parsed.error;
         }
-        return text ? JSON.parse(text) : {};
+        catch {
+            /* not JSON: keep the raw prefix */
+        }
+        throw new FleetUnavailable(`${response.status} ${path}: ${message}`);
     }
-    finally {
-        clearTimeout(timer);
-    }
+    return text ? JSON.parse(text) : {};
 }
 /**
  * A session is one build's cache lifecycle. Restores and publishes share it, so
@@ -57288,7 +57338,7 @@ class FleetSession {
                 sha: options.sha ?? process.env["GITHUB_SHA"] ?? "",
                 run_id: options.runId ?? process.env["GITHUB_RUN_ID"] ?? "",
                 job: options.job ?? process.env["GITHUB_JOB"] ?? "",
-            })));
+            }), undefined, options.signal));
             if (!created?.id)
                 return null;
             return new FleetSession(config, fetchImpl, created.id, options.identity, key);
@@ -57315,7 +57365,7 @@ class FleetSession {
      * Ask the service what to restore. Never throws: an unreachable service is a
      * `degraded` miss, which is different from "the store says there is nothing".
      */
-    async restore() {
+    async restore(signal) {
         const miss = (reason, degraded = false) => ({
             hit: false,
             reason,
@@ -57324,7 +57374,7 @@ class FleetSession {
             degraded,
         });
         try {
-            const decision = (await call(this.config, this.fetchImpl, "POST", `/sessions/${this.id}/restore`));
+            const decision = (await call(this.config, this.fetchImpl, "POST", `/sessions/${this.id}/restore`, undefined, undefined, signal));
             return {
                 hit: decision.hit === true,
                 reason: decision.reason ?? "",
@@ -57339,21 +57389,17 @@ class FleetSession {
         }
     }
     /** Download one layer's bytes. Throws: a caller that asked for bytes must know. */
-    async download(digest) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), this.config.timeoutMs * 10);
-        try {
-            const response = await this.fetchImpl(`${this.config.url}/blobs/${digest}`, {
-                signal: controller.signal,
-                headers: this.config.token ? { Authorization: `Bearer ${this.config.token}` } : {},
-            });
-            if (!response.ok)
-                throw new FleetUnavailable(`${response.status} /blobs/${digest}`);
-            return Buffer.from(await response.arrayBuffer());
+    async download(digest, signal = AbortSignal.timeout(this.config.timeoutMs * 10)) {
+        signal.throwIfAborted();
+        const response = await this.fetchImpl(`${this.config.url}/blobs/${digest}`, {
+            signal,
+            headers: this.config.token ? { Authorization: `Bearer ${this.config.token}` } : {},
+        });
+        if (!response.ok) {
+            await response.body?.cancel();
+            throw new FleetUnavailable(`${response.status} /blobs/${digest}`);
         }
-        finally {
-            clearTimeout(timer);
-        }
+        return Buffer.from(await response.arrayBuffer());
     }
     /** Publish this build's archive. A failure is a warning, never a failed job. */
     async publish(data) {
@@ -57402,34 +57448,6 @@ exports.FLEET_KEY_PREFIX = void 0;
 exports.runFleetRestore = runFleetRestore;
 exports.isFleetHit = isFleetHit;
 exports.attachFromState = attachFromState;
-/**
- * The main-step half of the fleet tier, extracted so its decisions are testable.
- *
- * `main.ts` is an entry point that installs toolchains, so nothing can drive it
- * through a cache restore in a test. The rules that decide *whether* the fleet
- * tier runs, and what it hands back to the restore flow, live here instead — and
- * `__tests__/fleet-restore-hook.test.ts` drives them against a fake service.
- *
- * Three rules, each with a reason:
- *
- * 1. **Tiers do not fight.** The fleet tier is skipped on a persistent root,
- *    which seeds itself (#691). The S3 tier is *not* a reason to skip: both may
- *    be configured, and the fleet tier simply runs first -- `hit` tells the
- *    caller to leave S3 alone, because applying two sources to one tree produces
- *    a mix that is neither. Making S3 config a blocker would have meant every
- *    lane that already sets `s3-bucket` could never try the fleet store without
- *    first deleting its S3 configuration.
- * 2. **A hit is expressed in the caller's own vocabulary.** The restore flow
- *    classifies hits by `matchedKey`, so a fleet hit returns
- *    `fleet:<identity>` and the caller skips the archive and decompress steps it
- *    would otherwise run against a file that does not exist.
- * 3. **The session travels.** Post publishes what main restored, so the session
- *    id and key are serialised here for `core.saveState`.
- * 4. **An identity without a toolchain is not an identity.** Callers must pass the
- *    toolchain component (main uses the build-cache key's own toolchain prefix).
- *    os/arch alone is identical on both sides of a rustc bump, so falling back to
- *    it would let the store hand a build objects another compiler produced.
- */
 const fleet_cache_js_1 = __nccwpck_require__(31544);
 const fleet_cache_phase_js_1 = __nccwpck_require__(24002);
 /** The marker the restore flow uses to recognise a fleet hit. */
@@ -57459,6 +57477,7 @@ async function runFleetRestore(opts) {
         identity: opts.identity,
         cacheDir: opts.cacheDir,
         fetchImpl: opts.fetchImpl,
+        budget: opts.budget,
         log,
     });
     const state = result.session === null
@@ -58622,6 +58641,53 @@ exports._internal = {
     isExcluded,
     matchesInclude,
 };
+
+
+/***/ }),
+
+/***/ 57695:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.OptionalAttemptBudget = void 0;
+const ATTEMPT_TIMEOUT_MS = 4_000;
+const TOTAL_TIMEOUT_MS = 12_000;
+/** A shared monotonic deadline, started only when an optional backend is tried. */
+class OptionalAttemptBudget {
+    deadline;
+    totalMs;
+    attemptMs;
+    constructor(totalMs = TOTAL_TIMEOUT_MS, attemptMs = ATTEMPT_TIMEOUT_MS) {
+        this.totalMs = totalMs;
+        this.attemptMs = attemptMs;
+    }
+    /**
+     * Callers pass the signal through to I/O and wait for cancellation to settle
+     * before falling back. This keeps a timed-out writer from racing the fallback.
+     */
+    async run(operation, maxMs = this.attemptMs) {
+        const now = performance.now();
+        this.deadline ??= now + this.totalMs;
+        const timeoutMs = Math.ceil(Math.min(this.deadline - now, this.attemptMs, maxMs));
+        if (timeoutMs <= 0) {
+            return { kind: "timed-out", error: new Error("optional backend time budget exhausted") };
+        }
+        const signal = AbortSignal.timeout(timeoutMs);
+        const timeout = () => ({
+            kind: "timed-out", error: new Error(`optional backend timed out after ${timeoutMs}ms`),
+        });
+        try {
+            const value = await operation(signal, timeoutMs);
+            return signal.aborted ? timeout() : { kind: "completed", value };
+        }
+        catch (error) {
+            return signal.aborted ? timeout() : { kind: "failed", error };
+        }
+    }
+}
+exports.OptionalAttemptBudget = OptionalAttemptBudget;
 
 
 /***/ }),
@@ -60266,17 +60332,24 @@ const node_child_process_1 = __nccwpck_require__(31421);
  * that kills the action (#531), and without the drain the producer would
  * block forever on a full pipe.
  */
-function runPipe(producer, consumer) {
+function runPipe(producer, consumer, signal) {
+    signal?.throwIfAborted();
     return new Promise((resolve, reject) => {
         let settled = false;
         const fail = (err) => {
             if (settled)
                 return;
             settled = true;
+            signal?.removeEventListener("abort", stop);
             reject(err);
         };
         const prod = (0, node_child_process_1.spawn)(producer[0], producer[1], { stdio: ["ignore", "pipe", "inherit"] });
         const cons = (0, node_child_process_1.spawn)(consumer[0], consumer[1], { stdio: ["pipe", "inherit", "inherit"] });
+        const stop = () => {
+            prod.kill("SIGKILL");
+            cons.kill("SIGKILL");
+        };
+        signal?.addEventListener("abort", stop, { once: true });
         prod.once("error", fail);
         cons.once("error", fail);
         const output = prod.stdout;
@@ -60296,6 +60369,7 @@ function runPipe(producer, consumer) {
         const done = () => {
             if (producerExit === null || consumerExit === null)
                 return;
+            signal?.removeEventListener("abort", stop);
             if (producerExit !== "0")
                 fail(new Error(`${producer[0]} exited with ${producerExit}`));
             else if (consumerExit !== "0")
@@ -60306,13 +60380,13 @@ function runPipe(producer, consumer) {
             }
         };
         // A signal death has no exit code; it is never a success.
-        const describe = (code, signal) => code === null ? `signal ${signal ?? "unknown"}` : code === 0 ? "0" : `code ${code}`;
-        prod.once("close", (code, signal) => {
-            producerExit = describe(code, signal);
+        const describe = (code, exitSignal) => code === null ? `signal ${exitSignal ?? "unknown"}` : code === 0 ? "0" : `code ${code}`;
+        prod.once("close", (code, exitSignal) => {
+            producerExit = describe(code, exitSignal);
             done();
         });
-        cons.once("close", (code, signal) => {
-            consumerExit = describe(code, signal);
+        cons.once("close", (code, exitSignal) => {
+            consumerExit = describe(code, exitSignal);
             done();
         });
     });
@@ -60403,6 +60477,7 @@ exports.saveFamily = saveFamily;
  *
  * Zero runtime dependencies: node:crypto for SigV4, global fetch for I/O.
  */
+const optional_attempt_js_1 = __nccwpck_require__(57695);
 const crypto = __importStar(__nccwpck_require__(77598));
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
@@ -60494,9 +60569,14 @@ const fetchTransport = async (req) => {
     else if (req.body) {
         init.body = req.body;
     }
-    const res = await fetch(req.url, { ...init, signal: AbortSignal.timeout(30 * 60 * 1000) });
+    const signal = req.signal ?? AbortSignal.timeout(30 * 60 * 1000);
+    const res = await fetch(req.url, { ...init, signal });
+    if (req.signal && !res.ok) {
+        await res.body?.cancel();
+        return { status: res.status, body: Buffer.alloc(0) };
+    }
     if (req.responseFile && res.ok && res.body) {
-        await (0, promises_1.pipeline)(node_stream_1.Readable.fromWeb(res.body), fs.createWriteStream(req.responseFile));
+        await (0, promises_1.pipeline)(node_stream_1.Readable.fromWeb(res.body), fs.createWriteStream(req.responseFile), { signal });
         return { status: res.status, body: Buffer.alloc(0) };
     }
     return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
@@ -60530,6 +60610,7 @@ class S3Client {
         return { bucket: this.bucket, endpoint: this.host };
     }
     async #request(method, key = "", opts = {}) {
+        opts.signal?.throwIfAborted();
         const query = opts.query ?? {};
         const urlPath = `/${this.bucket}${key ? `/${key}` : ""}`;
         const amzDate = this.#clock().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
@@ -60549,7 +60630,7 @@ class S3Client {
         const qs = canonicalQuery(query);
         const url = `https://${this.host}${uriEncode(urlPath, true)}${qs ? `?${qs}` : ""}`;
         return this.#transport({
-            method, url, body: opts.body, bodyFile: opts.bodyFile, responseFile: opts.responseFile,
+            method, url, body: opts.body, bodyFile: opts.bodyFile, responseFile: opts.responseFile, signal: opts.signal,
             headers: { ...headers, "x-amz-date": amzDate, "x-amz-content-sha256": payload, authorization },
         });
     }
@@ -60569,16 +60650,16 @@ class S3Client {
         return res.body;
     }
     /** Stream an object to `dest`. False when the object is gone. */
-    async download(name, dest) {
-        const res = await this.#request("GET", name, { responseFile: dest });
+    async download(name, dest, signal) {
+        const res = await this.#request("GET", name, { responseFile: dest, signal });
         if (res.status === 404)
             return false;
         if (res.status >= 300)
             throw new S3Error(`GET ${name} -> HTTP ${res.status}`);
         return true;
     }
-    async head(name) {
-        const res = await this.#request("HEAD", name);
+    async head(name, signal) {
+        const res = await this.#request("HEAD", name, { signal });
         if (res.status === 404)
             return false;
         if (res.status >= 300)
@@ -60590,14 +60671,14 @@ class S3Client {
         if (res.status >= 300 && res.status !== 404)
             throw new S3Error(`DELETE ${name} -> HTTP ${res.status}`);
     }
-    async list(prefix = "") {
+    async list(prefix = "", signal) {
         const out = [];
         let token = "";
         for (;;) {
             const query = { "list-type": "2", prefix };
             if (token)
                 query["continuation-token"] = token;
-            const res = await this.#request("GET", "", { query });
+            const res = await this.#request("GET", "", { query, signal });
             if (res.status >= 300)
                 throw new S3Error(`LIST ${JSON.stringify(prefix)} -> HTTP ${res.status}`);
             const xml = res.body.toString("utf8");
@@ -60632,26 +60713,26 @@ function keyOfObject(family, name) {
     return inner.endsWith(SUFFIX) ? inner.slice(0, -SUFFIX.length) : inner;
 }
 const newestFirst = (a, b) => b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
-async function findRestoreObject(client, family, key, restorePrefixes) {
+async function findRestoreObject(client, family, key, restorePrefixes, signal) {
     const exact = objectName(family, key);
-    if (await client.head(exact))
+    if (await client.head(exact, signal))
         return { name: exact, key, exact: true };
     for (const prefix of restorePrefixes) {
         if (!prefix)
             continue;
-        const found = (await client.list(`${family}/${prefix}`)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
+        const found = (await client.list(`${family}/${prefix}`, signal)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
         if (found[0])
             return { name: found[0].name, key: keyOfObject(family, found[0].name), exact: false };
     }
     return null;
 }
-async function restoreState(client, family, key, restorePrefixes) {
-    const hit = await findRestoreObject(client, family, key, restorePrefixes);
+async function restoreState(client, family, key, restorePrefixes, signal) {
+    const hit = await findRestoreObject(client, family, key, restorePrefixes, signal);
     if (hit)
         return { hit: true, wipeDetected: false, exact: hit.exact, name: hit.name };
     // A miss in a family that still holds other objects is an ordinary cold
     // key; a family with *nothing* in it means the remote was wiped.
-    const rest = await client.list(`${family}/`);
+    const rest = await client.list(`${family}/`, signal);
     return { hit: false, wipeDetected: rest.length === 0, exact: false, name: "" };
 }
 // --- janitor ----------------------------------------------------------------------
@@ -60862,20 +60943,44 @@ function l2Lookup(l2Root, family, key, prefixes) {
  */
 async function restoreFamily(client, opts) {
     const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
+    const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
+    let staging;
     let state = { hit: false, wipeDetected: false, exact: false, name: "" };
     try {
-        state = await restoreState(client, family, key, restoreKeys);
-        if (state.hit) {
-            fs.mkdirSync(path.dirname(archivePath), { recursive: true });
-            if (await client.download(state.name, archivePath)) {
-                log(`s3-cache: restored ${family} from s3://${client.bucket}/${state.name}`);
-                return { state, matchedKey: keyOfObject(family, state.name), source: "s3" };
+        const remote = await budget.run(async (signal) => {
+            const found = await restoreState(client, family, key, restoreKeys, signal);
+            if (!found.hit)
+                return found;
+            const parent = path.dirname(archivePath);
+            fs.mkdirSync(parent, { recursive: true });
+            staging = fs.mkdtempSync(path.join(parent, ".s3-restore-"));
+            const stagedArchive = path.join(staging, "archive");
+            if (!await client.download(found.name, stagedArchive, signal)) {
+                return { ...found, hit: false, exact: false, name: "" };
             }
-            state = { ...state, hit: false, exact: false, name: "" };
+            return found;
+        });
+        if (remote.kind !== "completed")
+            throw remote.error;
+        if (remote.value.hit && staging) {
+            fs.renameSync(path.join(staging, "archive"), archivePath);
+            log(`s3-cache: restored ${family} from s3://${client.bucket}/${remote.value.name}`);
+            return { state: remote.value, matchedKey: keyOfObject(family, remote.value.name), source: "s3" };
         }
+        state = remote.value;
     }
     catch (err) {
         log(`s3-cache: restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    finally {
+        if (staging) {
+            try {
+                fs.rmSync(staging, { recursive: true, force: true });
+            }
+            catch (error) {
+                log(`s3-cache: staging cleanup failed: ${String(error)}`);
+            }
+        }
     }
     if (state.wipeDetected)
         log(`s3-cache: ${family} family is empty remotely (wipe detected); save will seed L2`);
@@ -61571,6 +61676,7 @@ exports.runSnapshotRemoteCapture = runSnapshotRemoteCapture;
  *   embedded compiler store, legacy build-cache tiers (fleet, S3, Actions) are
  *   skipped to avoid redundant multi-archive roundtrips.
  */
+const optional_attempt_js_1 = __nccwpck_require__(57695);
 const node_child_process_1 = __nccwpck_require__(31421);
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
@@ -61794,7 +61900,9 @@ function defaultExecSoldr(soldrPath, argv, options) {
         (0, node_child_process_1.execFile)(soldrPath, argv, {
             cwd: options.cwd,
             env: options.env,
-            timeout: options.timeoutMs,
+            ...(options.signal
+                ? { signal: options.signal, killSignal: "SIGKILL" }
+                : { timeout: options.timeoutMs }),
             maxBuffer: 16 * 1024 * 1024,
             windowsHide: true,
         }, (error, stdout, stderr) => {
@@ -61887,21 +61995,17 @@ async function runSnapshotRemoteRestore(opts) {
     });
     const argv = buildSnapshotRestoreArgv(opts.remoteUrl);
     const childEnv = childEnvWithToken(env, opts.setSecret);
-    let execResult;
-    try {
-        execResult = await execSoldr(opts.soldrPath, argv, {
-            cwd: opts.workspace,
-            env: childEnv,
-            timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        });
-    }
-    catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const elapsedMs = Date.now() - startedMs;
+    const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
+    const attempt = await budget.run((signal, timeoutMs) => execSoldr(opts.soldrPath, argv, {
+        cwd: opts.workspace, env: childEnv, timeoutMs, signal,
+    }), opts.timeoutMs);
+    const elapsedMs = Date.now() - startedMs;
+    if (attempt.kind !== "completed") {
+        const message = attempt.error instanceof Error ? attempt.error.message : String(attempt.error);
         warn(`snapshot-remote: restore failed (${message}); continuing with legacy cache fallback`);
         return makeFailure(message, elapsedMs);
     }
-    const elapsedMs = Date.now() - startedMs;
+    const execResult = attempt.value;
     if (execResult.exitCode !== 0) {
         const detail = execResult.stderr.trim() || execResult.stdout.trim() || `exit ${execResult.exitCode}`;
         const reason = `soldr cache snapshot restore exited ${execResult.exitCode}: ${detail}`;
@@ -62879,6 +62983,7 @@ function parseSoldrOverride(env = process.env) {
         throw new Error(`${exports.OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive, got ${JSON.stringify(name)}`);
     }
     return {
+        source: "operator override",
         url,
         localPath,
         sha256,
@@ -62889,7 +62994,8 @@ function parseSoldrOverride(env = process.env) {
 }
 /** The one-line banner every override install prints. */
 function overrideBanner(override, action) {
-    return `setup-soldr: SOLDR OVERRIDE (${exports.OVERRIDE_URL_ENV}) ${action} soldr ${override.version} ` +
+    const description = override.source === "built-in patch" ? "built-in patch" : `SOLDR OVERRIDE (${exports.OVERRIDE_URL_ENV})`;
+    return `setup-soldr: ${description} ${action} soldr ${override.version} ` +
         `from ${override.url} sha256=${override.sha256}`;
 }
 /** Copy a local override archive to `destination`. */

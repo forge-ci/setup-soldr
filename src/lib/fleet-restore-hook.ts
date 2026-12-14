@@ -26,6 +26,7 @@
  *    os/arch alone is identical on both sides of a rustc bump, so falling back to
  *    it would let the store hand a build objects another compiler produced.
  */
+import type { OptionalAttemptBudget } from "./optional-attempt.js";
 import {
   FleetSession,
   type FleetConfig,
@@ -59,6 +60,7 @@ export interface FleetHookOptions {
    */
   s3Configured?: boolean;
   fetchImpl?: FetchLike;
+  budget?: OptionalAttemptBudget;
   log?: (message: string) => void;
 }
 
@@ -100,6 +102,7 @@ export async function runFleetRestore(opts: FleetHookOptions): Promise<FleetHook
     identity: opts.identity,
     cacheDir: opts.cacheDir,
     fetchImpl: opts.fetchImpl,
+    budget: opts.budget,
     log,
   });
 

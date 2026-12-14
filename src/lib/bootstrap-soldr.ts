@@ -1,3 +1,4 @@
+import type { OptionalAttemptBudget } from "./optional-attempt.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -46,7 +47,7 @@ export function verifyBootstrapDigest(actual: string, expected: string): void {
 
 type BootstrapAsset = ReturnType<typeof bootstrapAssetFor>;
 type BootstrapDeps = {
-  download: (url: string, destination: string) => Promise<void>;
+  download: (url: string, destination: string, signal?: AbortSignal) => Promise<void>;
   extract: (archive: string, extension: "tar.zst", binaryName: string, out: string) => Promise<string>;
   version: (binary: string) => Promise<string>;
   digest?: (archive: string) => Promise<string>;
@@ -86,13 +87,14 @@ export async function ensureBootstrap(
   runnerTemp: string,
   asset: BootstrapAsset,
   deps: BootstrapDeps = {
-    download: (url, destination) => downloadWithHeaders(url, destination, {}),
+    download: (url, destination, signal) => downloadWithHeaders(url, destination, {}, {}, signal),
     extract: extractBinary,
     version: bootstrapVersion,
   },
   cacheDir?: string,
   prefilledArchive?: string,
   env: NodeJS.ProcessEnv = process.env,
+  budget?: OptionalAttemptBudget,
 ): Promise<string> {
   const expected = ASSET_DIGESTS[asset.target];
   const filename = `soldr-v${BOOTSTRAP_VERSION}-${asset.target}.tar.zst`;
@@ -170,10 +172,10 @@ export async function ensureBootstrap(
       const downloaded = archive;
       // #717: the pinned digest is checked inside the attempt, so a tampered
       // mirror response is rejected (and retried direct unless strict).
-      await withMirror(url, env, async (candidate) => {
-        await deps.download(candidate, downloaded);
+      await withMirror(url, env, async (candidate, _mirrored, signal) => {
+        await deps.download(candidate, downloaded, signal);
         verifyBootstrapDigest(await archiveDigest(downloaded), expected);
-      });
+      }, undefined, budget);
       if (cacheRoot) {
         try {
           fs.mkdirSync(cacheRoot, { recursive: true });

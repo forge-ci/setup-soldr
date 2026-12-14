@@ -160,6 +160,7 @@
         "src/lib/persistent-root.ts",
         "src/lib/scope-lower.ts",
         "src/lib/download-mirror.ts",
+        "src/lib/optional-attempt.ts",
         "src/lib/cook-local-store.ts",
         "src/lib/cache-ledger.ts",
         "src/lib/failed-job-save.ts",

@@ -87,6 +87,7 @@ jobs:
       skip_js-static: ${{ steps.gate.outputs['skip_js-static'] }}
       skip_python-static: ${{ steps.gate.outputs['skip_python-static'] }}
       skip_release-readiness: ${{ steps.gate.outputs['skip_release-readiness'] }}
+      public-install-smoke: ${{ steps.install-smoke.outputs.run }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -106,6 +107,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: PYTHONPATH=.ci-lint python3 -m ci_lint local-gate verify --repo . --trust --github-output
+
+      - name: Select public install parity smoke
+        id: install-smoke
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git diff --quiet "$BASE_SHA"...HEAD -- action.yml \
+            src/lib/ensure-soldr.ts src/lib/bootstrap-soldr.ts src/lib/download-mirror.ts \
+            src/lib/optional-attempt.ts src/lib/patched-soldr.ts src/lib/soldr-override.ts \
+            .github/workflows/setup-soldr-contract.yml; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
 
   js-static:
     needs: [pool-status, ci-mode]
@@ -323,12 +338,40 @@ jobs:
             throw "expected embedded zccache; got $($doctorJson.zccache | ConvertTo-Json -Compress)"
           }
 
+  obs-public-install-smoke:
+    needs: ci-mode
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.ci-mode.outputs.public-install-smoke == 'true' }}
+    name: OBS pinned public install (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      # The action and Soldr version used by obs-rust/obs-studio's Fast Gate.
+      # These hosted runners exercise the public release without a Dell override.
+      - name: Install OBS Fast Gate's exact Soldr release
+        uses: zackees/setup-soldr@4e3a44497eb88880af87296957204db23452c2fe
+        with:
+          version: 0.9.65
+          cache: false
+          prebuild-deps: none
+
+      - name: Verify the installed version
+        shell: pwsh
+        run: |
+          $version = (soldr version --json | Out-String | ConvertFrom-Json).soldr_version
+          if ($LASTEXITCODE -ne 0 -or $version -ne '0.9.65') {
+            throw "expected Soldr 0.9.65, got $version"
+          }
+
   # The single required context. It decides from the run attempt's full job
   # list (ci/ci_summary.py), not needs.*.result, and runs even when a needed
   # job failed or was cancelled.
   ci-summary:
     name: CI summary
-    needs: [cancel-superseded, ci-mode, js-static, python-static, js-build, contract-tests, release-readiness, wheel-fallback-smoke, pool-status]
+    needs: [cancel-superseded, ci-mode, js-static, python-static, js-build, contract-tests, release-readiness, wheel-fallback-smoke, obs-public-install-smoke, pool-status]
     if: ${{ always() }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 10

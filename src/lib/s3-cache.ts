@@ -20,6 +20,7 @@
  *
  * Zero runtime dependencies: node:crypto for SigV4, global fetch for I/O.
  */
+import { OptionalAttemptBudget } from "./optional-attempt.js";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -134,6 +135,7 @@ export interface TransportRequest {
   bodyFile?: string;
   /** Stream a 2xx response body into this file instead of buffering it. */
   responseFile?: string;
+  signal?: AbortSignal;
 }
 
 export interface TransportResponse {
@@ -151,9 +153,14 @@ export const fetchTransport: Transport = async (req) => {
   } else if (req.body) {
     init.body = req.body;
   }
-  const res = await fetch(req.url, { ...init, signal: AbortSignal.timeout(30 * 60 * 1000) });
+  const signal = req.signal ?? AbortSignal.timeout(30 * 60 * 1000);
+  const res = await fetch(req.url, { ...init, signal });
+  if (req.signal && !res.ok) {
+    await res.body?.cancel();
+    return { status: res.status, body: Buffer.alloc(0) };
+  }
   if (req.responseFile && res.ok && res.body) {
-    await pipeline(Readable.fromWeb(res.body as never), fs.createWriteStream(req.responseFile));
+    await pipeline(Readable.fromWeb(res.body as never), fs.createWriteStream(req.responseFile), { signal });
     return { status: res.status, body: Buffer.alloc(0) };
   }
   return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
@@ -206,8 +213,9 @@ export class S3Client {
   }
 
   async #request(method: string, key = "", opts: {
-    query?: Record<string, string>; body?: Buffer; bodyFile?: string; responseFile?: string;
+    query?: Record<string, string>; body?: Buffer; bodyFile?: string; responseFile?: string; signal?: AbortSignal;
   } = {}): Promise<TransportResponse> {
+    opts.signal?.throwIfAborted();
     const query = opts.query ?? {};
     const urlPath = `/${this.bucket}${key ? `/${key}` : ""}`;
     const amzDate = this.#clock().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
@@ -226,7 +234,7 @@ export class S3Client {
     const qs = canonicalQuery(query);
     const url = `https://${this.host}${uriEncode(urlPath, true)}${qs ? `?${qs}` : ""}`;
     return this.#transport({
-      method, url, body: opts.body, bodyFile: opts.bodyFile, responseFile: opts.responseFile,
+      method, url, body: opts.body, bodyFile: opts.bodyFile, responseFile: opts.responseFile, signal: opts.signal,
       headers: { ...headers, "x-amz-date": amzDate, "x-amz-content-sha256": payload, authorization },
     });
   }
@@ -246,15 +254,15 @@ export class S3Client {
   }
 
   /** Stream an object to `dest`. False when the object is gone. */
-  async download(name: string, dest: string): Promise<boolean> {
-    const res = await this.#request("GET", name, { responseFile: dest });
+  async download(name: string, dest: string, signal?: AbortSignal): Promise<boolean> {
+    const res = await this.#request("GET", name, { responseFile: dest, signal });
     if (res.status === 404) return false;
     if (res.status >= 300) throw new S3Error(`GET ${name} -> HTTP ${res.status}`);
     return true;
   }
 
-  async head(name: string): Promise<boolean> {
-    const res = await this.#request("HEAD", name);
+  async head(name: string, signal?: AbortSignal): Promise<boolean> {
+    const res = await this.#request("HEAD", name, { signal });
     if (res.status === 404) return false;
     if (res.status >= 300) throw new S3Error(`HEAD ${name} -> HTTP ${res.status}`);
     return true;
@@ -265,13 +273,13 @@ export class S3Client {
     if (res.status >= 300 && res.status !== 404) throw new S3Error(`DELETE ${name} -> HTTP ${res.status}`);
   }
 
-  async list(prefix = ""): Promise<S3Object[]> {
+  async list(prefix = "", signal?: AbortSignal): Promise<S3Object[]> {
     const out: S3Object[] = [];
     let token = "";
     for (;;) {
       const query: Record<string, string> = { "list-type": "2", prefix };
       if (token) query["continuation-token"] = token;
-      const res = await this.#request("GET", "", { query });
+      const res = await this.#request("GET", "", { query, signal });
       if (res.status >= 300) throw new S3Error(`LIST ${JSON.stringify(prefix)} -> HTTP ${res.status}`);
       const xml = res.body.toString("utf8");
       for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
@@ -324,26 +332,26 @@ const newestFirst = (a: { lastModified: Date; name: string }, b: { lastModified:
   b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
 
 export async function findRestoreObject(
-  client: S3Client, family: string, key: string, restorePrefixes: string[],
+  client: S3Client, family: string, key: string, restorePrefixes: string[], signal?: AbortSignal,
 ): Promise<RestoreHit | null> {
   const exact = objectName(family, key);
-  if (await client.head(exact)) return { name: exact, key, exact: true };
+  if (await client.head(exact, signal)) return { name: exact, key, exact: true };
   for (const prefix of restorePrefixes) {
     if (!prefix) continue;
-    const found = (await client.list(`${family}/${prefix}`)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
+    const found = (await client.list(`${family}/${prefix}`, signal)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
     if (found[0]) return { name: found[0].name, key: keyOfObject(family, found[0].name), exact: false };
   }
   return null;
 }
 
 export async function restoreState(
-  client: S3Client, family: string, key: string, restorePrefixes: string[],
+  client: S3Client, family: string, key: string, restorePrefixes: string[], signal?: AbortSignal,
 ): Promise<S3RestoreState> {
-  const hit = await findRestoreObject(client, family, key, restorePrefixes);
+  const hit = await findRestoreObject(client, family, key, restorePrefixes, signal);
   if (hit) return { hit: true, wipeDetected: false, exact: hit.exact, name: hit.name };
   // A miss in a family that still holds other objects is an ordinary cold
   // key; a family with *nothing* in it means the remote was wiped.
-  const rest = await client.list(`${family}/`);
+  const rest = await client.list(`${family}/`, signal);
   return { hit: false, wipeDetected: rest.length === 0, exact: false, name: "" };
 }
 
@@ -588,21 +596,42 @@ export interface FamilyRestore {
  */
 export async function restoreFamily(client: S3Client, opts: {
   family: string; key: string; restoreKeys: string[]; archivePath: string; l2Root: string; log: Log;
+  budget?: OptionalAttemptBudget;
 }): Promise<FamilyRestore> {
   const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
+  const budget = opts.budget ?? new OptionalAttemptBudget();
+  let staging: string | undefined;
   let state: S3RestoreState = { hit: false, wipeDetected: false, exact: false, name: "" };
   try {
-    state = await restoreState(client, family, key, restoreKeys);
-    if (state.hit) {
-      fs.mkdirSync(path.dirname(archivePath), { recursive: true });
-      if (await client.download(state.name, archivePath)) {
-        log(`s3-cache: restored ${family} from s3://${client.bucket}/${state.name}`);
-        return { state, matchedKey: keyOfObject(family, state.name), source: "s3" };
+    const remote = await budget.run(async (signal) => {
+      const found = await restoreState(client, family, key, restoreKeys, signal);
+      if (!found.hit) return found;
+      const parent = path.dirname(archivePath);
+      fs.mkdirSync(parent, { recursive: true });
+      staging = fs.mkdtempSync(path.join(parent, ".s3-restore-"));
+      const stagedArchive = path.join(staging, "archive");
+      if (!await client.download(found.name, stagedArchive, signal)) {
+        return { ...found, hit: false, exact: false, name: "" };
       }
-      state = { ...state, hit: false, exact: false, name: "" };
+      return found;
+    });
+    if (remote.kind !== "completed") throw remote.error;
+    if (remote.value.hit && staging) {
+      fs.renameSync(path.join(staging, "archive"), archivePath);
+      log(`s3-cache: restored ${family} from s3://${client.bucket}/${remote.value.name}`);
+      return { state: remote.value, matchedKey: keyOfObject(family, remote.value.name), source: "s3" };
     }
+    state = remote.value;
   } catch (err) {
     log(`s3-cache: restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    if (staging) {
+      try {
+        fs.rmSync(staging, { recursive: true, force: true });
+      } catch (error) {
+        log(`s3-cache: staging cleanup failed: ${String(error)}`);
+      }
+    }
   }
   if (state.wipeDetected) log(`s3-cache: ${family} family is empty remotely (wipe detected); save will seed L2`);
   try {

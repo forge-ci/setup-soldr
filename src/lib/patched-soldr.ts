@@ -85,6 +85,7 @@ export function patchedDefaultOverride(opts: {
   const ext = archiveExt(asset.name);
   if (!ext) return null;
   return {
+    source: "built-in patch",
     url: `https://github.com/${pin.repo}/releases/download/${encodeURIComponent(pin.tag)}/${asset.name}`,
     localPath: null,
     sha256: asset.sha256,

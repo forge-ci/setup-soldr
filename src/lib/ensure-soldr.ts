@@ -19,6 +19,7 @@ import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
 import { fetchToolchainJson } from "./soldr-toolchain-origins.cjs";
 import { withMirror } from "./download-mirror.js";
+import { OptionalAttemptBudget } from "./optional-attempt.js";
 import { isGitHubAssetUrl, resolvePinnedSoldrRelease } from "./pinned-soldr-release.cjs";
 import { extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
@@ -173,6 +174,7 @@ export async function probeReleaseWithoutApi(
   version: string,
   target: string,
   env: NodeJS.ProcessEnv = process.env,
+  budget = new OptionalAttemptBudget(),
 ): Promise<Record<string, unknown> | null> {
   if (!version || !target) return null;
   const tag = version.startsWith("v") ? version : `v${version}`;
@@ -180,16 +182,17 @@ export async function probeReleaseWithoutApi(
     const name = `soldr-${tag}-${target}.${ext}`;
     const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
     try {
-      // #717: probe the mirror (no credentials sent); a 5xx or network error
-      // counts as an outage and retries direct once, a 4xx is "not found".
-      const ok = await withMirror(url, env, async (candidate, viaMirror) => {
+      // Probe the mirror without credentials, then try the exact public URL
+      // when the mirror is unavailable or cannot serve that asset.
+      const ok = await withMirror(url, env, async (candidate, viaMirror, signal) => {
         const response = await fetch(candidate, {
           method: "HEAD",
+          signal,
           headers: { "User-Agent": "setup-soldr-action" },
         });
-        if (viaMirror && response.status >= 500) throw new Error(`HTTP ${response.status}`);
+        if (viaMirror && !response.ok) throw new Error(`HTTP ${response.status}`);
         return response.ok;
-      });
+      }, undefined, budget);
       if (ok) {
         return { tag_name: tag, assets: [{ name, browser_download_url: url }] };
       }
@@ -206,11 +209,12 @@ async function fetchRelease(
   githubToken: string,
   target = "",
   preferDigest = false,
+  budget?: OptionalAttemptBudget,
 ): Promise<Record<string, unknown>> {
   const pinned = resolvePinnedSoldrRelease(repo, version);
   if (pinned) return pinned;
   if (!githubToken.trim() && !preferDigest) {
-    const probed = await probeReleaseWithoutApi(repo, version, target);
+    const probed = await probeReleaseWithoutApi(repo, version, target, process.env, budget);
     if (probed) return probed;
   }
   const url = releaseUrl(repo, version);
@@ -1069,13 +1073,14 @@ export function isRetryableDownloadError(error: unknown): boolean {
   return code >= 500;
 }
 
-async function downloadOnce(url: string, dest: string, headers: Record<string, string>): Promise<void> {
+async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal?: AbortSignal): Promise<void> {
   // Never leave (or reuse) a stale/partial file from a previous attempt.
   fs.rmSync(dest, { force: true });
   let buffer: Buffer;
   try {
-    const response = await fetch(url, { headers });
+    const response = await fetch(url, { headers, signal });
     if (!response.ok || !response.body) {
+      if (signal) await response.body?.cancel();
       throw new Error(`download failed for ${url}: HTTP ${response.status}`);
     }
     buffer = Buffer.from(await response.arrayBuffer());
@@ -1084,6 +1089,7 @@ async function downloadOnce(url: string, dest: string, headers: Record<string, s
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`download failed for ${url}: network error: ${detail}`, { cause: error });
   }
+  signal?.throwIfAborted();
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, buffer);
 }
@@ -1093,15 +1099,16 @@ export async function downloadWithHeaders(
   dest: string,
   headers: Record<string, string>,
   retry: { attempts?: number; delayMs?: number; sleep?: (delayMs: number) => Promise<void>; random?: () => number } = {},
+  signal?: AbortSignal,
 ): Promise<void> {
   // Manual fetch (not tc.downloadTool) for header parity with the Python
   // implementation. Transient GitHub CDN failures are retried with a bounded
   // delay; integrity (SHA-256 / trust mode) is checked by callers afterwards
   // against the final, fully re-downloaded file.
-  const attempts = retry.attempts ?? DOWNLOAD_ATTEMPTS;
+  const attempts = signal ? 1 : retry.attempts ?? DOWNLOAD_ATTEMPTS;
   const sleep = retry.sleep ?? ((delay: number) => new Promise<void>(resolve => setTimeout(resolve, delay)));
   let retryDetail = "";
-  await retryReleaseRequest(() => downloadOnce(url, dest, headers), {
+  await retryReleaseRequest(() => downloadOnce(url, dest, headers, signal), {
     attempts,
     delayMs: retry.delayMs ?? DOWNLOAD_RETRY_DELAY_MS,
     backoffFactor: 2,
@@ -1197,6 +1204,7 @@ export async function downloadReleaseAsset(opts: {
   githubToken: string;
   log: (message: string) => void;
   retry?: Parameters<typeof downloadWithHeaders>[3];
+  budget?: OptionalAttemptBudget;
   env?: NodeJS.ProcessEnv;
   nodeCacheRoot?: string;
 }): Promise<{ asset: InstallAsset; archivePath: string }> {
@@ -1221,9 +1229,9 @@ export async function downloadReleaseAsset(opts: {
       // #717: a mirror attempt carries no GitHub token, is not retried (a dead
       // mirror must not burn the backoff budget) and is digest-verified before
       // it is accepted; failure falls back to the direct URL once.
-      await withMirror(asset.url, env, async (url, viaMirror) => {
+      await withMirror(asset.url, env, async (url, viaMirror, signal) => {
         if (viaMirror) {
-          await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 });
+          await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal);
         } else {
           const headers = isGitHubAssetUrl(url)
             ? requestHeaders(githubToken)
@@ -1231,7 +1239,7 @@ export async function downloadReleaseAsset(opts: {
           await downloadWithHeaders(url, archivePath, headers, retry);
         }
         verifyDownloadedAsset(archivePath, asset.expectedSha256);
-      }, log);
+      }, log, opts.budget);
       if (cached) publishNodeArchive(archivePath, cached);
       log("soldr source: github-release");
       return { asset: opts.asset, archivePath };
@@ -1334,6 +1342,7 @@ export async function ensureSoldr(opts: {
   bootstrapSoldr?: string;
   getBootstrapSoldr?: () => Promise<string>;
   nodeCacheRoot?: string;
+  budget?: OptionalAttemptBudget;
 }): Promise<void> {
   const logger = createLogger(process.env);
   const log = (msg: string): void => logger.log(msg);
@@ -1468,7 +1477,7 @@ export async function ensureSoldr(opts: {
   let releaseAsset = pinRoot && resolvedVersion ? pinnedReleaseAsset(pinRoot, repo, tagName, target) : null;
   if (!releaseAsset) {
     const preferDigest = Boolean(nodeCacheRoot || treeRoot);
-    const release = await fetchRelease(repo, resolvedVersion, githubToken, target, preferDigest);
+    const release = await fetchRelease(repo, resolvedVersion, githubToken, target, preferDigest, opts.budget);
     tagName = typeof release["tag_name"] === "string" ? release["tag_name"] : resolvedVersion;
     if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
       throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
@@ -1484,7 +1493,7 @@ export async function ensureSoldr(opts: {
     const fallback = path.join(tmp, "extract");
     const download = () => downloadReleaseAsset({
       asset: releaseAsset, version: tagName, target, repo,
-      directory: tmp, githubToken, log: core.info, nodeCacheRoot,
+      directory: tmp, githubToken, log: core.info, nodeCacheRoot, budget: opts.budget,
     });
     const install = (selected: InstallAsset, tree: string, fromCache = false): string[] => {
       const sourceBinary = findFile(tree, binaryName);

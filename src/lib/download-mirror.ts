@@ -8,6 +8,7 @@
 // SOLDR_DOWNLOAD_MIRROR_STRICT=1.
 
 import * as core from "@actions/core";
+import { OptionalAttemptBudget } from "./optional-attempt.js";
 
 export const MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
 const RUNNER_RELEASE_MIRROR_ENV = "FORGE_PUBLIC_RELEASE_MIRROR_URL";
@@ -96,18 +97,18 @@ function runnerReleaseMirror(url: string, env: Env): string {
 export async function withMirror<T>(
   url: string,
   env: Env,
-  attempt: (url: string, viaMirror: boolean) => Promise<T>,
+  attempt: (url: string, viaMirror: boolean, signal?: AbortSignal) => Promise<T>,
   warn: (message: string) => void = (m) => core.warning(m),
+  budget = new OptionalAttemptBudget(),
 ): Promise<T> {
   const mirror = resolveDownloadMirror("", env) || runnerReleaseMirror(url, env);
   const target = mirrorUrl(url, mirror);
   if (target === url) return attempt(url, false);
-  try {
-    return await attempt(target, true);
-  } catch (error) {
-    if (isMirrorStrict(env)) throw error;
-    const detail = error instanceof Error ? error.message : String(error);
-    warn(`${MIRROR_ENV}: ${target} failed (${detail}); falling back to ${url} once`);
-    return attempt(url, false);
-  }
+  if (isMirrorStrict(env)) return attempt(target, true);
+  const result = await budget.run((signal) => attempt(target, true, signal));
+  if (result.kind === "completed") return result.value;
+  const detail = result.error instanceof Error ? result.error.message : String(result.error);
+  const origin = new URL(target).origin;
+  warn(`${MIRROR_ENV}: ${origin} failed (${detail.replaceAll(target, origin)}); trying the public URL`);
+  return attempt(url, false);
 }

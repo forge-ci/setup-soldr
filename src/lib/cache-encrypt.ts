@@ -161,6 +161,7 @@ export async function decryptFile(
   srcPath: string,
   dstPath: string,
   cfg: EncryptionConfig,
+  signal?: AbortSignal,
 ): Promise<{ plaintextBytes: number }> {
   const stat = await fsp.stat(srcPath);
   if (stat.size < HEADER_BYTES + TAG_BYTES) {
@@ -201,14 +202,16 @@ export async function decryptFile(
           plaintextBytes += chunk.length;
           yield chunk;
         }
-      }, writer);
+      }, writer, { signal });
     } catch (err) {
+      signal?.throwIfAborted();
       // node:crypto raises "Unsupported state or unable to authenticate data"
       // on tag mismatch — normalize so callers can `catch (e) { if (e.code === "EAUTHFAIL") ... }`.
       throw makeDecryptError(
         err instanceof Error ? err.message : String(err),
       );
     }
+    signal?.throwIfAborted();
     await fsp.rename(tmpPath, dstPath);
   } finally {
     await handle.close().catch(() => undefined);

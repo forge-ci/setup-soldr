@@ -160,35 +160,36 @@ async function call(
   path: string,
   body?: string | Uint8Array,
   contentType = "application/json",
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
-  try {
-    const response = await fetchImpl(`${config.url}${path}`, {
-      method,
-      body,
-      signal: controller.signal,
-      headers: {
-        ...(body === undefined ? {} : { "Content-Type": contentType }),
-        ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
-        "User-Agent": `setup-soldr-fleet-cache/${SCHEMA} ${hostname()}`,
-      },
-    });
-    const text = await response.text();
-    if (!response.ok) {
-      let message = text.slice(0, 200);
-      try {
-        const parsed = JSON.parse(text) as { error?: string };
-        if (parsed.error) message = parsed.error;
-      } catch {
-        /* not JSON: keep the raw prefix */
-      }
-      throw new FleetUnavailable(`${response.status} ${path}: ${message}`);
-    }
-    return text ? JSON.parse(text) : {};
-  } finally {
-    clearTimeout(timer);
+  const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(config.timeoutMs)]) : AbortSignal.timeout(config.timeoutMs);
+  requestSignal.throwIfAborted();
+  const response = await fetchImpl(`${config.url}${path}`, {
+    method,
+    body,
+    signal: requestSignal,
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": contentType }),
+      ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
+      "User-Agent": `setup-soldr-fleet-cache/${SCHEMA} ${hostname()}`,
+    },
+  });
+  if (signal && !response.ok) {
+    await response.body?.cancel();
+    throw new FleetUnavailable(`${response.status} ${path}`);
   }
+  const text = await response.text();
+  if (!response.ok) {
+    let message = text.slice(0, 200);
+    try {
+      const parsed = JSON.parse(text) as { error?: string };
+      if (parsed.error) message = parsed.error;
+    } catch {
+      /* not JSON: keep the raw prefix */
+    }
+    throw new FleetUnavailable(`${response.status} ${path}: ${message}`);
+  }
+  return text ? JSON.parse(text) : {};
 }
 
 /**
@@ -225,6 +226,7 @@ export class FleetSession {
       repository: string;
       identity: string;
       fetchImpl?: FetchLike;
+      signal?: AbortSignal;
       ref?: string;
       sha?: string;
       runId?: string;
@@ -242,7 +244,7 @@ export class FleetSession {
         sha: options.sha ?? process.env["GITHUB_SHA"] ?? "",
         run_id: options.runId ?? process.env["GITHUB_RUN_ID"] ?? "",
         job: options.job ?? process.env["GITHUB_JOB"] ?? "",
-      }))) as { id?: string };
+      }), undefined, options.signal)) as { id?: string };
       if (!created?.id) return null;
       return new FleetSession(config, fetchImpl, created.id, options.identity, key);
     } catch (error) {
@@ -279,7 +281,7 @@ export class FleetSession {
    * Ask the service what to restore. Never throws: an unreachable service is a
    * `degraded` miss, which is different from "the store says there is nothing".
    */
-  async restore(): Promise<FleetRestore> {
+  async restore(signal?: AbortSignal): Promise<FleetRestore> {
     const miss = (reason: string, degraded = false): FleetRestore => ({
       hit: false,
       reason,
@@ -289,7 +291,7 @@ export class FleetSession {
     });
     try {
       const decision = (await call(this.config, this.fetchImpl, "POST",
-        `/sessions/${this.id}/restore`)) as {
+        `/sessions/${this.id}/restore`, undefined, undefined, signal)) as {
           hit?: boolean;
           reason?: string;
           layers?: FleetLayer[];
@@ -308,19 +310,17 @@ export class FleetSession {
   }
 
   /** Download one layer's bytes. Throws: a caller that asked for bytes must know. */
-  async download(digest: string): Promise<Buffer> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.config.timeoutMs * 10);
-    try {
-      const response = await this.fetchImpl(`${this.config.url}/blobs/${digest}`, {
-        signal: controller.signal,
-        headers: this.config.token ? { Authorization: `Bearer ${this.config.token}` } : {},
-      });
-      if (!response.ok) throw new FleetUnavailable(`${response.status} /blobs/${digest}`);
-      return Buffer.from(await response.arrayBuffer());
-    } finally {
-      clearTimeout(timer);
+  async download(digest: string, signal = AbortSignal.timeout(this.config.timeoutMs * 10)): Promise<Buffer> {
+    signal.throwIfAborted();
+    const response = await this.fetchImpl(`${this.config.url}/blobs/${digest}`, {
+      signal,
+      headers: this.config.token ? { Authorization: `Bearer ${this.config.token}` } : {},
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new FleetUnavailable(`${response.status} /blobs/${digest}`);
     }
+    return Buffer.from(await response.arrayBuffer());
   }
 
   /** Publish this build's archive. A failure is a warning, never a failed job. */

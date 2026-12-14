@@ -75,6 +75,7 @@ import { READONLY_PATHS_ENV, provisionProvidedToolchain, resolveScope } from "./
 import { forgeNodeCache, forgeNodeMount } from "./lib/forge-node-cache.js";
 import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
 import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
+import { OptionalAttemptBudget } from "./lib/optional-attempt.js";
 import {
   finishLazySetup,
   parseVerdictsInput,
@@ -495,6 +496,7 @@ async function restoreCacheSafe(
 export async function run(): Promise<void> {
   const ctx = await buildActionContext();
   const logger = ctx.logger;
+  const optionalBudget = new OptionalAttemptBudget();
 
   await markPhase("action");
 
@@ -545,7 +547,7 @@ export async function run(): Promise<void> {
         nodeCacheRoot ??
         (persistent.root ? path.join(persistent.root, "bootstrap-cache") : undefined) ??
         (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
-      bootstrap ??= ensureBootstrap(ctx.runnerTemp, bootstrapAssetFor(process.platform, process.arch, detectLibc()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim(), ctx.env);
+      bootstrap ??= ensureBootstrap(ctx.runnerTemp, bootstrapAssetFor(process.platform, process.arch, detectLibc()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim(), ctx.env, optionalBudget);
       return bootstrap;
     };
   }
@@ -716,7 +718,7 @@ export async function run(): Promise<void> {
     const verifiedNodeInstall = result.enabled && Boolean(forgeNodeMount("SOLDR_CACHE_DIR", ctx.env));
     const ensure = () => ensureSoldr({
       resolveResult: result, githubToken: ctx.githubToken,
-      getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "",
+      getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "", budget: optionalBudget,
     });
     if (verifiedNodeInstall) await ensure();
     if (miniRestoreEligible) {
@@ -789,6 +791,19 @@ export async function run(): Promise<void> {
           "verbatim, and soldr-aware caching/observability is disabled.",
       );
     }
+    const source = !result.enabled ? "passthrough"
+      : result.soldrSourcePath || result.soldrRef ? "source build"
+      : result.soldrOverride ? result.soldrOverride.source ?? "operator override"
+      : "release";
+    const line = `Soldr install source: ${source}`;
+    logger.log(line);
+    if (process.env["GITHUB_STEP_SUMMARY"]) {
+      try {
+        await core.summary.addRaw(line, true).write();
+      } catch (error) {
+        logger.warning(`setup-soldr: could not write the install source to the job summary: ${String(error)}`);
+      }
+    }
   };
 
   // ---- verdict preflight (setup-soldr#593/#594, soldr#3894) ----
@@ -843,6 +858,7 @@ export async function run(): Promise<void> {
     await installSoldr();
     const snapT0 = Date.now();
     snapshotRestore = await runSnapshotRemoteRestore({
+      budget: optionalBudget,
       soldrPath: result.soldrPath,
       remoteUrl: snapshotConfig.remoteUrl,
       workspace: result.workspace,
@@ -1087,6 +1103,7 @@ export async function run(): Promise<void> {
     }
     if (snapshotLegacyPlan.runFleetBuildCache && fleetConfig && fleetToolchain) {
       const fleet = await runFleetRestore({
+        budget: optionalBudget,
         config: fleetConfig,
         repository: process.env["GITHUB_REPOSITORY"] ?? "",
         identity: fleetIdentity({
@@ -1125,6 +1142,7 @@ export async function run(): Promise<void> {
     if (snapshotLegacyPlan.runS3BuildCache && s3 && !fleetHit && !snapshotHit) {
       for (const secret of s3CredentialValues(process.env)) core.setSecret(secret);
       const s3Restore = await s3RestoreFamily(s3.client(), {
+        budget: optionalBudget,
         family: "build",
         key: selectedKey || result.buildCache.key,
         restoreKeys: [...(selectedKey ? [result.buildCache.key] : []), ...restoreKeys],
@@ -2041,6 +2059,7 @@ export async function run(): Promise<void> {
   // SOLDR_CACHE_DIR without repeating release lookup or cargo-install fallback.
   await markPhase("zccache-seed");
   await seedZccache({
+    budget: optionalBudget,
     soldrPath: result.soldrPath,
     actionRoot: actionRoot(),
     enabled: result.enabled,
@@ -2138,6 +2157,7 @@ export async function run(): Promise<void> {
     if (matched && !forgeNodeCache.reusesLiveData("cargo-registry-cache")) {
       try {
         const archiveResult = await restoreCargoRegistryArchive({
+          budget: optionalBudget,
           plan: result.cargoRegistryCache.archive,
           cargoHome: result.cargoHome,
           soldrPath: result.soldrPath,

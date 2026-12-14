@@ -12,6 +12,7 @@ import {
   resolveDownloadMirror,
   withMirror,
 } from "../src/lib/download-mirror.js";
+import { OptionalAttemptBudget } from "../src/lib/optional-attempt.js";
 import { bootstrapAssetFor, ensureBootstrap } from "../src/lib/bootstrap-soldr.js";
 import { downloadManagedRelease, managedReleaseUrl } from "../src/lib/zccache-seed.js";
 import { downloadReleaseAsset, probeReleaseWithoutApi } from "../src/lib/ensure-soldr.js";
@@ -223,4 +224,74 @@ test("runner public release mirror is action-local and yields to the explicit mi
     assert.deepEqual(await withMirror(url, env, attempt), { url, mirrored: false });
   }
   assert.equal(resolveDownloadMirror("", env), "");
+});
+
+for (const status of [401, 403]) {
+  test(`a mirror HEAD returning ${status} checks the exact public release URL`, async (t) => {
+    const calls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+      calls.push(url);
+      return new Response(null, { status: url.startsWith(MIRROR) ? status : 200 });
+    });
+    const release = await probeReleaseWithoutApi(
+      "forge-ci/soldr", "1.2.3", "x86_64-unknown-linux-gnu", { SOLDR_DOWNLOAD_MIRROR: MIRROR },
+    );
+    assert.equal(release?.["tag_name"], "v1.2.3");
+    assert.deepEqual(calls, [mirrorUrl(RELEASE, MIRROR), RELEASE]);
+  });
+}
+
+test("an optional mirror download receives a deadline and falls back on a stalled body", async (t) => {
+  const calls: string[] = [];
+  let mirrorAborted = false;
+  t.mock.method(globalThis, "fetch", async (url: string, options?: RequestInit) => {
+    calls.push(url);
+    if (!url.startsWith(MIRROR)) return new Response("public archive");
+    return {
+      ok: true,
+      body: true,
+      arrayBuffer: () => new Promise<ArrayBuffer>((_, reject) => {
+        const guard = setTimeout(() => reject(new Error("test guard reached before mirror was cancelled")), 6000);
+        options?.signal?.addEventListener("abort", () => {
+          clearTimeout(guard);
+          mirrorAborted = true;
+          reject(options.signal?.reason);
+        }, { once: true });
+      }),
+    };
+  });
+  const asset = {
+    name: "soldr.tar.zst", url: RELEASE, archiveExt: "tar.zst" as const,
+    source: "github-release" as const,
+    expectedSha256: createHash("sha256").update("public archive").digest("hex"),
+  };
+  const result = await downloadReleaseAsset({
+    asset, version: "1.2.3", target: "x86_64-unknown-linux-gnu", repo: "forge-ci/soldr",
+    directory: mkTmp(), githubToken: "", env: { SOLDR_DOWNLOAD_MIRROR: MIRROR }, log: () => {},
+  });
+  assert.equal(fs.readFileSync(result.archivePath, "utf8"), "public archive");
+  assert.deepEqual(calls, [mirrorUrl(RELEASE, MIRROR), RELEASE]);
+  assert.equal(mirrorAborted, true);
+});
+
+
+test("mirror attempts skip the backend after the shared deadline expires", async () => {
+  const budget = new OptionalAttemptBudget(200, 200);
+  const attempted: boolean[] = [];
+  const attempt = (url: string, viaMirror: boolean, signal?: AbortSignal): Promise<string> => {
+    attempted.push(viaMirror);
+    if (!viaMirror) return Promise.resolve(url);
+    assert.ok(signal);
+    return new Promise((_, reject) => {
+      const guard = setTimeout(() => reject(new Error("test guard reached")), 2000);
+      signal.addEventListener("abort", () => {
+        clearTimeout(guard);
+        reject(signal.reason);
+      }, { once: true });
+    });
+  };
+  const env = { SOLDR_DOWNLOAD_MIRROR: MIRROR };
+  assert.equal(await withMirror(RELEASE, env, attempt, () => {}, budget), RELEASE);
+  assert.equal(await withMirror(RELEASE, env, attempt, () => {}, budget), RELEASE);
+  assert.deepEqual(attempted, [true, false, false]);
 });

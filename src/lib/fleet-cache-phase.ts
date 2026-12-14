@@ -17,6 +17,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { OptionalAttemptBudget } from "./optional-attempt.js";
 import { compressCache, decompressCache } from "./cache-compress.js";
 import {
   FleetSession,
@@ -35,6 +36,7 @@ export interface FleetPhaseOptions {
   /** The directory a build uses as its compiler-cache store. */
   cacheDir: string;
   fetchImpl?: FetchLike;
+  budget?: OptionalAttemptBudget;
   log?: (message: string) => void;
   /** Compression settings for the publish, matching the build-cache layer. */
   codec?: "auto" | "zstd" | "none";
@@ -59,11 +61,24 @@ const defaultLog = (message: string): void => console.log(message);
  * corrupt the tree, which is worse than a cold build.
  */
 export async function restoreFleetCache(opts: FleetPhaseOptions): Promise<FleetRestored> {
+  const budget = opts.budget ?? new OptionalAttemptBudget();
+  const outcome = await budget.run((signal) => restoreFleetCacheWithinBudget(opts, signal));
+  if (outcome.kind === "completed") return outcome.value;
+  const reason = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+  (opts.log ?? defaultLog)(`fleet-cache: miss (${reason})`);
+  return {
+    session: null, applied: 0, failure: reason,
+    restore: { hit: false, reason, layers: [], identity: opts.identity, degraded: true },
+  };
+}
+
+async function restoreFleetCacheWithinBudget(opts: FleetPhaseOptions, signal: AbortSignal): Promise<FleetRestored> {
   const log = opts.log ?? defaultLog;
   const session = await FleetSession.open(opts.config, {
     repository: opts.repository,
     identity: opts.identity,
     fetchImpl: opts.fetchImpl,
+    signal,
   });
   if (session === null) {
     return {
@@ -79,7 +94,7 @@ export async function restoreFleetCache(opts: FleetPhaseOptions): Promise<FleetR
     };
   }
 
-  const decision = await session.restore();
+  const decision = await session.restore(signal);
   if (!decision.hit) {
     log(`fleet-cache: miss (${decision.reason})`);
     return { session, restore: decision, applied: 0 };
@@ -95,10 +110,11 @@ export async function restoreFleetCache(opts: FleetPhaseOptions): Promise<FleetR
       const stagedCache = path.join(staging, "payload", path.basename(opts.cacheDir));
       const archive = path.join(staging, "layer.tar.zst");
       for (const layer of decision.layers) {
-        fs.writeFileSync(archive, await session.download(layer.digest));
-        await decompressCache({ archivePath: archive, targetDir: stagedCache, log });
+        fs.writeFileSync(archive, await session.download(layer.digest, signal));
+        await decompressCache({ archivePath: archive, targetDir: stagedCache, log, signal });
         applied += 1;
       }
+      signal.throwIfAborted();
       if (fs.existsSync(opts.cacheDir)) {
         fs.cpSync(stagedCache, opts.cacheDir, { recursive: true, verbatimSymlinks: true });
       } else {

@@ -1209,7 +1209,7 @@ pre-release of `forge-ci/soldr`, verified against a sha256 compiled into this
 action, and reports a `+patch.<sha12>` version (for example
 `0.9.67+patch.16ff74832166`) so it never passes for a release and never shares
 a version-keyed cache with one. It rides the override machinery above, so the
-step prints the same `SOLDR OVERRIDE` notice.
+step prints a built-in patch notice.
 
 - Targets with no patched asset keep the plain release.
 - `version: latest` or any other explicit version keeps the release.
@@ -1217,6 +1217,24 @@ step prints the same `SOLDR OVERRIDE` notice.
   explicit `ref`/`source-path` always wins.
 - The pin lives in `src/lib/patched-soldr.ts` and expires on its own: once the
   default release moves past its `base`, nothing applies.
+
+### Optional mirrors and cache restores
+
+The action selects Soldr the same way on GitHub-hosted and Dell runners. The
+job summary records whether the install selected a release, a built-in patch,
+or an operator override. Explicit versions other than the patched default
+select the exact release, and `latest` follows the public release channel. An intentional
+operator override takes precedence as described above. The contract workflow
+also smoke-tests the action SHA and Soldr version used by OBS Fast Gate on
+GitHub-hosted Linux, macOS, and Windows.
+
+Non-strict release mirrors and optional snapshot, fleet, and S3 restores get
+up to **4 seconds per attempt**, including connection setup and the response
+body. They share a **12-second deadline** that starts at the first optional
+attempt in the setup step. An unavailable mirror falls back to the same
+public URL and the same verification rules. Cache misses, authentication
+failures, and timeouts fall through to available local or GitHub Actions
+cache layers. Strict mirrors retain their fail-closed behavior.
 
 ### Forge node cache on self-hosted runners
 

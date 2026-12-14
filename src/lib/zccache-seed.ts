@@ -4,9 +4,10 @@ import * as path from "node:path";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import * as tc from "@actions/tool-cache";
-import { findFile, forgeNodeCacheRoot, publishNodeArchive, restoreNodeArchive } from "./ensure-soldr.js";
+import { downloadWithHeaders, findFile, forgeNodeCacheRoot, publishNodeArchive, restoreNodeArchive } from "./ensure-soldr.js";
 import { archiveSha256, extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 import { withMirror } from "./download-mirror.js";
+import type { OptionalAttemptBudget } from "./optional-attempt.js";
 
 const LOCAL_DIR_ENV = "SOLDR_ZCCACHE_LOCAL_DIR";
 const VENDOR_DIR_ENV = "SETUP_SOLDR_ZCCACHE_VENDOR_DIR";
@@ -32,6 +33,7 @@ export interface SeedZccacheOptions {
   digestFn?: typeof managedReleaseDigest;
   extractFn?: typeof extractManagedRelease;
   env?: NodeJS.ProcessEnv;
+  budget?: OptionalAttemptBudget;
 }
 
 interface InstallStatus {
@@ -170,8 +172,13 @@ export async function downloadManagedRelease(
   url: string,
   target: ZccacheHostTarget,
   env: NodeJS.ProcessEnv = process.env,
-  download: (url: string, dest: string) => Promise<string> = (u, d) => tc.downloadTool(u, d),
+  download: (url: string, dest: string, signal?: AbortSignal) => Promise<string> = async (u, d, signal) => {
+    if (!signal) return tc.downloadTool(u, d);
+    await downloadWithHeaders(u, d, {}, {}, signal);
+    return d;
+  },
   digest?: string,
+  budget?: OptionalAttemptBudget,
 ): Promise<string> {
   const runnerTemp = env["RUNNER_TEMP"]?.trim() || os.tmpdir();
   const tempDir = fs.mkdtempSync(path.join(runnerTemp, "setup-soldr-zccache-"));
@@ -184,14 +191,14 @@ export async function downloadManagedRelease(
       ? path.join(nodeRoot, "release-archives", digest)
       : undefined;
     if (cached && digest && restoreNodeArchive(cached, archivePath, digest)) return archivePath;
-    const verified = await withMirror(url, env, async (candidate) => {
+    const verified = await withMirror(url, env, async (candidate, _mirrored, signal) => {
       fs.rmSync(archivePath, { force: true });
-      const file = await download(candidate, archivePath);
+      const file = await download(candidate, archivePath, signal);
       if (digest && await archiveSha256(file) !== digest) {
         throw new Error("zccache archive SHA-256 mismatch");
       }
       return file;
-    });
+    }, undefined, budget);
     if (cached) publishNodeArchive(verified, cached);
     return verified;
   } catch (error) {
@@ -406,7 +413,7 @@ export async function seedZccache(opts: SeedZccacheOptions): Promise<void> {
         root, sha256: digest, extractor: `setup-soldr-zccache-${target.archiveExt}/1`, fallback, warn,
         extract: async (dir) => {
           opts.log(`zccache-seed: downloading managed zccache release ${managedUrl}`);
-          archive = await downloadFn(managedUrl, target, env, undefined, digest);
+          archive = await downloadFn(managedUrl, target, env, undefined, digest, opts.budget);
           tempRoot = path.dirname(archive);
           if (digest && await archiveSha256(archive) !== digest) throw new Error("zccache archive SHA-256 mismatch");
           if (dir !== fallback) await (opts.extractFn ?? extractManagedRelease)(archive, dir, target);

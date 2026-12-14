@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { OptionalAttemptBudget } from "../src/lib/optional-attempt.js";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -626,4 +627,30 @@ test("readRawInputs round-trips snapshot-remote, snapshot-restore, and snapshot-
   assert.equal(snake.snapshotRemote, "file:///var/cache/snapshots");
   assert.equal(snake.snapshotRestore, "auto");
   assert.equal(snake.snapshotCapture, "auto");
+});
+
+
+test("snapshot restore uses the shared deadline and falls back when the process stalls", async () => {
+  const budget = new OptionalAttemptBudget(200, 200);
+  const result = await runSnapshotRemoteRestore({
+    soldrPath: "unused",
+    workspace: ".",
+    remoteUrl: "https://cache.test/snapshot",
+    budget,
+    log: () => {},
+    execSoldr: async (_exe, _args, { signal, timeoutMs }) => {
+      assert.ok(timeoutMs > 0 && timeoutMs <= 200);
+      assert.ok(signal);
+      return new Promise((_, reject) => {
+        const guard = setTimeout(() => reject(new Error("test guard reached")), 2000);
+        signal.addEventListener("abort", () => {
+          clearTimeout(guard);
+          reject(signal.reason);
+        }, { once: true });
+      });
+    },
+  });
+  assert.equal(result.status, "error");
+  assert.equal(result.degraded, true);
+  assert.match(result.reason, /optional backend timed out/);
 });

@@ -6,6 +6,7 @@
 // canonicalization pitfall and the save-cache policy gate.
 
 import { test } from "node:test";
+import { OptionalAttemptBudget } from "../src/lib/optional-attempt.js";
 import assert from "node:assert/strict";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
@@ -455,4 +456,47 @@ test("s3OffNotice: local runners are off by design, GitHub wiring gaps warn", ()
   assert.equal(s3OffNotice({ ...base, GITHUB_EVENT_PATH: event(true) })?.level, "info");
   assert.equal(s3OffNotice({ ...base, GITHUB_ACTOR: "dependabot[bot]" })?.level, "info");
   assert.match(s3OffNotice({ ...base, SOLDR_S3_CACHE_ACCESS_KEY: "a" })?.message ?? "", /SOLDR_S3_CACHE_SECRET_KEY is empty/);
+});
+
+
+test("a stalled S3 download is cancelled before the L2 fallback is installed", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-s3-timeout-"));
+  const archivePath = path.join(dir, "archive");
+  const l2Root = path.join(dir, "l2");
+  fs.mkdirSync(path.join(l2Root, "build"), { recursive: true });
+  fs.writeFileSync(path.join(l2Root, objectName("build", "k")), "local archive");
+  const signals: AbortSignal[] = [];
+  const c = new S3Client({
+    bucket: "cache", endpoint: "cache.test", region: "us-east-1", accessKey: "fixture", secretKey: "fixture",
+    transport: async (req) => {
+      const signal = req.signal;
+      assert.ok(signal);
+      signals.push(signal);
+      if (req.method === "HEAD") return { status: 200, body: Buffer.alloc(0) };
+      fs.writeFileSync(req.responseFile!, "partial remote archive");
+      return new Promise<TransportResponse>((_, reject) => {
+        const guard = setTimeout(() => reject(new Error("test guard reached")), 2000);
+        signal.addEventListener("abort", () => {
+          clearTimeout(guard);
+          reject(signal.reason);
+        }, { once: true });
+      });
+    },
+  });
+  try {
+    const restored = await restoreFamily(c, {
+      family: "build", key: "k", restoreKeys: [], archivePath, l2Root,
+      budget: new OptionalAttemptBudget(200, 150), log: () => {},
+    });
+    assert.equal(restored.source, "l2");
+    assert.equal(restored.state.hit, false);
+    assert.equal(restored.state.wipeDetected, false);
+    assert.equal(signals.length, 2);
+    assert.equal(signals[0], signals[1]);
+    assert.ok(signals[0]?.aborted);
+    assert.equal(fs.readFileSync(archivePath, "utf8"), "local archive");
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["archive", "l2"]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

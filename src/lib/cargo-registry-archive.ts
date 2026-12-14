@@ -15,6 +15,8 @@ import { isEncryptedArchive } from "./cache-encrypt.js";
 import { archiveSha256, copyWritableTree, extractCacheRoot, withExtractedTree } from "./extract-cache.js";
 import { decompressCache } from "./cache-compress.js";
 import { withMirror } from "./download-mirror.js";
+import { downloadWithHeaders } from "./ensure-soldr.js";
+import type { OptionalAttemptBudget } from "./optional-attempt.js";
 import { runPipe } from "./run-pipe.js";
 import { cacheProfileDefault, isLocalRunner } from "./local-profile.js";
 import {
@@ -113,7 +115,7 @@ async function findNamedFile(root: string, basename: string): Promise<string | n
   return null;
 }
 
-export async function resolveCargoRegistryZstd(): Promise<string> {
+export async function resolveCargoRegistryZstd(budget?: OptionalAttemptBudget): Promise<string> {
   const existing = await io.which("zstd", false);
   if (existing) return existing;
   if (process.platform !== "win32") {
@@ -128,14 +130,15 @@ export async function resolveCargoRegistryZstd(): Promise<string> {
   if (cached) return cached;
   await fs.mkdir(root, { recursive: true });
   const zipPath = path.join(root, "zstd.zip");
-  await withMirror(cargoRegistryZstdAsset(), process.env, async (url) => {
+  await withMirror(cargoRegistryZstdAsset(), process.env, async (url, _mirrored, signal) => {
     await fs.rm(zipPath, { force: true });
-    await tc.downloadTool(url, zipPath);
+    if (signal) await downloadWithHeaders(url, zipPath, {}, {}, signal);
+    else await tc.downloadTool(url, zipPath);
     const digest = createHash("sha256").update(await fs.readFile(zipPath)).digest("hex");
     if (digest !== CARGO_REGISTRY_ZSTD_WIN64_SHA256) {
       throw new Error(`downloaded zstd archive failed SHA-256 verification (got ${digest})`);
     }
-  });
+  }, undefined, budget);
   const extracted = await tc.extractZip(zipPath, path.join(root, "extracted"));
   const downloaded = await findNamedFile(extracted, "zstd.exe");
   if (!downloaded) throw new Error("downloaded zstd archive did not contain zstd.exe");
@@ -168,8 +171,9 @@ export async function writeCargoRegistryExtrasArchive(
 export async function extractCargoRegistryExtrasArchive(
   cargoHome: string,
   archivePath: string,
+  budget?: OptionalAttemptBudget,
 ): Promise<void> {
-  const zstd = await resolveCargoRegistryZstd();
+  const zstd = await resolveCargoRegistryZstd(budget);
   await fs.mkdir(cargoHome, { recursive: true });
   await runPipe(
     [zstd, ["-d", "-T0", "-c", archivePath]],
@@ -357,6 +361,7 @@ export async function saveCargoRegistryArchive(input: {
 }
 
 export async function restoreCargoRegistryArchive(input: {
+  budget?: OptionalAttemptBudget;
   plan: CargoRegistryArchivePlan;
   cargoHome: string;
   soldrPath: string;
@@ -435,7 +440,7 @@ export async function restoreCargoRegistryArchive(input: {
   if (await exists(extrasArchivePath)) {
     await restore(extrasArchivePath, "extras-v1", input.cargoHome, async (directory) => {
       if (input.operations?.restoreExtras) await input.operations.restoreExtras(directory, extrasArchivePath);
-      else await extractCargoRegistryExtrasArchive(directory, extrasArchivePath);
+      else await extractCargoRegistryExtrasArchive(directory, extrasArchivePath, input.budget);
       return {};
     });
   }

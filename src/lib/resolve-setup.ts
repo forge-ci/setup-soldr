@@ -885,7 +885,7 @@ export async function resolveSetup(
         "this step builds soldr from an explicit ref/source-path",
     );
   }
-  if (soldrOverride && inputs.version.trim()) {
+  if (soldrOverride?.source === "operator override" && inputs.version.trim()) {
     core.notice(
       `setup-soldr: SOLDR OVERRIDE replaces version=${inputs.version.trim()} with ${soldrOverride.version}`,
     );

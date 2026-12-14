@@ -12,6 +12,7 @@
  *   embedded compiler store, legacy build-cache tiers (fleet, S3, Actions) are
  *   skipped to avoid redundant multi-archive roundtrips.
  */
+import { OptionalAttemptBudget } from "./optional-attempt.js";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -51,6 +52,7 @@ export interface SnapshotExecOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
   timeoutMs: number;
+  signal?: AbortSignal;
 }
 
 export interface SnapshotExecResult {
@@ -71,6 +73,7 @@ export interface SnapshotRestoreOptions {
   workspace: string;
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
+  budget?: OptionalAttemptBudget;
   setSecret?: (value: string) => void;
   log?: (message: string) => void;
   warn?: (message: string) => void;
@@ -391,7 +394,9 @@ function defaultExecSoldr(
       {
         cwd: options.cwd,
         env: options.env,
-        timeout: options.timeoutMs,
+        ...(options.signal
+          ? { signal: options.signal, killSignal: "SIGKILL" as const }
+          : { timeout: options.timeoutMs }),
         maxBuffer: 16 * 1024 * 1024,
         windowsHide: true,
       },
@@ -493,21 +498,17 @@ export async function runSnapshotRemoteRestore(
   const argv = buildSnapshotRestoreArgv(opts.remoteUrl);
   const childEnv = childEnvWithToken(env, opts.setSecret);
 
-  let execResult: SnapshotExecResult;
-  try {
-    execResult = await execSoldr(opts.soldrPath, argv, {
-      cwd: opts.workspace,
-      env: childEnv,
-      timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const elapsedMs = Date.now() - startedMs;
+  const budget = opts.budget ?? new OptionalAttemptBudget();
+  const attempt = await budget.run((signal, timeoutMs) => execSoldr(opts.soldrPath, argv, {
+    cwd: opts.workspace, env: childEnv, timeoutMs, signal,
+  }), opts.timeoutMs);
+  const elapsedMs = Date.now() - startedMs;
+  if (attempt.kind !== "completed") {
+    const message = attempt.error instanceof Error ? attempt.error.message : String(attempt.error);
     warn(`snapshot-remote: restore failed (${message}); continuing with legacy cache fallback`);
     return makeFailure(message, elapsedMs);
   }
-
-  const elapsedMs = Date.now() - startedMs;
+  const execResult = attempt.value;
   if (execResult.exitCode !== 0) {
     const detail = execResult.stderr.trim() || execResult.stdout.trim() || `exit ${execResult.exitCode}`;
     const reason = `soldr cache snapshot restore exited ${execResult.exitCode}: ${detail}`;
