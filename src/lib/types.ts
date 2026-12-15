@@ -176,6 +176,14 @@ export interface RawInputs {
   snapshotRestore?: string;
   /** auto | true | false: post-build `soldr cache snapshot capture --remote`. */
   snapshotCapture?: string;
+  /** forge-ci/soldr#5036: blockchain peer cache tier mode (auto | true | false). */
+  peerCache?: string;
+  /** forge-ci/soldr#5036: signal.forge-ci.com tracker base URL. */
+  peerCacheSignalUrl?: string;
+  /** forge-ci/soldr#5036: minimum block trust tier (fleet-attested | developer-signed). */
+  peerCacheTrust?: string;
+  /** forge-ci/soldr#5036: connect / first-chunk fallback timeout budget in ms. */
+  peerCacheBudgetMs?: string;
 }
 
 /**

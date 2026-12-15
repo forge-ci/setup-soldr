@@ -23,7 +23,15 @@ import * as path from "node:path";
  * the GitHub Actions cache. Neither a hit (the root did not hold it) nor a
  * miss (nothing was rebuilt from scratch).
  */
-export type LedgerStatus = "hit" | "partial" | "miss" | "skipped" | "seeded-from-actions";
+export type LedgerStatus =
+  | "hit"
+  | "partial"
+  | "miss"
+  | "skipped"
+  | "seeded-from-actions"
+  | "peer-hit"
+  | "peer-partial"
+  | "peer-fallback";
 
 export interface LedgerLayer {
   layer: string;
@@ -33,6 +41,14 @@ export interface LedgerLayer {
   durationMs: number | null;
   /** Time a hit avoided; null when unknown. */
   savedMs: number | null;
+  /** Optional blockchain peer-cache metadata (forge-ci/soldr#5036). */
+  blockId?: string;
+  ancestorDistance?: number;
+  pathKind?: "direct" | "relay";
+  bytesTransferred?: number;
+  dedupSavedBytes?: number;
+  fallbackReason?: string;
+  auditSummary?: { forwardFindings: number; reverseAnomalies: number };
 }
 
 export interface CacheLedger {
@@ -53,9 +69,9 @@ export function summarizeLedger(
 ): CacheLedger {
   const totals = { hits: 0, partial: 0, misses: 0, seeded: 0, bytes: 0, durationMs: 0, savedMs: 0 };
   for (const l of layers) {
-    if (l.status === "hit") totals.hits += 1;
-    else if (l.status === "partial") totals.partial += 1;
-    else if (l.status === "miss") totals.misses += 1;
+    if (l.status === "hit" || l.status === "peer-hit") totals.hits += 1;
+    else if (l.status === "partial" || l.status === "peer-partial") totals.partial += 1;
+    else if (l.status === "miss" || l.status === "peer-fallback") totals.misses += 1;
     else if (l.status === "seeded-from-actions") totals.seeded += 1;
     totals.bytes += l.bytes ?? 0;
     totals.durationMs += l.durationMs ?? 0;

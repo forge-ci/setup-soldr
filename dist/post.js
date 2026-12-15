@@ -60185,6 +60185,10 @@ function readRawInputs(env) {
         snapshotRemote: get("snapshot-remote"),
         snapshotRestore: get("snapshot-restore"),
         snapshotCapture: get("snapshot-capture"),
+        peerCache: get("peer-cache"),
+        peerCacheSignalUrl: get("peer-cache-signal-url"),
+        peerCacheTrust: get("peer-cache-trust"),
+        peerCacheBudgetMs: get("peer-cache-budget-ms"),
     };
 }
 

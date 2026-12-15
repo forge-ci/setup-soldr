@@ -1111,6 +1111,32 @@ inputs:
       not version).
     required: false
     default: "true"
+  peer-cache:
+    description: >
+      Enable the blockchain peer cache discovery tier backed by signal.forge-ci.com
+      (forge-ci/soldr#5036). Values: "auto" (enabled when GitHub OIDC id-token is
+      available and cache != false), "true", or "false". Fails safe to the
+      Actions/S3 cache tier on any error or timeout.
+    required: false
+    default: "auto"
+  peer-cache-signal-url:
+    description: >
+      Base URL of the signal.forge-ci.com cache tracker used for OIDC-authenticated
+      ancestry queries and nonce-leased peer discovery (forge-ci/soldr#5036).
+    required: false
+    default: "https://signal.forge-ci.com"
+  peer-cache-trust:
+    description: >
+      Minimum attestation trust tier accepted from peers: "fleet-attested"
+      (default; always enforced on fork PRs) or "developer-signed".
+    required: false
+    default: "fleet-attested"
+  peer-cache-budget-ms:
+    description: >
+      Connect and first-chunk timeout budget in milliseconds before falling back
+      cleanly to the GitHub Actions / S3 cache tier (default 5000).
+    required: false
+    default: "5000"
 outputs:
   verdict-lazy:
     description: >
