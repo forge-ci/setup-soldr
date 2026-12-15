@@ -39,17 +39,17 @@ export interface PatchedSoldr {
 
 export const PATCHED_SOLDR: PatchedSoldr | null = {
   base: "0.9.67",
-  version: "0.9.67+patch.16ff74832166",
+  version: "0.9.68+patch.f4e073915414",
   repo: "forge-ci/soldr",
-  tag: "v0.9.67+patch.16ff74832166",
+  tag: "v0.9.68+patch.f4e073915414",
   assets: {
-    "aarch64-apple-darwin": { name: "soldr-v0.9.67-patch.16ff74832166-aarch64-apple-darwin.tar.zst", sha256: "c5bc4427c741b7f0ab911f540a40de5c881a8ccf3cea3a71cd2b49ba478e8f84" },
-    "aarch64-pc-windows-msvc": { name: "soldr-v0.9.67-patch.16ff74832166-aarch64-pc-windows-msvc.tar.zst", sha256: "cd4aecb6b4ddedeea6e6ea944ba77df6612a29494b0f3a2d203305776aa4cb0d" },
-    "aarch64-unknown-linux-gnu": { name: "soldr-v0.9.67-patch.16ff74832166-aarch64-unknown-linux-gnu.tar.zst", sha256: "6c1ccbfdea40b736819c9763e50ca1341a7b3fe44202bda1dd723560df9230a5" },
-    "x86_64-apple-darwin": { name: "soldr-v0.9.67-patch.16ff74832166-x86_64-apple-darwin.tar.zst", sha256: "08b522045a74dc35cc2f2b1ecce9ee30c3a52256be6343eb0da1f05bb210247a" },
-    "x86_64-pc-windows-msvc": { name: "soldr-v0.9.67-patch.16ff74832166-x86_64-pc-windows-msvc.tar.zst", sha256: "6d4310f0fe24fdc65253df9ffd0a0b4c8b305eb314d0ef4b529bfe66b8d4f72a" },
-    "x86_64-unknown-linux-gnu": { name: "soldr-v0.9.67-patch.16ff74832166-x86_64-unknown-linux-gnu.tar.zst", sha256: "9afc08cf3e8bcfa131c12c908cb271459e70a4ee7b122f32c6fbf9991c4fc3c4" },
-    "x86_64-unknown-linux-musl": { name: "soldr-v0.9.67-patch.16ff74832166-x86_64-unknown-linux-musl.tar.zst", sha256: "c94ed4a07ceb44530ee19f29172935c134b661a8fbd226655e8d9b3a91eef808" },
+    "aarch64-apple-darwin": { name: "soldr-v0.9.68-patch.f4e073915414-aarch64-apple-darwin.tar.zst", sha256: "bab626118a64b2ee0233382f986968524eda732efdc4deef362661c98cdec6e9" },
+    "aarch64-pc-windows-msvc": { name: "soldr-v0.9.68-patch.f4e073915414-aarch64-pc-windows-msvc.tar.zst", sha256: "7d4da1c1fdeab5e36df3e09b8b62d1c56ede069eb14b53b31d8ce31bea54d8e8" },
+    "aarch64-unknown-linux-gnu": { name: "soldr-v0.9.68-patch.f4e073915414-aarch64-unknown-linux-gnu.tar.zst", sha256: "551bfbeac18b18522c05016875168fdda20c2128f8bdb810d8123afda4ff406c" },
+    "x86_64-apple-darwin": { name: "soldr-v0.9.68-patch.f4e073915414-x86_64-apple-darwin.tar.zst", sha256: "6c3af20327e55b8b1ecfac056d00f822de217115fa3fc169a4a33d015d837f92" },
+    "x86_64-pc-windows-msvc": { name: "soldr-v0.9.68-patch.f4e073915414-x86_64-pc-windows-msvc.tar.zst", sha256: "5390dbb2a0726abfa69885eef04eb7ba3b7f7dd8981eaac2af49bb4e9a7c9d3e" },
+    "x86_64-unknown-linux-gnu": { name: "soldr-v0.9.68-patch.f4e073915414-x86_64-unknown-linux-gnu.tar.zst", sha256: "07b4a2994c05d48da31209389d26e1ca5acf395450c2bf9ddce2e5ef36e8fd21" },
+    "x86_64-unknown-linux-musl": { name: "soldr-v0.9.68-patch.f4e073915414-x86_64-unknown-linux-musl.tar.zst", sha256: "52a95e6dde5491fe6a370d19837ee7f0f332d73390b358ab1c96d0c6426e1e63" },
   },
 };
 
@@ -77,7 +77,14 @@ export function patchedDefaultOverride(opts: {
   const defaultVersion = opts.defaultVersion ?? DEFAULT_SOLDR_VERSION;
   if (pin.base !== defaultVersion) return null;
   const requested = opts.versionInput.trim().replace(/^v/, "");
-  if (requested !== "" && requested !== "default" && requested !== defaultVersion) return null;
+  if (
+    requested !== "" &&
+    requested !== "default" &&
+    requested !== defaultVersion &&
+    requested !== pin.version
+  ) {
+    return null;
+  }
   const optOut = (env[PATCHED_OPT_OUT_ENV] ?? "").trim().toLowerCase();
   if (["0", "false", "no", "off"].includes(optOut)) return null;
   const asset = pin.assets[opts.target];

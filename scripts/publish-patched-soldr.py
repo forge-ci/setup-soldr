@@ -76,7 +76,8 @@ def repack(
     target: str, built: Path, base: str, version: str, commit: str, out: Path
 ) -> tuple[str, str]:
     exe = ".exe" if "windows" in target else ""
-    name = f"soldr-v{base}-patch.{commit[:12]}-{target}.tar.zst"
+    version_core = version.split("+", 1)[0]
+    name = f"soldr-v{version_core}-patch.{commit[:12]}-{target}.tar.zst"
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         official = f"soldr-v{base}-{target}.tar.zst"
@@ -149,6 +150,12 @@ def main() -> int:
         default=None,
         help="release this replaces (default: DEFAULT_SOLDR_VERSION)",
     )
+    ap.add_argument(
+        "--version-base",
+        default=None,
+        help="Cargo version core stamped in the built binary (default: --base)",
+    )
+    ap.add_argument("--notes", default=None, help="GitHub pre-release notes")
     ap.add_argument("--out", type=Path, default=Path("patched-out"))
     ap.add_argument(
         "--publish", action="store_true", help="create the GitHub pre-release"
@@ -157,7 +164,8 @@ def main() -> int:
     if not SHA_RE.fullmatch(args.commit):
         raise SystemExit("--commit must be a full 40-hex sha")
     base = args.base or default_base()
-    version = f"{base}+patch.{args.commit[:12]}"
+    version_base = args.version_base or base
+    version = f"{version_base}+patch.{args.commit[:12]}"
     tag = f"v{version}"
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -174,6 +182,10 @@ def main() -> int:
 
     if args.publish:
         files = [str(args.out / n) for n, _ in assets.values()] + [str(sums)]
+        notes = args.notes or (
+            f"Patched soldr main {args.commit}. Reports `{version}`; installed by "
+            "setup-soldr's built-in pin (setup-soldr#773). Not a release: never latest, no PyPI or npm."
+        )
         run(
             "gh",
             "release",
@@ -188,11 +200,7 @@ def main() -> int:
             "--title",
             f"soldr {version} (patched main, not a release)",
             "--notes",
-            (
-                f"Patched soldr main {args.commit} with the admission stall / Barrier deadlock fixes "
-                f"(soldr#4858, #4740, #4767). Reports `{version}`; installed by setup-soldr's built-in "
-                "pin (setup-soldr#773). Not a release: never latest, no PyPI or npm."
-            ),
+            notes,
         )
 
     body = TS.read_text()

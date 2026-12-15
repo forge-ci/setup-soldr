@@ -33,6 +33,20 @@ test("setup-soldr#773: default request on a covered target installs the patched 
   assert.equal(w?.archiveExt, "zip");
   assert.ok(patchedDefaultOverride({ ...base, versionInput: "v0.9.67", target: "x86_64-unknown-linux-gnu" }));
   assert.ok(patchedDefaultOverride({ ...base, versionInput: "default", target: "x86_64-unknown-linux-gnu" }));
+  assert.ok(
+    patchedDefaultOverride({
+      ...base,
+      versionInput: PIN.version,
+      target: "x86_64-unknown-linux-gnu",
+    }),
+  );
+  assert.ok(
+    patchedDefaultOverride({
+      ...base,
+      versionInput: `v${PIN.version}`,
+      target: "x86_64-unknown-linux-gnu",
+    }),
+  );
 });
 
 test("setup-soldr#773: other versions, uncovered targets, opt-out and a moved default keep the release", () => {
@@ -49,11 +63,28 @@ test("setup-soldr#773: other versions, uncovered targets, opt-out and a moved de
   assert.equal(patchedDefaultOverride({ ...base, pin: null, versionInput: "", target: t }), null);
 });
 
+function semverTuple(version: string): [number, number, number] {
+  const [maj, min, pat] = version.split("+")[0]!.split(".").map(Number);
+  return [maj ?? 0, min ?? 0, pat ?? 0];
+}
+
+function semverGte(a: string, b: string): boolean {
+  const ta = semverTuple(a);
+  const tb = semverTuple(b);
+  for (let i = 0; i < 3; i++) {
+    if (ta[i]! !== tb[i]!) return ta[i]! > tb[i]!;
+  }
+  return true;
+}
+
 test("setup-soldr#773: the shipped pin is internally consistent", () => {
   if (PATCHED_SOLDR === null) return;
   assert.equal(PATCHED_SOLDR.base, DEFAULT_SOLDR_VERSION, "patched pin must track the default release it replaces");
   assert.match(PATCHED_SOLDR.version, /^\d+\.\d+\.\d+\+patch\.[0-9a-f]{12}$/);
-  assert.ok(PATCHED_SOLDR.version.startsWith(`${PATCHED_SOLDR.base}+`));
+  assert.ok(
+    semverGte(PATCHED_SOLDR.version, PATCHED_SOLDR.base),
+    `patched version ${PATCHED_SOLDR.version} must be >= base ${PATCHED_SOLDR.base}`,
+  );
   assert.ok(Object.keys(PATCHED_SOLDR.assets).length > 0);
   for (const [target, asset] of Object.entries(PATCHED_SOLDR.assets)) {
     assert.match(asset.sha256, /^[0-9a-f]{64}$/, target);
