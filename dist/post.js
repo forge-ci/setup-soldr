@@ -50880,6 +50880,7 @@ exports.normalizeTargetCacheProfile = normalizeTargetCacheProfile;
 exports.normalizeTargetCacheBool = normalizeTargetCacheBool;
 exports.normalizeLegacyTargetCacheMode = normalizeLegacyTargetCacheMode;
 exports.normalizeBuildCacheMode = normalizeBuildCacheMode;
+exports.normalizeBuildCacheKeyMode = normalizeBuildCacheKeyMode;
 exports.normalizeTargetCacheCompress = normalizeTargetCacheCompress;
 exports.normalizeTargetCacheCompressLevel = normalizeTargetCacheCompressLevel;
 exports.targetCacheSoftBudget = targetCacheSoftBudget;
@@ -51062,6 +51063,20 @@ function normalizeBuildCacheMode(value, legacyTargetMode, allowLegacyTranslation
         (legacyMode === "thin" || legacyMode === "full")) {
         log?.(`target-cache-mode '${legacyMode}' is deprecated; translating to build-cache-mode '${legacyMode}'.`);
         return legacyMode;
+    }
+    return mode;
+}
+/**
+ * `build-cache-key-mode`: "hash" keys the build cache on the Cargo.lock hash, so
+ * a dependency change is an exact miss. "nightly" drops the hash and keeps one
+ * stable store per branch, so Rust rebuilds only the delta. Empty means "hash".
+ */
+function normalizeBuildCacheKeyMode(value) {
+    const mode = (value ?? "").trim().toLowerCase();
+    if (!mode)
+        return "hash";
+    if (!["hash", "nightly"].includes(mode)) {
+        throw new Error(`invalid build-cache-key-mode '${value}'; expected hash or nightly`);
     }
     return mode;
 }
@@ -60610,6 +60625,7 @@ function readRawInputs(env) {
         lockfile: get("lockfile"),
         buildCache: get("build-cache"),
         buildCacheMode: get("build-cache-mode"),
+        buildCacheKeyMode: get("build-cache-key-mode"),
         zccacheSeedStrict: get("zccache-seed-strict"),
         targetCache: get("target-cache"),
         targetCacheMode: get("target-cache-mode"),
