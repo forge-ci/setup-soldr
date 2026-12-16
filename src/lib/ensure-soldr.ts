@@ -30,6 +30,12 @@ type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 interface InstallAsset {
   name: string;
   url: string;
+  /**
+   * REST asset endpoint (`/repos/<repo>/releases/assets/<id>`), used instead
+   * of the anonymous `releases/download` url when the run has a token
+   * (obs-rust/obs-studio#4209: anonymous downloads returned HTTP 504).
+   */
+  apiUrl?: string;
   archiveExt: ArchiveExt;
   source: "github-release" | "pypi-wheel";
   expectedSha256?: string;
@@ -131,9 +137,13 @@ function versionAtLeast(value: string, minimum: string): boolean {
   return true;
 }
 
-function requestHeaders(githubToken: string): Record<string, string> {
+// The REST asset endpoint returns JSON metadata unless the client asks for the
+// bytes; `downloadReleaseAsset` sets this on its API request.
+const RELEASE_ASSET_ACCEPT = "application/octet-stream";
+
+function requestHeaders(githubToken: string, accept = "application/vnd.github+json"): Record<string, string> {
   const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
+    Accept: accept,
     "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "setup-soldr-action",
   };
@@ -424,10 +434,23 @@ function sourceInstallMatches(
   );
 }
 
+/**
+ * REST asset url for an asset id reported by the release payload. Only ids the
+ * API owns are accepted and the url is always built on our own API base, so a
+ * crafted payload can never point the token at another host.
+ */
+function releaseAssetApiUrl(repo: string, id: unknown): string | undefined {
+  const slug = repo.trim();
+  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(slug)) return undefined;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return undefined;
+  return githubApiUrl(`repos/${slug}/releases/assets/${id}`);
+}
+
 function selectReleaseAsset(
   release: Record<string, unknown>,
   target: string,
   includeDigest = false,
+  repo = "",
 ): InstallAsset | null {
   const assets = release["assets"];
   if (!Array.isArray(assets)) throw new Error("release payload has no assets array");
@@ -454,6 +477,8 @@ function selectReleaseAsset(
       const url = a["browser_download_url"];
       if (typeof url !== "string") continue;
       const candidate: InstallAsset = { name, url, archiveExt: ext, source: "github-release" };
+      const apiUrl = isGitHubAssetUrl(url) ? releaseAssetApiUrl(repo, a["id"]) : undefined;
+      if (apiUrl) candidate.apiUrl = apiUrl;
       const digest = includeDigest || !isGitHubAssetUrl(url) ? parseAssetDigest(a["digest"]) : undefined;
       if (digest) candidate.expectedSha256 = digest;
       if (exactName && name === exactName) return candidate;
@@ -1135,6 +1160,36 @@ export async function downloadWithHeaders(
   });
 }
 
+/**
+ * Fetch the release archive. A run with a token asks the REST asset endpoint,
+ * which is authenticated traffic and therefore unaffected by the anonymous
+ * release-download outages of 2026-11-09 (obs-rust/obs-studio#4209). The
+ * anonymous `releases/download` url stays the fallback for a client that
+ * cannot use the API — local runs without a token, and a proxy in front of
+ * `GITHUB_API_URL` that serves metadata but not asset bytes.
+ */
+async function downloadReleaseArchive(
+  asset: InstallAsset,
+  archivePath: string,
+  githubToken: string,
+  log: (message: string) => void,
+  retry?: Parameters<typeof downloadWithHeaders>[3],
+): Promise<void> {
+  if (githubToken.trim() && asset.apiUrl) {
+    try {
+      await downloadWithHeaders(asset.apiUrl, archivePath, requestHeaders(githubToken, RELEASE_ASSET_ACCEPT), retry);
+      return;
+    } catch (error) {
+      // A transient failure stays transient: the caller's PyPI fallback owns
+      // that budget, and the anonymous url fails with it during an outage.
+      if (isRetryableDownloadError(error)) throw error;
+      const detail = error instanceof Error ? error.message : String(error);
+      log(`Release asset API unavailable for ${asset.name} (${detail}); using the public release url`);
+    }
+  }
+  await downloadWithHeaders(asset.url, archivePath, requestHeaders(githubToken), retry);
+}
+
 /** Download the primary archive, or an exact official wheel after a transient outage. */
 export function forgeNodeCacheRoot(env: NodeJS.ProcessEnv): string | undefined {
   if (env["FORGE_NODE_CACHE"] !== "1") return undefined;
@@ -1241,11 +1296,10 @@ export async function downloadReleaseAsset(opts: {
       await withMirror(asset.url, env, async (url, viaMirror, signal) => {
         if (viaMirror) {
           await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal);
+        } else if (isGitHubAssetUrl(url)) {
+          await downloadReleaseArchive(asset, archivePath, githubToken, log, retry);
         } else {
-          const headers = isGitHubAssetUrl(url)
-            ? requestHeaders(githubToken)
-            : { "User-Agent": "setup-soldr-action" };
-          await downloadWithHeaders(url, archivePath, headers, retry);
+          await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, retry);
         }
         verifyDownloadedAsset(archivePath, asset.expectedSha256);
       }, log, opts.budget);
@@ -1493,7 +1547,7 @@ export async function ensureSoldr(opts: {
     if (resolvedVersion && normalizeVersion(tagName) !== normalizeVersion(resolvedVersion)) {
       throw new Error(`GitHub release version ${tagName} does not match requested ${resolvedVersion}`);
     }
-    releaseAsset = selectReleaseAsset(release, target, preferDigest || devRelease);
+    releaseAsset = selectReleaseAsset(release, target, preferDigest || devRelease, repo);
     if (devRelease && !releaseAsset) {
       throw new Error(`Soldr prerelease ${tagName} does not contain soldr-${target}.tar.zst`);
     }
