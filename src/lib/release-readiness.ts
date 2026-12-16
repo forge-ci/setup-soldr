@@ -22,6 +22,10 @@ export const PYPI_WHEEL_PLATFORM_TAGS: Readonly<Record<string, string>> = {
 
 export type ReleasePayload = Record<string, unknown>;
 
+export function isDevReleaseTag(tag: string): boolean {
+  return /^dev-[0-9a-fA-F]{40}$/.test(tag);
+}
+
 const ARCHIVE_SUFFIXES = [".tar.zst", ".tar.gz", ".zip"] as const;
 
 /**

@@ -168,6 +168,28 @@ test("authenticated exact release keeps the REST API path", async () => {
   }
 });
 
+test("an explicit dev pin retains the full tag and can only resolve its published prerelease", async () => {
+  const tag = `dev-${"a".repeat(40)}`;
+  const repo = "forge-ci/soldr";
+  assert.equal(await resolveSoldrReleaseVersion(repo, tag, "", {}), tag);
+  await assert.rejects(resolveSoldrReleaseVersion(repo, "dev-deadbeef", "", {}), /40-hex commit/);
+  await assert.rejects(resolveSoldrReleaseVersion(repo, "latest", "", {}, {
+    fetchReleaseTag: async () => tag,
+  }), /cannot be the development tag/);
+
+  for (const [actualTag, prerelease] of [[tag, true], [tag, false], [`dev-${"b".repeat(40)}`, true]] as const) {
+    const m = mockFetch(() => json({ tag_name: actualTag, prerelease, assets: [] }));
+    try {
+      const release = _internal.fetchRelease(repo, tag, "", "x86_64-unknown-linux-gnu");
+      if (actualTag === tag && prerelease) assert.equal((await release)["tag_name"], tag);
+      else await assert.rejects(release, /published Soldr prerelease with exact tag/);
+      assert.deepEqual(m.calls.map(call => call.url), [`https://api.github.com/repos/${repo}/releases/tags/${tag}`]);
+    } finally {
+      m.restore();
+    }
+  }
+});
+
 test("omitted/default version is vendor-locked with zero network lookups", async () => {
   const m = mockFetch(() => { throw new Error("unexpected network call"); });
   try {

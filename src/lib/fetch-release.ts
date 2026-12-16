@@ -8,6 +8,7 @@ import type { ToolchainSpec } from "./types.js";
 import type { DylintNightlyIdentity } from "./dylint-nightly.js";
 import { DEFAULT_SOLDR_VERSION } from "./default-soldr-version.js";
 import { githubApiUrl } from "./github-api.js";
+import { isDevReleaseTag } from "./release-readiness.js";
 
 /**
  * Optional injectable dependencies for tests. Production code uses defaults.
@@ -161,6 +162,12 @@ export async function resolveSoldrReleaseVersion(
     // Vendor-locked default: no network lookup at all.
     requested = DEFAULT_SOLDR_VERSION;
   }
+  if (requested.startsWith("dev-")) {
+    if (!isDevReleaseTag(requested)) {
+      throw new Error("a Soldr development release requires version: dev-<40-hex commit>");
+    }
+    return requested;
+  }
   if (requested.toLowerCase() !== "latest") {
     return requested.startsWith("v") ? requested : `v${requested}`;
   }
@@ -168,6 +175,9 @@ export async function resolveSoldrReleaseVersion(
   const tagName = await fetcher(repo, "", env);
   if (!tagName) {
     throw new Error(`failed to resolve latest soldr release tag from ${repo}`);
+  }
+  if (isDevReleaseTag(tagName)) {
+    throw new Error(`latest Soldr release from ${repo} cannot be the development tag ${tagName}`);
   }
   return tagName;
 }
