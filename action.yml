@@ -27,7 +27,7 @@ inputs:
       stable release at run time. Pass `dev-<40-hex commit>` to opt into an
       exact development prerelease with a SHA-256 sidecar.
     required: false
-    default: "0.9.67"
+    default: "0.9.68"
   repo:
     description: Internal override for the Soldr source repository used by integration branches.
     required: false
