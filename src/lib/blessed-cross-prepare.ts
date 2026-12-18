@@ -218,6 +218,17 @@ export function assertMinimumSoldrVersion(version: string, minimum = "0.8.43"): 
   }
 }
 
+/** soldr's own report that every toolchain it used came from outside its
+ * writable roots (for example xwin served from the read-only
+ * `soldr-lower` layer), so `--save` deliberately wrote no archive (#5157). */
+const NOTHING_TO_SAVE_MARKER = "soldr prepare: nothing to save";
+
+export interface BlessedPrepareOutcome {
+  /** False when soldr reported nothing to save; the post step then skips
+   * the cache save because the archive does not exist. */
+  archiveSaved: boolean;
+}
+
 export async function executeBlessedPrepare(input: {
   soldrPath: string;
   target: string;
@@ -225,17 +236,24 @@ export async function executeBlessedPrepare(input: {
   archivePath?: string;
   restore?: boolean;
   save?: boolean;
-  execCommand?: (command: string, args: string[]) => Promise<number>;
+  execCommand?: (command: string, args: string[]) => Promise<{ exitCode: number; output: string }>;
   exists?: (file: string) => boolean;
   statSize?: (file: string) => number;
-}): Promise<void> {
-  const run = input.execCommand ?? ((command, args) => exec.exec(command, args));
-  await run(input.soldrPath, buildPrepareArgs(input));
-  if (input.save && input.archivePath) {
-    const exists = input.exists ?? fs.existsSync;
-    const size = input.statSize ?? ((file) => fs.statSync(file).size);
-    if (!exists(input.archivePath) || size(input.archivePath) <= 0) {
-      throw new Error(`soldr prepare completed without a non-empty archive at ${input.archivePath}`);
-    }
+}): Promise<BlessedPrepareOutcome> {
+  const run = input.execCommand ?? (async (command: string, args: string[]) => {
+    const result = await exec.getExecOutput(command, args);
+    return { exitCode: result.exitCode, output: `${result.stdout}\n${result.stderr}` };
+  });
+  const { output } = await run(input.soldrPath, buildPrepareArgs(input));
+  if (!input.save || !input.archivePath) return { archiveSaved: false };
+  const exists = input.exists ?? fs.existsSync;
+  const size = input.statSize ?? ((file) => fs.statSync(file).size);
+  const archiveExists = exists(input.archivePath);
+  if (archiveExists && size(input.archivePath) > 0) return { archiveSaved: true };
+  // Fail closed: only soldr's explicit report excuses a missing archive.
+  // A zero-byte file, or a silent miss, is still a broken prepare.
+  if (!archiveExists && output.includes(NOTHING_TO_SAVE_MARKER)) {
+    return { archiveSaved: false };
   }
+  throw new Error(`soldr prepare completed without a non-empty archive at ${input.archivePath}`);
 }

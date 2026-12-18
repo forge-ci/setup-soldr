@@ -11,6 +11,7 @@ import {
   assertMinimumSoldrVersion,
   validateBlessedPrepareRestore,
   parseDylintTargets,
+  executeBlessedPrepare,
 } from "../src/lib/blessed-cross-prepare.js";
 
 test("dylint-targets accepts a matrix of canonical triples, deduped and sorted", () => {
@@ -182,4 +183,45 @@ test("#513 cache-key-suffix namespaces the prepared cache key without cross-name
   assert.deepEqual(scoped.restoreKeys, []);
   assert.equal(plain.restoreKeys.length, 1);
   assert.equal(planBlessedPrepareCache({ ...common, keySuffix: "  " }).key, plain.key);
+});
+
+const NOTHING_TO_SAVE =
+  "soldr prepare: nothing to save (no zig/llvm/reld/apple-sdk/mingw/gnu-linux/musl-linux/xwin dirs found)\n";
+
+function prepareInput(output: string, archive: { exists: boolean; size: number }) {
+  return {
+    soldrPath: "/opt/soldr",
+    target: "aarch64-pc-windows-msvc",
+    archivePath: "/tmp/prepared.tar.zst",
+    save: true,
+    execCommand: async () => ({ exitCode: 0, output }),
+    exists: () => archive.exists,
+    statSize: () => archive.size,
+  };
+}
+
+test("#5157 a prepare served from the read-only lower layer saves nothing and is not an error", async () => {
+  // soldr found the toolchain (e.g. xwin) under /opt/forge-cache/soldr-lower,
+  // so its own roots were empty and it wrote no archive on purpose.
+  const result = await executeBlessedPrepare(prepareInput(NOTHING_TO_SAVE, { exists: false, size: 0 }));
+  assert.equal(result.archiveSaved, false);
+});
+
+test("#5157 a missing archive without soldr's nothing-to-save report still fails closed", async () => {
+  await assert.rejects(
+    executeBlessedPrepare(prepareInput("soldr prepare: done\n", { exists: false, size: 0 })),
+    /without a non-empty archive/,
+  );
+});
+
+test("#5157 a zero-byte archive fails even when soldr reports nothing to save", async () => {
+  await assert.rejects(
+    executeBlessedPrepare(prepareInput(NOTHING_TO_SAVE, { exists: true, size: 0 })),
+    /without a non-empty archive/,
+  );
+});
+
+test("#5157 a saved archive is reported as saved", async () => {
+  const result = await executeBlessedPrepare(prepareInput("soldr prepare: saved state to x\n", { exists: true, size: 42 }));
+  assert.equal(result.archiveSaved, true);
 });

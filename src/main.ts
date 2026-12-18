@@ -2307,7 +2307,7 @@ export async function run(): Promise<void> {
     logger.log(`cross-prepare: target=${preparePlan.target} cache=${preparePlan.enabled ? (effectiveExactHit ? "hit" : fallbackHit ? "fallback-hit" : "miss") : "disabled"}`);
     const contracts: TargetLifecycleContract[] = [];
     for (const [index, target] of prepareTargets.entries()) {
-      await executeBlessedPrepare({
+      const prepared = await executeBlessedPrepare({
         soldrPath: result.soldrPath,
         target,
         githubEnv: process.env["GITHUB_ENV"],
@@ -2318,6 +2318,9 @@ export async function run(): Promise<void> {
         restore: cacheUse.restore,
         save: cacheUse.save,
       });
+      if (cacheUse.save && !prepared.archiveSaved) {
+        logger.log(`cross-prepare: soldr had nothing to save for ${target} (toolchain served from a read-only layer); the post step skips this cache save`);
+      }
       const targetPlan = await queryTargetPlan(result.soldrPath, target, (message) => logger.log(message));
       if (!targetPlan) {
         throw new Error(`Soldr did not report a machine-readable target plan for ${target}; target capability is unavailable`);
