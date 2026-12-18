@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Cross-prepare no longer fails when soldr has nothing to save
+  (forge-ci/soldr#5157). When the target toolchain is served from the
+  read-only `soldr-lower` layer (xwin for `aarch64-pc-windows-msvc` on the
+  Dell runners), `soldr prepare --save` reports `nothing to save` and writes
+  no archive; setup-soldr threw `completed without a non-empty archive` and
+  failed every such job before compiling. That report now means "no cache
+  save", which the post step already skips. A zero-byte archive, or a missing
+  one without soldr's report, still fails.
 - Fleet soldr override (gh-runner#930): `SETUP_SOLDR_SOLDR_URL` +
   mandatory `SETUP_SOLDR_SOLDR_SHA256` (+ optional `SETUP_SOLDR_SOLDR_VERSION`)
   job env installs a locally built soldr archive instead of the release pick,
