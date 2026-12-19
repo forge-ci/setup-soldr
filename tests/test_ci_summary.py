@@ -50,7 +50,7 @@ def test_workflow_gate_shape():
     )
     gate = wf["jobs"]["ci-summary"]
     assert gate["name"] == "CI summary"
-    assert gate["if"] == "${{ always() && github.event.action != 'closed' }}"
+    assert gate["if"] == "${{ !cancelled() && github.event.action != 'closed' }}"
     assert gate["permissions"] == {"contents": "read", "actions": "read"}
     assert set(gate["needs"]) == set(wf["jobs"]) - {"ci-summary"}
 
