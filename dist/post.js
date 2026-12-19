@@ -61425,17 +61425,21 @@ exports.canonicalQuery = canonicalQuery;
 exports.sigv4Authorization = sigv4Authorization;
 exports.objectName = objectName;
 exports.keyOfObject = keyOfObject;
+exports.isLineageObject = isLineageObject;
 exports.findRestoreObject = findRestoreObject;
 exports.restoreState = restoreState;
 exports.sweepAllowed = sweepAllowed;
+exports.supersededGenerations = supersededGenerations;
 exports.planEviction = planEviction;
 exports.runJanitor = runJanitor;
 exports.seedL2 = seedL2;
+exports.sweepSupersededGenerations = sweepSupersededGenerations;
 exports.savePhase = savePhase;
 exports.configFromEnv = configFromEnv;
 exports.s3OffNotice = s3OffNotice;
 exports.credentialValues = credentialValues;
 exports.allowS3Save = allowS3Save;
+exports.planS3BuildSave = planS3BuildSave;
 exports.l2RootFor = l2RootFor;
 exports.restoreFamily = restoreFamily;
 exports.saveFamily = saveFamily;
@@ -61450,6 +61454,15 @@ exports.saveFamily = saveFamily;
  * Layout: `<family>/<key>.tar.zst`, where `key` is the cache key this action
  * already computed, so its restore-key prefixes become `ListObjectsV2`
  * prefixes (newest `LastModified` wins, as with actions/cache).
+ *
+ * Generations (setup-soldr#820, the S3 mirror of #682): the build key is
+ * commit-free, so a write-once object froze its first writer's store. A warm
+ * run (exact or generation hit) that still compiled at least
+ * `build-cache-save-min-compiles` units uploads `<family>/<key>-g<run>[-<attempt>].tar.zst`;
+ * restore lists `<family>/<key>` and takes the newest of the bare object and
+ * its generations. The writer then deletes its key's older generations once
+ * they are `MIN_EVICT_AGE_MS` old, and the janitor evicts superseded
+ * generations first, so the bucket holds about one live generation per key.
  *
  * Eviction is owned by the merge-queue singleton: only a `merge_group` run
  * sweeps the bucket down to `s3-cache-limit`. Every other run only reads and
@@ -61471,6 +61484,8 @@ const local_profile_js_1 = __nccwpck_require__(29720);
 const failed_job_save_js_1 = __nccwpck_require__(48188);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const persistent_root_js_1 = __nccwpck_require__(75163);
+const cache_keys_js_1 = __nccwpck_require__(15606);
+const compile_cache_stats_js_1 = __nccwpck_require__(63355);
 exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
 exports.DEFAULT_LIMIT = "50G";
@@ -61697,10 +61712,24 @@ function keyOfObject(family, name) {
     return inner.endsWith(SUFFIX) ? inner.slice(0, -SUFFIX.length) : inner;
 }
 const newestFirst = (a, b) => b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
+/** True when `name` is `key`'s bare object or one of its generations (#820). */
+function isLineageObject(family, name, key) {
+    if (!name.endsWith(SUFFIX))
+        return false;
+    const objKey = keyOfObject(family, name);
+    return objKey === key || (0, cache_keys_js_1.isBuildCacheGenerationOf)(objKey, key);
+}
+/**
+ * The restore object: the newest of `key`'s bare object and its generations
+ * (#820), else the newest match of the first restore prefix that has one.
+ * One LIST replaces the old exact HEAD, so a warm hit costs the same round trip.
+ */
 async function findRestoreObject(client, family, key, restorePrefixes, signal) {
-    const exact = objectName(family, key);
-    if (await client.head(exact, signal))
-        return { name: exact, key, exact: true };
+    const lineage = (await client.list(objectName(family, key).slice(0, -SUFFIX.length), signal))
+        .filter((o) => isLineageObject(family, o.name, key))
+        .sort(newestFirst);
+    if (lineage[0])
+        return { name: lineage[0].name, key: keyOfObject(family, lineage[0].name), exact: true };
     for (const prefix of restorePrefixes) {
         if (!prefix)
             continue;
@@ -61724,14 +61753,37 @@ async function restoreState(client, family, key, restorePrefixes, signal) {
 function sweepAllowed(eventName) {
     return eventName === exports.SINGLETON_EVENT;
 }
+/** Only the build family writes generations. */
+const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?\.tar\.zst$/;
+/**
+ * Generations that a newer generation of the same key supersedes (#820).
+ * The newest generation and every bare object stay live.
+ */
+function supersededGenerations(objects) {
+    const newest = new Map();
+    const gens = [];
+    for (const o of objects) {
+        const base = GENERATION_NAME.exec(o.name)?.[1];
+        if (base === undefined)
+            continue;
+        gens.push([base, o]);
+        const cur = newest.get(base);
+        if (!cur || newestFirst(o, cur) < 0)
+            newest.set(base, o);
+    }
+    return new Set(gens.filter(([base, o]) => newest.get(base) !== o).map(([, o]) => o.name));
+}
 function planEviction(objects, opts) {
     const total = objects.reduce((n, o) => n + o.size, 0);
     const plan = { before: total, after: total, toDelete: [] };
     if (total < opts.limit)
         return plan;
+    // Superseded generations go first (#820): no restore picks them any more.
+    const superseded = supersededGenerations(objects);
     const candidates = objects
         .filter((o) => !opts.protectedNames.has(o.name) && opts.now.getTime() - o.lastModified.getTime() >= exports.MIN_EVICT_AGE_MS)
-        .sort((a, b) => a.lastModified.getTime() - b.lastModified.getTime() || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+        .sort((a, b) => Number(superseded.has(b.name)) - Number(superseded.has(a.name)) ||
+        a.lastModified.getTime() - b.lastModified.getTime() || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const obj of candidates) {
         if (plan.after < opts.limit)
             break;
@@ -61764,12 +61816,50 @@ function seedL2(l2Root, family, key, archive) {
         fs.writeFileSync(dest, archive);
     return dest;
 }
-/** Returns `skip` (exact hit), `seed` (wipe detected) or `save`. */
+/**
+ * Delete `key`'s generations other than `keepName` once they are
+ * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep). Only
+ * `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
+ * and a young generation may still be downloading in a concurrent job. Best
+ * effort: a failure is logged, never thrown.
+ */
+async function sweepSupersededGenerations(client, opts) {
+    let deleted = 0;
+    try {
+        const prefix = `${opts.family}/${(0, cache_keys_js_1.buildCacheGenerationPrefix)(opts.key)}`;
+        for (const obj of await client.list(prefix)) {
+            if (obj.name === opts.keepName || !isLineageObject(opts.family, obj.name, opts.key))
+                continue;
+            if (opts.now.getTime() - obj.lastModified.getTime() < exports.MIN_EVICT_AGE_MS)
+                continue;
+            await client.delete(obj.name);
+            deleted += 1;
+            opts.log(`s3-cache: deleted superseded generation ${obj.name}`);
+        }
+    }
+    catch (err) {
+        opts.log(`s3-cache: superseded generation sweep failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return deleted;
+}
+/**
+ * Returns `skip` (exact hit with no generation to write), `seed` (wipe
+ * detected) or `save` (a new key, or a generation on a warm hit, #820).
+ */
 async function savePhase(client, opts) {
-    const name = objectName(opts.family, opts.key);
+    const generation = opts.state.exact && opts.generationKey ? objectName(opts.family, opts.generationKey) : "";
+    const name = generation || objectName(opts.family, opts.key);
     const protectedNames = new Set([...(opts.protectedNames ?? []), name]);
     let action;
-    if (opts.state.exact) {
+    if (generation) {
+        action = "save";
+        await client.put(generation, opts.archive);
+        opts.log(`s3-cache: warm hit on ${opts.state.name || objectName(opts.family, opts.key)}; uploaded generation ${generation}`);
+        await sweepSupersededGenerations(client, {
+            family: opts.family, key: opts.key, keepName: generation, now: opts.now, log: opts.log,
+        });
+    }
+    else if (opts.state.exact) {
         action = "skip";
         opts.log(`s3-cache: exact hit for ${name}; not re-uploading`);
     }
@@ -61891,6 +61981,40 @@ function allowS3Save(env) {
     }
     return { save: true, reason: `save-cache=${mode}` };
 }
+const PULL_REQUEST_EVENTS = new Set(["pull_request", "pull_request_target"]);
+/**
+ * Where the S3 build save writes, or why it skips (#820). A miss or a donor
+ * (prefix) hit writes the bare key, as before. A warm hit -- the bare object
+ * or one of its generations -- follows #682's `planBuildCacheSaveKey`: a new
+ * generation when the job compiled at least `max(1, minCompiles)` units.
+ *
+ * Trust: the bucket is not ref-scoped, and the newest generation is what the
+ * merge queue and the default branch restore. So a pull request never writes
+ * a generation under `save-cache-remote: auto`; only an explicit `true` (the
+ * caller's own decision) lets it. `allowS3Save` still gates every upload.
+ */
+function planS3BuildSave(req) {
+    const plan = (0, compile_cache_stats_js_1.planBuildCacheSaveKey)({
+        exactKey: req.exactKey,
+        matchedKey: req.state.exact ? req.exactKey : "",
+        newCompiles: req.newCompiles,
+        minCompiles: req.minCompiles,
+        runId: req.runId,
+        runAttempt: req.runAttempt,
+    });
+    if (!("key" in plan) || !plan.generation)
+        return plan;
+    const event = (req.env["GITHUB_EVENT_NAME"] ?? "").trim();
+    let remote = "auto";
+    try {
+        remote = (0, save_policy_js_1.parseSaveCacheMode)(req.env["INPUT_SAVE-CACHE-REMOTE"], "auto");
+    }
+    catch { /* allowS3Save reports an invalid value. */ }
+    if (PULL_REQUEST_EVENTS.has(event) && remote !== "true") {
+        return { skip: `warm hit on ${req.exactKey}; a pull request does not write a generation the merge queue or default branch would restore (set save-cache-remote: true to opt in)` };
+    }
+    return plan;
+}
 /** Runner-local L2 seed directory (sibling of the action cache root). */
 function l2RootFor(env, cacheRoot) {
     const explicit = (env["SOLDR_S3_L2_DIR"] ?? "").trim();
@@ -61985,7 +62109,7 @@ async function restoreFamily(client, opts) {
 /** Upload one family's archive file; seed L2 on a wipe; sweep on merge_group. */
 async function saveFamily(client, opts) {
     return savePhase(client, {
-        family: opts.family, key: opts.key, archive: opts.archivePath, eventName: opts.eventName,
+        family: opts.family, key: opts.key, generationKey: opts.generationKey, archive: opts.archivePath, eventName: opts.eventName,
         limit: opts.limit, now: opts.now ?? new Date(), state: opts.state, l2Root: opts.l2Root, log: opts.log,
     });
 }
@@ -69476,6 +69600,9 @@ async function runPost() {
     // above; the upload itself is gated by allowS3Save (save-cache=false,
     // save-cache-remote=false, cancelled job). On a wiped remote it seeds
     // the runner-local L2 dir; only merge_group runs sweep the bucket.
+    // setup-soldr#820: a warm S3 hit (bare object or generation) that still
+    // compiled at least build-cache-save-min-compiles units uploads a new
+    // generation, as #682 does for the Actions tier; a pull request does not.
     const s3 = (0, s3_cache_js_1.configFromEnv)(process.env);
     const s3StateRaw = core.getState("s3BuildState");
     if (s3 && s3StateRaw && (restoreState.buildCacheEnabled || buildRemoteTiers)) {
@@ -69491,8 +69618,21 @@ async function runPost() {
                 log(`s3-cache: build save skipped: ${!buildOutputGate.save ? buildOutputGate.reason : buildSaveGate.skip ? buildSaveGate.reason : (buildSave.skip_reason ?? buildSave.status)}`);
             }
             else {
-                let archivePath = s3State.exact ? "" : (buildSave.archive_path ?? "");
-                if (!s3State.exact && !(archivePath && fs.existsSync(archivePath))) {
+                const s3Plan = (0, s3_cache_js_1.planS3BuildSave)({
+                    state: s3State,
+                    exactKey: result.buildCache.key,
+                    newCompiles: buildDeltaMisses,
+                    minCompiles: buildMinCompiles,
+                    runId: process.env["GITHUB_RUN_ID"] ?? "",
+                    runAttempt: process.env["GITHUB_RUN_ATTEMPT"] ?? "",
+                    env: process.env,
+                });
+                const generationKey = "key" in s3Plan && s3Plan.generation ? s3Plan.key : undefined;
+                if ("skip" in s3Plan)
+                    log(`s3-cache: no new generation: ${s3Plan.skip}`);
+                const needArchive = !("skip" in s3Plan);
+                let archivePath = needArchive ? (buildSave.archive_path ?? "") : "";
+                if (needArchive && !(archivePath && fs.existsSync(archivePath))) {
                     const compressed = await (0, cache_compress_js_1.compressCache)({
                         cacheDir: result.buildCache.path,
                         outputArchivePath: result.buildCache.archivePath,
@@ -69510,10 +69650,11 @@ async function runPost() {
                     });
                     archivePath = compressed.skippedReason ? "" : (compressed.archivePath ?? "");
                 }
-                if (s3State.exact || archivePath) {
+                if ((s3State.exact && !generationKey) || archivePath) {
                     await (0, s3_cache_js_1.saveFamily)(s3.client(), {
                         family: "build",
                         key: result.buildCache.key,
+                        generationKey,
                         archivePath,
                         state: s3State,
                         eventName: process.env["GITHUB_EVENT_NAME"]?.trim() ?? "",
