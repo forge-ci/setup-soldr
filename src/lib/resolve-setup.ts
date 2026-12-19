@@ -1679,32 +1679,36 @@ export async function resolveSetup(
   } else if (linkerRaw !== "default" && linkerRaw !== "platform-default") {
     setEnv("SOLDR_LINKER", linkerRaw);
   }
+  // #795: input, then the job's SOLDR_CODEGEN_BACKEND, then auto. action.yml
+  // defaults the input to "" so a job-level selection is never replaced.
   const backendInputRaw = (inputs.backend ?? "").trim();
   const inheritedBackend = (env["SOLDR_CODEGEN_BACKEND"] ?? "").trim();
-  const effectiveBackendInput =
-    backendInputRaw === "" && inheritedBackend !== "" ? inheritedBackend : backendInputRaw;
-  const backendMode = parseCodegenBackend(effectiveBackendInput);
+  const backendSource = backendInputRaw !== "" ? "input" : inheritedBackend !== "" ? "env" : "default";
+  const backendMode = parseCodegenBackend(
+    backendSource === "input" ? backendInputRaw : backendSource === "env" ? inheritedBackend : "",
+  );
   setEnv("SOLDR_CODEGEN_BACKEND", backendMode);
   const hostPlatform = deps?.platform ?? process.platform;
+  const backendOrigin = `source=${backendSource}; SOLDR_CODEGEN_BACKEND=${backendMode}`;
   if (backendMode === "llvm") {
-    logger.info("setup-soldr: codegen backend=llvm (explicit selection; SOLDR_CODEGEN_BACKEND=llvm)");
+    logger.info(`setup-soldr: codegen backend=llvm (explicit selection; ${backendOrigin})`);
   } else if (backendMode === "forge") {
     if (hostPlatform === "linux") {
       logger.info(
-        "setup-soldr: codegen backend=forge (explicit selection; SOLDR_CODEGEN_BACKEND=forge — Soldr requires a matching Forge plugin for the active rustc pin)",
+        `setup-soldr: codegen backend=forge (explicit selection; ${backendOrigin} — Soldr requires a matching Forge plugin for the active rustc pin)`,
       );
     } else {
       logger.info(
-        `setup-soldr: codegen backend=forge (explicit selection; SOLDR_CODEGEN_BACKEND=forge — no Forge plugin is shipped for ${hostPlatform}; Soldr will report an error unless backend: llvm or auto is selected)`,
+        `setup-soldr: codegen backend=forge (explicit selection; ${backendOrigin} — no Forge plugin is shipped for ${hostPlatform}; Soldr will report an error unless backend: llvm or auto is selected)`,
       );
     }
   } else if (hostPlatform === "linux") {
     logger.info(
-      "setup-soldr: codegen backend=auto (effective Linux default: Forge on supported rustc pins, falling back to LLVM otherwise; SOLDR_CODEGEN_BACKEND=auto)",
+      `setup-soldr: codegen backend=auto (effective Linux default: Forge on supported rustc pins, falling back to LLVM otherwise; ${backendOrigin})`,
     );
   } else {
     logger.info(
-      `setup-soldr: codegen backend=auto (effective backend=llvm: no Forge plugin for ${hostPlatform}; SOLDR_CODEGEN_BACKEND=auto)`,
+      `setup-soldr: codegen backend=auto (effective backend=llvm: no Forge plugin for ${hostPlatform}; ${backendOrigin})`,
     );
   }
   const compilePriorityRaw = inputs.compilePriority.trim();
