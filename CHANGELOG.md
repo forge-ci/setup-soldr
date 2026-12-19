@@ -5,6 +5,11 @@
 - The default soldr is 0.9.69 (#793), which contains afb40697, so the built-in
   patched soldr pin (`0.9.68+patch.afb40697c387`, setup-soldr#773) is retired.
   Default steps install the plain release again and use `soldr-mini-cache`.
+- A `cargo-registry` cache miss now says why (#796). On a miss setup-soldr lists
+  the stored entries for the exact key (`actions: read`) and logs whether the
+  key is absent, stored under another version (with both versions and the
+  compression method), stored on a ref the run cannot read, or readable but
+  still missed. Failures to list are logged and ignored.
 
 - A job-level `SOLDR_CODEGEN_BACKEND` is no longer overridden by the `backend`
   input's default (#795). `action.yml` defaulted `backend` to `auto`, so the
