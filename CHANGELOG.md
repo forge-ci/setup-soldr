@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A job-level `SOLDR_CODEGEN_BACKEND` is no longer overridden by the `backend`
+  input's default (#795). `action.yml` defaulted `backend` to `auto`, so the
+  runner always passed `auto`, and resolve-setup only inherits the job's
+  variable when the input is empty: obs-rust/obs-studio's
+  `SOLDR_CODEGEN_BACKEND: forge` was exported as `auto`, turning "require
+  Forge" into "Forge if available". The default is now empty and resolves
+  input, then job env, then `auto`. The log line names the source
+  (`source=input|env|default`).
+
 - Cross-prepare no longer fails when soldr has nothing to save
   (forge-ci/soldr#5157). When the target toolchain is served from the
   read-only `soldr-lower` layer (xwin for `aarch64-pc-windows-msvc` on the

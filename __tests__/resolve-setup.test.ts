@@ -2717,3 +2717,28 @@ test("setup-soldr#777: backend input defaults to auto, forwards SOLDR_CODEGEN_BA
   // Invalid backend fails loudly
   await assert.rejects(run({}, { INPUT_BACKEND: "cranelift" }), /invalid 'backend' input/);
 });
+
+// setup-soldr#795: action.yml's `backend` default used to be "auto", so the
+// runner always passed INPUT_BACKEND=auto and a job-level
+// SOLDR_CODEGEN_BACKEND=forge was silently replaced by auto.
+test("#795: the action.yml backend default does not override a job-level SOLDR_CODEGEN_BACKEND", async () => {
+  const actionYml = fs.readFileSync(path.join(process.cwd(), "action.yml"), "utf8");
+  const block = actionYml.match(/^ {2}backend:\n(?:^ {4}.*\n)+/m)?.[0] ?? "";
+  const declared = block.match(/^ {4}default:\s*"?([^"\n]*)"?\s*$/m)?.[1];
+  assert.notEqual(declared, undefined, "action.yml declares a backend default");
+  const asRunner = { INPUT_BACKEND: declared ?? "" };
+
+  const forge = await runCapturingWarnings({ ...asRunner, SOLDR_CODEGEN_BACKEND: "forge" });
+  assert.equal(forge.result.envExports["SOLDR_CODEGEN_BACKEND"], "forge");
+  assert.ok(forge.infos.some((m) => /codegen backend=forge \(.*source=env/.test(m)), forge.infos.join("\n"));
+
+  // An explicit input still wins over the job env.
+  const explicit = await runCapturingWarnings({ INPUT_BACKEND: "llvm", SOLDR_CODEGEN_BACKEND: "forge" });
+  assert.equal(explicit.result.envExports["SOLDR_CODEGEN_BACKEND"], "llvm");
+  assert.ok(explicit.infos.some((m) => /codegen backend=llvm \(.*source=input/.test(m)), explicit.infos.join("\n"));
+
+  // Neither set: auto, from the default.
+  const neither = await runCapturingWarnings({ ...asRunner });
+  assert.equal(neither.result.envExports["SOLDR_CODEGEN_BACKEND"], "auto");
+  assert.ok(neither.infos.some((m) => /codegen backend=auto \(.*source=default/.test(m)), neither.infos.join("\n"));
+});

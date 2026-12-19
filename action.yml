@@ -263,11 +263,14 @@ inputs:
     description: >
       Codegen backend selection forwarded as SOLDR_CODEGEN_BACKEND for subsequent
       `soldr cargo ...` steps (setup-soldr#777, soldr#4956). Accepted values:
-      `auto` (default — Linux uses Forge on supported rustc pins and falls back
-      to LLVM; Windows and macOS use LLVM), `forge` (require Forge and fail when
+      `auto` (Linux uses Forge on supported rustc pins and falls back to LLVM;
+      Windows and macOS use LLVM), `forge` (require Forge and fail when
       unavailable), and `llvm` (force LLVM). Selection policy stays inside Soldr.
+      Empty (default) resolves input, then a job-level SOLDR_CODEGEN_BACKEND,
+      then `auto` (#795), so a workflow that sets the variable at job level
+      gets the backend it asked for.
     required: false
-    default: "auto"
+    default: ""
   compile-priority:
     description: >
       Compiler/linker child-process priority forwarded as
