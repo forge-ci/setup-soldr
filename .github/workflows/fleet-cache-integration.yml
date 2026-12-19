@@ -10,6 +10,7 @@ name: fleet-cache integration
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "src/lib/fleet-*.ts"
       - "__tests__/fleet-*.ts"
@@ -25,6 +26,7 @@ concurrency:
 
 jobs:
   pool-status:
+    if: ${{ github.event.action != 'closed' }}
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}

@@ -7,6 +7,7 @@ on:
   # The required `CI summary` context lives here, so no trigger may carry a
   # `paths:` filter: a filtered PR never produces the check and wedges the queue.
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   # GEN-022 (forge-ci/ci.yml#405/#432): PRs merge through the main merge queue.
   # merge_group takes no `paths:` filter, so every queue entry runs this workflow.
   merge_group:
@@ -20,8 +21,10 @@ on:
 # One live run per workflow per ref: a new push to a branch or PR cancels the
 # superseded run instead of queuing behind it in the shared account-wide runner
 # pool. Runs on main get a unique group, so they are never cancelled or coalesced.
+# PRs key on their number and also trigger on `closed`: a merged or closed PR
+# starts one run whose jobs all skip, which cancels its still-queued runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && github.run_id || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -29,6 +32,7 @@ permissions:
 
 jobs:
   pool-status:
+    if: ${{ github.event.action != 'closed' }}
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
@@ -68,7 +72,7 @@ jobs:
   cancel-superseded:
     needs: pool-status
     name: Cancel superseded queue runs
-    if: ${{ !cancelled() && github.event_name == 'merge_group' }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && github.event_name == 'merge_group') }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
@@ -389,7 +393,7 @@ jobs:
   ci-summary:
     name: CI summary
     needs: [cancel-superseded, ci-mode, js-static, python-static, js-build, contract-tests, release-readiness, wheel-fallback-smoke, obs-public-install-smoke, pool-status]
-    if: ${{ always() }}
+    if: ${{ always() && github.event.action != 'closed' }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
