@@ -75,6 +75,7 @@ import {
   configFromEnv as s3ConfigFromEnv,
   credentialValues as s3CredentialValues,
   l2RootFor as s3L2RootFor,
+  planS3BuildSave,
   saveFamily as s3SaveFamily,
   type S3RestoreState,
 } from "./lib/s3-cache.js";
@@ -1910,6 +1911,9 @@ async function runPost(): Promise<void> {
   // above; the upload itself is gated by allowS3Save (save-cache=false,
   // save-cache-remote=false, cancelled job). On a wiped remote it seeds
   // the runner-local L2 dir; only merge_group runs sweep the bucket.
+  // setup-soldr#820: a warm S3 hit (bare object or generation) that still
+  // compiled at least build-cache-save-min-compiles units uploads a new
+  // generation, as #682 does for the Actions tier; a pull request does not.
   const s3 = s3ConfigFromEnv(process.env);
   const s3StateRaw = core.getState("s3BuildState");
   if (s3 && s3StateRaw && (restoreState.buildCacheEnabled || buildRemoteTiers)) {
@@ -1922,8 +1926,20 @@ async function runPost(): Promise<void> {
       } else if (!buildOutputGate.save || buildSaveGate.skip || buildSave.status === "oversize-skip") {
         log(`s3-cache: build save skipped: ${!buildOutputGate.save ? buildOutputGate.reason : buildSaveGate.skip ? buildSaveGate.reason : (buildSave.skip_reason ?? buildSave.status)}`);
       } else {
-        let archivePath = s3State.exact ? "" : (buildSave.archive_path ?? "");
-        if (!s3State.exact && !(archivePath && fs.existsSync(archivePath))) {
+        const s3Plan = planS3BuildSave({
+          state: s3State,
+          exactKey: result.buildCache.key,
+          newCompiles: buildDeltaMisses,
+          minCompiles: buildMinCompiles,
+          runId: process.env["GITHUB_RUN_ID"] ?? "",
+          runAttempt: process.env["GITHUB_RUN_ATTEMPT"] ?? "",
+          env: process.env,
+        });
+        const generationKey = "key" in s3Plan && s3Plan.generation ? s3Plan.key : undefined;
+        if ("skip" in s3Plan) log(`s3-cache: no new generation: ${s3Plan.skip}`);
+        const needArchive = !("skip" in s3Plan);
+        let archivePath = needArchive ? (buildSave.archive_path ?? "") : "";
+        if (needArchive && !(archivePath && fs.existsSync(archivePath))) {
           const compressed = await compressCache({
             cacheDir: result.buildCache.path,
             outputArchivePath: result.buildCache.archivePath,
@@ -1941,10 +1957,11 @@ async function runPost(): Promise<void> {
           });
           archivePath = compressed.skippedReason ? "" : (compressed.archivePath ?? "");
         }
-        if (s3State.exact || archivePath) {
+        if ((s3State.exact && !generationKey) || archivePath) {
           await s3SaveFamily(s3.client(), {
             family: "build",
             key: result.buildCache.key,
+            generationKey,
             archivePath,
             state: s3State,
             eventName: process.env["GITHUB_EVENT_NAME"]?.trim() ?? "",

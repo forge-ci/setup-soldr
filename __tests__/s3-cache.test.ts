@@ -473,7 +473,12 @@ test("a stalled S3 download is cancelled before the L2 fallback is installed", a
       const signal = req.signal;
       assert.ok(signal);
       signals.push(signal);
-      if (req.method === "HEAD") return { status: 200, body: Buffer.alloc(0) };
+      // #820: the lineage lookup is one LIST (it was an exact HEAD).
+      if (new URL(req.url).searchParams.has("list-type")) {
+        return { status: 200, body: Buffer.from(
+          "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>build/k.tar.zst</Key>" +
+          `<Size>1</Size><LastModified>${NOW.toISOString()}</LastModified></Contents></ListBucketResult>`) };
+      }
       fs.writeFileSync(req.responseFile!, "partial remote archive");
       return new Promise<TransportResponse>((_, reject) => {
         const guard = setTimeout(() => reject(new Error("test guard reached")), 2000);

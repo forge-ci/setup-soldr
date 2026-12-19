@@ -99,7 +99,12 @@ inputs:
       (bosn/act replay, ACT=true), which keeps its local cache. Objects are stored as
       <family>/<key>.tar.zst. Every run writes only its own key (pull
       requests included: the bucket is not ref-scoped); save-cache=false,
-      save-cache-remote=false and a cancelled job still block uploads.
+      save-cache-remote=false and a cancelled job still block uploads. A
+      warm build hit that still compiled at least
+      build-cache-save-min-compiles units uploads a generation,
+      build/<key>-g<run_id>[-<attempt>].tar.zst, and restores take the
+      newest generation (#820); a pull request writes no generation unless
+      save-cache-remote is true.
     required: false
     default: ""
   fleet-cache:

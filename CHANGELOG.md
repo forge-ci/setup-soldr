@@ -15,6 +15,17 @@
   context (`host` or `container`), so the host and job-container layouts stop
   replacing each other. Digests the current catalogue no longer lists are
   dropped on save.
+- The S3 build-cache tier refreshes its store again (#820). An exact S3 hit
+  never uploaded, so the first writer's `build/<key>.tar.zst` stayed frozen
+  until the key changed: obs-rust/obs-studio lanes sharing one key got 0.1-20%
+  zccache hits. As #682 does for the Actions tier, a warm hit (the bare
+  object or a generation) that compiled at least
+  `build-cache-save-min-compiles` units now uploads
+  `build/<key>-g<run_id>[-<attempt>].tar.zst`, restore takes the newest of the
+  bare object and its generations, the writer deletes its key's generations
+  older than 30 minutes, and the `merge_group` janitor evicts superseded
+  generations first. Pull requests write no generation unless
+  `save-cache-remote: true`, so they cannot replace what the queue restores.
 - `verify-compile-cache` now checks jobs whose only build-cache tiers are the
   fleet or S3 tier (#799). With `build-cache: false` plus `s3-bucket` or the
   fleet tier, the check used to report `skipped`, so `warn` and `error` never

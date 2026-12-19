@@ -795,5 +795,5 @@ test("#820: post plans S3 generations and never drops the archive on an exact hi
   const post = fs.readFileSync(path.join(process.cwd(), "src/post.ts"), "utf8");
   assert.ok(!/s3State\.exact \? ""/.test(post), "an exact S3 hit must still build an archive for a generation");
   assert.ok(/planS3BuildSave\(/.test(post), "post.ts must plan the S3 save key");
-  assert.ok(/generationKey:/.test(post), "post.ts must hand the generation key to the S3 save");
+  assert.ok(/\bgenerationKey[,:]/.test(post), "post.ts must hand the generation key to the S3 save");
 });
