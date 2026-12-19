@@ -14,6 +14,7 @@ import * as os from "node:os";
 import * as core from "@actions/core";
 import { forgeNodeCache } from "./lib/forge-node-cache.js";
 import { verdictPost } from "./lib/verdict-setup.js";
+import { readSeenSummary, type SeenSummary, type VerdictPaths } from "./lib/verdict-cache.js";
 import * as cache from "@actions/cache";
 import { compressCache, type CachePayloadProfile } from "./lib/cache-compress.js";
 import {
@@ -3272,6 +3273,8 @@ async function runPost(): Promise<void> {
       reportStatus: finalSummary.compile_cache_report.status,
       hits: jobHits,
       misses: jobMisses,
+      // obs-rust/obs-studio#7335: checks soldr replayed from saved verdicts.
+      verdicts: readJobSeenSummary(),
       env: {
         rustcWrapper: process.env["RUSTC_WRAPPER"],
         soldrCacheDir: process.env["SOLDR_CACHE_DIR"],
@@ -3288,6 +3291,8 @@ async function runPost(): Promise<void> {
       core.setFailed(verify.message);
     } else if (verify.status === "invalid-measurement") {
       core.warning(verify.message);
+    } else if (verify.status === "verdict-hit") {
+      log(verify.message);
     } else if (verify.message && loggingEnabled(rawInputs.logging)) {
       log(verify.message);
     }
@@ -3402,4 +3407,21 @@ if (
     const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
     core.warning(`setup-soldr post-job step failed: ${message}`);
   });
+}
+
+/**
+ * This job's soldr verdict log, read from the `seen.jsonl` path main saved
+ * after resetting it (obs-rust/obs-studio#7335). Null when the ledger is off
+ * or the job logged nothing, so the zero-count guard keeps its old verdict.
+ */
+function readJobSeenSummary(): SeenSummary | null {
+  const mode = core.getState("verdictMode");
+  const raw = core.getState("verdictPaths");
+  if (!raw || mode === "off" || mode === "") return null;
+  try {
+    const paths = JSON.parse(raw) as Partial<VerdictPaths>;
+    return paths.seen ? readSeenSummary(paths.seen) : null;
+  } catch {
+    return null;
+  }
 }

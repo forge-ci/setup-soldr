@@ -21,8 +21,8 @@ const Dicer = __nccwpck_require__(16)
 
 const parseParams = __nccwpck_require__(218)
 const decodeText = __nccwpck_require__(319)
-const basename = __nccwpck_require__(552)
-const getLimit = __nccwpck_require__(559)
+const basename = __nccwpck_require__(551)
+const getLimit = __nccwpck_require__(558)
 
 const RE_BOUNDARY = /^boundary$/i
 const RE_FIELD = /^form-data$/i
@@ -552,17 +552,17 @@ exports.verifyRestoredToolchain = verifyRestoredToolchain;
 const solo_poison_js_1 = __nccwpck_require__(527);
 const node_crypto_1 = __nccwpck_require__(318);
 const fs = __importStar(__nccwpck_require__(288));
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
 const house_actions_cache_js_1 = __nccwpck_require__(474);
-const forge_node_cache_js_1 = __nccwpck_require__(224);
-const toolrunner_js_1 = __nccwpck_require__(144);
-const github = __importStar(__nccwpck_require__(97));
-const cache_1 = __nccwpck_require__(243);
-const cache_compress_js_1 = __nccwpck_require__(47);
-const save_policy_js_1 = __nccwpck_require__(181);
-const toolchain_snapshot_js_1 = __nccwpck_require__(530);
+const forge_node_cache_js_1 = __nccwpck_require__(225);
+const toolrunner_js_1 = __nccwpck_require__(143);
+const github = __importStar(__nccwpck_require__(96));
+const cache_1 = __nccwpck_require__(245);
+const cache_compress_js_1 = __nccwpck_require__(46);
+const save_policy_js_1 = __nccwpck_require__(180);
+const toolchain_snapshot_js_1 = __nccwpck_require__(529);
 /**
  * The two live roots whose deltas this cache layer tracks. The string keys
  * are also the directory names used inside the tarball staging layout.
@@ -1631,17 +1631,17 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.downloadCacheStorageSDK = exports.downloadCacheHttpClientConcurrent = exports.downloadCacheHttpClient = exports.DownloadProgress = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const http_client_1 = __nccwpck_require__(329);
 const storage_blob_1 = __nccwpck_require__(514);
-const buffer = __importStar(__nccwpck_require__(137));
+const buffer = __importStar(__nccwpck_require__(136));
 const fs = __importStar(__nccwpck_require__(612));
-const stream = __importStar(__nccwpck_require__(151));
-const util = __importStar(__nccwpck_require__(142));
+const stream = __importStar(__nccwpck_require__(150));
+const util = __importStar(__nccwpck_require__(141));
 const utils = __importStar(__nccwpck_require__(85));
-const constants_1 = __nccwpck_require__(51);
+const constants_1 = __nccwpck_require__(50);
 const requestUtils_1 = __nccwpck_require__(302);
-const abort_controller_1 = __nccwpck_require__(261);
+const abort_controller_1 = __nccwpck_require__(263);
 /**
  * Pipes the body of a HTTP response to a stream
  *
@@ -2003,9 +2003,9 @@ exports.SearchState = SearchState;
 
 const { InvalidArgumentError } = __nccwpck_require__(564)
 const { kClients, kRunning, kClose, kDestroy, kDispatch, kInterceptors } = __nccwpck_require__(221)
-const DispatcherBase = __nccwpck_require__(69)
+const DispatcherBase = __nccwpck_require__(68)
 const Pool = __nccwpck_require__(389)
-const Client = __nccwpck_require__(102)
+const Client = __nccwpck_require__(101)
 const util = __nccwpck_require__(79)
 const createRedirectInterceptor = __nccwpck_require__(296)
 const { WeakRef, FinalizationRegistry } = __nccwpck_require__(476)()
@@ -2233,21 +2233,21 @@ function isNamedKeyCredential(credential) {
 "use strict";
 
 
-const { MockNotMatchedError } = __nccwpck_require__(266)
+const { MockNotMatchedError } = __nccwpck_require__(268)
 const {
   kDispatches,
   kMockAgent,
   kOriginalDispatch,
   kOrigin,
   kGetNetConnect
-} = __nccwpck_require__(546)
+} = __nccwpck_require__(545)
 const { buildURL, nop } = __nccwpck_require__(79)
 const { STATUS_CODES } = __nccwpck_require__(381)
 const {
   types: {
     isPromise
   }
-} = __nccwpck_require__(142)
+} = __nccwpck_require__(141)
 
 function matchValue (match, value) {
   if (typeof match === 'string') {
@@ -2672,7 +2672,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RetryHelper = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 /**
  * Internal class for retries
  */
@@ -2830,7 +2830,7 @@ exports.cookStorePut = cookStorePut;
  * it), which bounds it to a few closures per root.
  */
 const fs = __importStar(__nccwpck_require__(288));
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
 exports.COOK_STORE_DIR = "cook-store";
 /** Entries kept per root: the current key plus a few recipe/lockfile neighbours. */
@@ -3000,13 +3000,13 @@ function formatDefaultJson(value) {
 "use strict";
 
 
-const { kConstruct } = __nccwpck_require__(179)
-const { urlEquals, fieldValues: getFieldValues } = __nccwpck_require__(90)
+const { kConstruct } = __nccwpck_require__(178)
+const { urlEquals, fieldValues: getFieldValues } = __nccwpck_require__(89)
 const { kEnumerableProperty, isDisturbed } = __nccwpck_require__(79)
 const { kHeadersList } = __nccwpck_require__(221)
 const { webidl } = __nccwpck_require__(525)
 const { Response, cloneResponse } = __nccwpck_require__(44)
-const { Request } = __nccwpck_require__(95)
+const { Request } = __nccwpck_require__(94)
 const { kState, kHeaders, kGuard, kRealm } = __nccwpck_require__(18)
 const { fetching } = __nccwpck_require__(517)
 const { urlIsHttpHttpsScheme, createDeferredPromise, readAllBytes } = __nccwpck_require__(597)
@@ -3849,10 +3849,10 @@ module.exports = {
 const WritableStream = (__nccwpck_require__(493).Writable)
 const inherits = (__nccwpck_require__(430).inherits)
 
-const StreamSearch = __nccwpck_require__(132)
+const StreamSearch = __nccwpck_require__(131)
 
-const PartStream = __nccwpck_require__(74)
-const HeaderParser = __nccwpck_require__(124)
+const PartStream = __nccwpck_require__(73)
+const HeaderParser = __nccwpck_require__(123)
 
 const DASH = 45
 const B_ONEDASH = Buffer.from('-')
@@ -4079,17 +4079,17 @@ exports.isObject = isObject;
 exports.randomUUID = randomUUID;
 exports.uint8ArrayToString = uint8ArrayToString;
 exports.stringToUint8Array = stringToUint8Array;
-const tslib_1 = __nccwpck_require__(246);
-const tspRuntime = tslib_1.__importStar(__nccwpck_require__(168));
-var aborterUtils_js_1 = __nccwpck_require__(117);
+const tslib_1 = __nccwpck_require__(248);
+const tspRuntime = tslib_1.__importStar(__nccwpck_require__(167));
+var aborterUtils_js_1 = __nccwpck_require__(116);
 Object.defineProperty(exports, "cancelablePromiseRace", ({ enumerable: true, get: function () { return aborterUtils_js_1.cancelablePromiseRace; } }));
 var createAbortablePromise_js_1 = __nccwpck_require__(301);
 Object.defineProperty(exports, "createAbortablePromise", ({ enumerable: true, get: function () { return createAbortablePromise_js_1.createAbortablePromise; } }));
-var delay_js_1 = __nccwpck_require__(130);
+var delay_js_1 = __nccwpck_require__(129);
 Object.defineProperty(exports, "delay", ({ enumerable: true, get: function () { return delay_js_1.delay; } }));
-var error_js_1 = __nccwpck_require__(242);
+var error_js_1 = __nccwpck_require__(244);
 Object.defineProperty(exports, "getErrorMessage", ({ enumerable: true, get: function () { return error_js_1.getErrorMessage; } }));
-var typeGuards_js_1 = __nccwpck_require__(128);
+var typeGuards_js_1 = __nccwpck_require__(127);
 Object.defineProperty(exports, "isDefined", ({ enumerable: true, get: function () { return typeGuards_js_1.isDefined; } }));
 Object.defineProperty(exports, "isObjectWithProperties", ({ enumerable: true, get: function () { return typeGuards_js_1.isObjectWithProperties; } }));
 Object.defineProperty(exports, "objectHasProperty", ({ enumerable: true, get: function () { return typeGuards_js_1.objectHasProperty; } }));
@@ -4266,7 +4266,7 @@ var import_helpers = __nccwpck_require__(524);
 var import_restError = __nccwpck_require__(510);
 var import_AbortError = __nccwpck_require__(12);
 var import_logger = __nccwpck_require__(285);
-var import_constants = __nccwpck_require__(54);
+var import_constants = __nccwpck_require__(53);
 const retryPolicyLogger = (0, import_logger.createClientLogger)("ts-http-runtime retryPolicy");
 const retryPolicyName = "retryPolicy";
 function retryPolicy(strategies, options = { maxRetries: import_constants.DEFAULT_RETRY_POLICY_COUNT }) {
@@ -4378,7 +4378,7 @@ function retryPolicy(strategies, options = { maxRetries: import_constants.DEFAUL
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.logger = void 0;
-const logger_1 = __nccwpck_require__(50);
+const logger_1 = __nccwpck_require__(49);
 /**
  * The `@azure/logger` configuration for this package.
  */
@@ -4422,8 +4422,8 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getExecOutput = exports.exec = void 0;
-const string_decoder_1 = __nccwpck_require__(171);
-const tr = __importStar(__nccwpck_require__(144));
+const string_decoder_1 = __nccwpck_require__(170);
+const tr = __importStar(__nccwpck_require__(143));
 /**
  * Exec a command.
  * Output will be streamed to the live console.
@@ -4523,7 +4523,7 @@ Object.defineProperty(exports, "WireType", ({ enumerable: true, get: function ()
 Object.defineProperty(exports, "mergeBinaryOptions", ({ enumerable: true, get: function () { return binary_format_contract_1.mergeBinaryOptions; } }));
 Object.defineProperty(exports, "UnknownFieldHandler", ({ enumerable: true, get: function () { return binary_format_contract_1.UnknownFieldHandler; } }));
 // Standard IBinaryReader implementation
-var binary_reader_1 = __nccwpck_require__(156);
+var binary_reader_1 = __nccwpck_require__(155);
 Object.defineProperty(exports, "BinaryReader", ({ enumerable: true, get: function () { return binary_reader_1.BinaryReader; } }));
 Object.defineProperty(exports, "binaryReadOptions", ({ enumerable: true, get: function () { return binary_reader_1.binaryReadOptions; } }));
 // Standard IBinaryWriter implementation
@@ -4531,11 +4531,11 @@ var binary_writer_1 = __nccwpck_require__(290);
 Object.defineProperty(exports, "BinaryWriter", ({ enumerable: true, get: function () { return binary_writer_1.BinaryWriter; } }));
 Object.defineProperty(exports, "binaryWriteOptions", ({ enumerable: true, get: function () { return binary_writer_1.binaryWriteOptions; } }));
 // Int64 and UInt64 implementations required for the binary format
-var pb_long_1 = __nccwpck_require__(135);
+var pb_long_1 = __nccwpck_require__(134);
 Object.defineProperty(exports, "PbLong", ({ enumerable: true, get: function () { return pb_long_1.PbLong; } }));
 Object.defineProperty(exports, "PbULong", ({ enumerable: true, get: function () { return pb_long_1.PbULong; } }));
 // JSON format contracts, options for reading and writing, for example
-var json_format_contract_1 = __nccwpck_require__(277);
+var json_format_contract_1 = __nccwpck_require__(278);
 Object.defineProperty(exports, "jsonReadOptions", ({ enumerable: true, get: function () { return json_format_contract_1.jsonReadOptions; } }));
 Object.defineProperty(exports, "jsonWriteOptions", ({ enumerable: true, get: function () { return json_format_contract_1.jsonWriteOptions; } }));
 Object.defineProperty(exports, "mergeJsonOptions", ({ enumerable: true, get: function () { return json_format_contract_1.mergeJsonOptions; } }));
@@ -4557,13 +4557,13 @@ Object.defineProperty(exports, "readMessageOption", ({ enumerable: true, get: fu
 // Message operations via reflection
 var reflection_type_check_1 = __nccwpck_require__(335);
 Object.defineProperty(exports, "ReflectionTypeCheck", ({ enumerable: true, get: function () { return reflection_type_check_1.ReflectionTypeCheck; } }));
-var reflection_create_1 = __nccwpck_require__(232);
+var reflection_create_1 = __nccwpck_require__(234);
 Object.defineProperty(exports, "reflectionCreate", ({ enumerable: true, get: function () { return reflection_create_1.reflectionCreate; } }));
-var reflection_scalar_default_1 = __nccwpck_require__(534);
+var reflection_scalar_default_1 = __nccwpck_require__(533);
 Object.defineProperty(exports, "reflectionScalarDefault", ({ enumerable: true, get: function () { return reflection_scalar_default_1.reflectionScalarDefault; } }));
-var reflection_merge_partial_1 = __nccwpck_require__(158);
+var reflection_merge_partial_1 = __nccwpck_require__(157);
 Object.defineProperty(exports, "reflectionMergePartial", ({ enumerable: true, get: function () { return reflection_merge_partial_1.reflectionMergePartial; } }));
-var reflection_equals_1 = __nccwpck_require__(533);
+var reflection_equals_1 = __nccwpck_require__(532);
 Object.defineProperty(exports, "reflectionEquals", ({ enumerable: true, get: function () { return reflection_equals_1.reflectionEquals; } }));
 var reflection_binary_reader_1 = __nccwpck_require__(468);
 Object.defineProperty(exports, "ReflectionBinaryReader", ({ enumerable: true, get: function () { return reflection_binary_reader_1.ReflectionBinaryReader; } }));
@@ -4571,9 +4571,9 @@ var reflection_binary_writer_1 = __nccwpck_require__(211);
 Object.defineProperty(exports, "ReflectionBinaryWriter", ({ enumerable: true, get: function () { return reflection_binary_writer_1.ReflectionBinaryWriter; } }));
 var reflection_json_reader_1 = __nccwpck_require__(394);
 Object.defineProperty(exports, "ReflectionJsonReader", ({ enumerable: true, get: function () { return reflection_json_reader_1.ReflectionJsonReader; } }));
-var reflection_json_writer_1 = __nccwpck_require__(104);
+var reflection_json_writer_1 = __nccwpck_require__(103);
 Object.defineProperty(exports, "ReflectionJsonWriter", ({ enumerable: true, get: function () { return reflection_json_writer_1.ReflectionJsonWriter; } }));
-var reflection_contains_message_type_1 = __nccwpck_require__(56);
+var reflection_contains_message_type_1 = __nccwpck_require__(55);
 Object.defineProperty(exports, "containsMessageType", ({ enumerable: true, get: function () { return reflection_contains_message_type_1.containsMessageType; } }));
 // Oneof helpers
 var oneof_1 = __nccwpck_require__(215);
@@ -4592,7 +4592,7 @@ Object.defineProperty(exports, "isEnumObject", ({ enumerable: true, get: functio
 var lower_camel_case_1 = __nccwpck_require__(522);
 Object.defineProperty(exports, "lowerCamelCase", ({ enumerable: true, get: function () { return lower_camel_case_1.lowerCamelCase; } }));
 // assertion functions are exported for plugin, may also be useful to user
-var assert_1 = __nccwpck_require__(560);
+var assert_1 = __nccwpck_require__(559);
 Object.defineProperty(exports, "assert", ({ enumerable: true, get: function () { return assert_1.assert; } }));
 Object.defineProperty(exports, "assertNever", ({ enumerable: true, get: function () { return assert_1.assertNever; } }));
 Object.defineProperty(exports, "assertInt32", ({ enumerable: true, get: function () { return assert_1.assertInt32; } }));
@@ -4627,7 +4627,7 @@ __export(pipelineRequest_exports, {
   createPipelineRequest: () => createPipelineRequest
 });
 module.exports = __toCommonJS(pipelineRequest_exports);
-var import_ts_http_runtime = __nccwpck_require__(103);
+var import_ts_http_runtime = __nccwpck_require__(102);
 function createPipelineRequest(options) {
   return (0, import_ts_http_runtime.createPipelineRequest)(options);
 }
@@ -4766,15 +4766,15 @@ const {
   createDeferredPromise,
   fullyReadBody
 } = __nccwpck_require__(597)
-const { FormData } = __nccwpck_require__(234)
+const { FormData } = __nccwpck_require__(236)
 const { kState } = __nccwpck_require__(18)
 const { webidl } = __nccwpck_require__(525)
 const { DOMException, structuredClone } = __nccwpck_require__(33)
-const { Blob, File: NativeFile } = __nccwpck_require__(137)
+const { Blob, File: NativeFile } = __nccwpck_require__(136)
 const { kBodyUsed } = __nccwpck_require__(221)
 const assert = __nccwpck_require__(607)
 const { isErrored } = __nccwpck_require__(79)
-const { isUint8Array, isArrayBuffer } = __nccwpck_require__(225)
+const { isUint8Array, isArrayBuffer } = __nccwpck_require__(226)
 const { File: UndiciFile } = __nccwpck_require__(418)
 const { parseMIMEType, serializeAMimeType } = __nccwpck_require__(28)
 
@@ -5375,7 +5375,7 @@ module.exports = {
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 const assert = __nccwpck_require__(607)
-const { atob } = __nccwpck_require__(137)
+const { atob } = __nccwpck_require__(136)
 const { isomorphicDecode } = __nccwpck_require__(597)
 
 const encoder = new TextEncoder()
@@ -6019,10 +6019,10 @@ module.exports = {
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AppendBlobImpl = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreClient = tslib_1.__importStar(__nccwpck_require__(505));
 const Mappers = tslib_1.__importStar(__nccwpck_require__(205));
-const Parameters = tslib_1.__importStar(__nccwpck_require__(73));
+const Parameters = tslib_1.__importStar(__nccwpck_require__(72));
 /** Class containing AppendBlob operations. */
 class AppendBlobImpl {
     client;
@@ -6356,7 +6356,7 @@ __export(systemErrorRetryPolicy_exports, {
 module.exports = __toCommonJS(systemErrorRetryPolicy_exports);
 var import_exponentialRetryStrategy = __nccwpck_require__(453);
 var import_retryPolicy = __nccwpck_require__(19);
-var import_constants = __nccwpck_require__(54);
+var import_constants = __nccwpck_require__(53);
 const systemErrorRetryPolicyName = "systemErrorRetryPolicy";
 function systemErrorRetryPolicy(options = {}) {
   return {
@@ -6590,8 +6590,8 @@ module.exports = {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.tracingClient = void 0;
-const core_tracing_1 = __nccwpck_require__(93);
-const constants_js_1 = __nccwpck_require__(170);
+const core_tracing_1 = __nccwpck_require__(92);
+const constants_js_1 = __nccwpck_require__(169);
 /**
  * Creates a span using the global tracer.
  * @internal
@@ -6715,13 +6715,13 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.saveCache = exports.reserveCache = exports.downloadCache = exports.getCacheEntry = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const http_client_1 = __nccwpck_require__(329);
 const auth_1 = __nccwpck_require__(30);
 const fs = __importStar(__nccwpck_require__(612));
-const url_1 = __nccwpck_require__(98);
+const url_1 = __nccwpck_require__(97);
 const utils = __importStar(__nccwpck_require__(85));
-const uploadUtils_1 = __nccwpck_require__(185);
+const uploadUtils_1 = __nccwpck_require__(184);
 const downloadUtils_1 = __nccwpck_require__(5);
 const options_1 = __nccwpck_require__(307);
 const requestUtils_1 = __nccwpck_require__(302);
@@ -7180,9 +7180,9 @@ __export(proxyPolicy_exports, {
   proxyPolicyName: () => proxyPolicyName
 });
 module.exports = __toCommonJS(proxyPolicy_exports);
-var import_https_proxy_agent = __nccwpck_require__(153);
-var import_http_proxy_agent = __nccwpck_require__(257);
-var import_log = __nccwpck_require__(174);
+var import_https_proxy_agent = __nccwpck_require__(152);
+var import_http_proxy_agent = __nccwpck_require__(259);
+var import_log = __nccwpck_require__(173);
 const HTTPS_PROXY = "HTTPS_PROXY";
 const HTTP_PROXY = "HTTP_PROXY";
 const ALL_PROXY = "ALL_PROXY";
@@ -7375,12 +7375,12 @@ const {
 } = __nccwpck_require__(33)
 const { kState, kHeaders, kGuard, kRealm } = __nccwpck_require__(18)
 const { webidl } = __nccwpck_require__(525)
-const { FormData } = __nccwpck_require__(234)
-const { getGlobalOrigin } = __nccwpck_require__(162)
+const { FormData } = __nccwpck_require__(236)
+const { getGlobalOrigin } = __nccwpck_require__(161)
 const { URLSerializer } = __nccwpck_require__(28)
 const { kHeadersList, kConstruct } = __nccwpck_require__(221)
 const assert = __nccwpck_require__(607)
-const { types } = __nccwpck_require__(142)
+const { types } = __nccwpck_require__(141)
 
 const ReadableStream = globalThis.ReadableStream || (__nccwpck_require__(298).ReadableStream)
 const textEncoder = new TextEncoder('utf-8')
@@ -7929,2772 +7929,6 @@ module.exports = {
 /***/ }),
 
 /***/ 45:
-/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
-
-"use strict";
-
-// setup-soldr entry point. Owned by Agent 2.
-//
-// Replaces the composite action's main-phase steps with a single JS
-// orchestrator. Calls the helpers in src/lib/* in the same order the
-// composite's steps fire.
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.shouldSkipCargoRegistryExtractionError = shouldSkipCargoRegistryExtractionError;
-exports.resolveRuntimeCacheFlags = resolveRuntimeCacheFlags;
-exports.run = run;
-const fs = __importStar(__nccwpck_require__(288));
-const os = __importStar(__nccwpck_require__(437));
-const path = __importStar(__nccwpck_require__(587));
-const node_child_process_1 = __nccwpck_require__(223);
-const core = __importStar(__nccwpck_require__(531));
-const s3_cache_js_1 = __nccwpck_require__(87);
-const cache = __importStar(__nccwpck_require__(243));
-const persistent_root_js_1 = __nccwpck_require__(519);
-const cache_ledger_js_1 = __nccwpck_require__(608);
-const exec = __importStar(__nccwpck_require__(21));
-const log_utils_js_1 = __nccwpck_require__(293);
-const ancestor_cache_js_1 = __nccwpck_require__(369);
-const ancestor_cache_telemetry_js_1 = __nccwpck_require__(131);
-const ancestor_cache_github_js_1 = __nccwpck_require__(573);
-const cache_keys_js_1 = __nccwpck_require__(236);
-const resolve_setup_js_1 = __nccwpck_require__(423);
-const bootstrap_soldr_js_1 = __nccwpck_require__(149);
-const local_profile_js_1 = __nccwpck_require__(308);
-const zstd_level_js_1 = __nccwpck_require__(356);
-const ci_debuginfo_js_1 = __nccwpck_require__(615);
-const phase_timing_js_1 = __nccwpck_require__(596);
-const ensure_rust_toolchain_js_1 = __nccwpck_require__(540);
-const scope_lower_js_1 = __nccwpck_require__(412);
-const forge_node_cache_js_1 = __nccwpck_require__(224);
-const ensure_soldr_js_1 = __nccwpck_require__(256);
-const download_mirror_js_1 = __nccwpck_require__(441);
-const optional_attempt_js_1 = __nccwpck_require__(364);
-const verdict_setup_js_1 = __nccwpck_require__(271);
-const verify_soldr_js_1 = __nccwpck_require__(617);
-const prepare_dylint_js_1 = __nccwpck_require__(372);
-const install_passthrough_js_1 = __nccwpck_require__(592);
-const normalize_source_mtime_js_1 = __nccwpck_require__(91);
-const detect_shared_target_warning_js_1 = __nccwpck_require__(337);
-const ensure_shims_js_1 = __nccwpck_require__(416);
-const extract_cache_js_1 = __nccwpck_require__(399);
-const zccache_seed_js_1 = __nccwpck_require__(429);
-const cache_compress_js_1 = __nccwpck_require__(47);
-const cargo_registry_archive_js_1 = __nccwpck_require__(127);
-const cache_miss_diagnostic_js_1 = __nccwpck_require__(370);
-const catalogue_cache_js_1 = __nccwpck_require__(238);
-const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(584);
-const seed_isolated_cache_js_1 = __nccwpck_require__(255);
-const syslib_tool_cache_js_1 = __nccwpck_require__(545);
-const bundle_tool_cache_js_1 = __nccwpck_require__(160);
-const rustup_tool_cache_js_1 = __nccwpck_require__(280);
-const stats_collector_js_1 = __nccwpck_require__(501);
-const toolchain_snapshot_js_1 = __nccwpck_require__(530);
-const solo_toolchain_cache_js_1 = __nccwpck_require__(4);
-const solo_poison_js_1 = __nccwpck_require__(527);
-const cook_cache_js_1 = __nccwpck_require__(180);
-const soldr_mini_cache_js_1 = __nccwpck_require__(303);
-const diagnostics_js_1 = __nccwpck_require__(538);
-const fleet_cache_js_1 = __nccwpck_require__(154);
-const fleet_restore_hook_js_1 = __nccwpck_require__(78);
-const build_cache_tiers_js_1 = __nccwpck_require__(586);
-const snapshot_remote_js_1 = __nccwpck_require__(411);
-const shim_bypass_check_js_1 = __nccwpck_require__(183);
-const blessed_cross_prepare_js_1 = __nccwpck_require__(114);
-const target_lifecycle_js_1 = __nccwpck_require__(279);
-const source_mtime_snapshot_js_1 = __nccwpck_require__(249);
-const yank_audit_js_1 = __nccwpck_require__(240);
-/**
- * Map (hit, matchedKey) → workflow-visible restore-status string.
- * Mirrors post.ts's `RestoreStatus` so both phases emit the same vocabulary
- * for the `<layer>-cache-restore-status` outputs declared in action.yml.
- */
-function deriveRestoreStatus(hit, matchedKey) {
-    if (hit)
-        return "exact-hit";
-    if (matchedKey.trim())
-        return "restore-key-hit";
-    return "miss";
-}
-function shouldSkipCargoRegistryExtractionError(err, format, onFailure) {
-    if (format !== "legacy-v1" || onFailure?.trim().toLowerCase() !== "skip")
-        return false;
-    const code = err?.code;
-    return code === "EAUTHFAIL" || code === "EENCNOKEY";
-}
-function writeCacheKeysManifest(result, runnerTemp, log) {
-    if (!runnerTemp)
-        return;
-    const keys = [
-        result.setupCache.key,
-        result.buildCache.key,
-        result.targetCache.key,
-        result.cargoRegistryCache.key,
-    ].filter((k) => Boolean(k));
-    if (keys.length === 0)
-        return;
-    const outPath = path.join(runnerTemp, "setup-soldr-cache-keys.txt");
-    try {
-        fs.writeFileSync(outPath, keys.join("\n") + "\n", "utf8");
-        log(`cache-keys manifest written to ${outPath} (${keys.length} keys)`);
-    }
-    catch (err) {
-        log(`cache-keys manifest write failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-}
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
-const FALSY = new Set(["0", "false", "no", "off"]);
-function isTruthy(value) {
-    return TRUTHY.has(((value ?? "").trim().toLowerCase()));
-}
-function isFalsy(value) {
-    return FALSY.has(((value ?? "").trim().toLowerCase()));
-}
-function resolveRuntimeCacheFlags(cacheInput, plannedBuildEnabled, miniInput, soloInput) {
-    const setup = !isFalsy(cacheInput.trim() || "true");
-    return {
-        setup,
-        build: setup && plannedBuildEnabled,
-        mini: setup && !isFalsy(miniInput.trim() || "true"),
-        solo: setup && isTruthy(soloInput),
-    };
-}
-function fileExists(p) {
-    try {
-        return fs.statSync(p).isFile();
-    }
-    catch {
-        return false;
-    }
-}
-async function queryTargetPlan(soldrPath, target, log) {
-    const output = await exec.getExecOutput(soldrPath, ["env", "--target", target, "--json"], {
-        silent: true,
-        ignoreReturnCode: true,
-    });
-    if (output.exitCode !== 0) {
-        log(`target-plan: soldr env failed with exit ${output.exitCode}`);
-        return null;
-    }
-    const line = output.stdout.split(/\r?\n/).map((value) => value.trim()).filter(Boolean).at(-1);
-    if (!line)
-        return null;
-    try {
-        return JSON.parse(line);
-    }
-    catch {
-        log("target-plan: soldr env returned non-JSON output");
-        return null;
-    }
-}
-function publishTargetContract(result, contract, logger) {
-    const target = result.blessedPrepareCache.target;
-    if (!target)
-        return;
-    if (!contract.cacheIdentity)
-        throw new Error(`Soldr target plan for ${target} has no cache identity`);
-    (0, target_lifecycle_js_1.assertTargetOperationSupported)(contract, "prepare");
-    result.targetContract = contract;
-    const mergedEnvironment = (0, target_lifecycle_js_1.mergeTargetEnvironment)(process.env, contract.environment);
-    for (const key of Object.keys(contract.environment)) {
-        core.exportVariable(key, mergedEnvironment[key] ?? contract.environment[key]);
-    }
-    const outputs = (0, target_lifecycle_js_1.buildTargetOperationOutputs)(result.workspace, contract);
-    core.setOutput("target-plan-json", JSON.stringify(contract));
-    core.setOutput("target-capabilities-json", JSON.stringify({
-        schemaVersion: contract.schemaVersion,
-        canonicalTarget: contract.canonicalTarget,
-        cacheIdentity: contract.cacheIdentity,
-        supportedOperations: contract.supportedOperations,
-        toolchain: contract.toolchain,
-        platform: contract.platform,
-    }));
-    core.setOutput("target-env-json", JSON.stringify(contract.environment));
-    core.setOutput("target-cache-identity", contract.cacheIdentity);
-    core.setOutput("target-artifact-dir", outputs.artifactDirectory);
-    core.setOutput("target-build-hook", outputs.build);
-    core.setOutput("target-clippy-hook", outputs.clippy);
-    core.setOutput("target-test-hook", outputs.testNoRun);
-    core.setOutput("target-wheel-hook", outputs.pep517Wheel);
-    core.setOutput("target-sdist-hook", outputs.pep517Sdist);
-    core.saveState("targetPlanJson", JSON.stringify(contract));
-    logger.log(`target-plan: canonical=${contract.canonicalTarget} cache=${contract.cacheIdentity} operations=${contract.supportedOperations.join(",")}`);
-}
-function dirHasContent(p) {
-    try {
-        return fs.readdirSync(p).length > 0;
-    }
-    catch {
-        return false;
-    }
-}
-async function runGitCapture(workspace, args) {
-    let stdout = "";
-    let stderr = "";
-    const code = await exec.exec("git", ["-C", workspace, ...args], {
-        silent: true,
-        ignoreReturnCode: true,
-        listeners: {
-            stdout: (data) => { stdout += data.toString("utf8"); },
-            stderr: (data) => { stderr += data.toString("utf8"); },
-        },
-    });
-    return { code, stdout, stderr };
-}
-async function deriveParentSha(workspace, githubSha, logger) {
-    // #365: derive parent SHA so cook-cache-delta + target-cache +
-    // cargo-registry can fall back to the prior commit's saved
-    // entry. Returns "" on any error (no regression from prior
-    // behavior — caller treats "" as "no fallback").
-    //
-    // Strategy: try `git log -1 --format=%P HEAD` first. On a
-    // shallow clone (actions/checkout default fetch-depth=1) this
-    // returns empty for grafted root commits — fall back to
-    // `git cat-file -p HEAD` and parse the `parent` header lines
-    // from the raw commit object, which are preserved even when
-    // the parent commit object isn't present in the local repo.
-    // Pass 1: git log %P (works on full-depth checkouts).
-    try {
-        const { code, stdout, stderr } = await runGitCapture(workspace, [
-            "log", "-1", "--format=%P", "HEAD",
-        ]);
-        if (code === 0) {
-            const first = stdout.trim().split(/\s+/)[0] ?? "";
-            if (/^[0-9a-f]{7,40}$/i.test(first)) {
-                if (first === githubSha)
-                    return "";
-                logger.log(`parent-sha: derived ${first.slice(0, 12)} from git log (#365)`);
-                return first;
-            }
-            // empty / unparseable → fall through to cat-file
-        }
-        else {
-            logger.log(`parent-sha: git log exit=${code} stderr=${stderr.trim().slice(0, 120)}; trying cat-file`);
-        }
-    }
-    catch (err) {
-        logger.log(`parent-sha: git log threw (${err instanceof Error ? err.message : String(err)}); trying cat-file`);
-    }
-    // Pass 2: git cat-file -p HEAD (works on shallow clones — the
-    // commit object's `parent` header is preserved even when the
-    // parent commit isn't fetched).
-    try {
-        const { code, stdout, stderr } = await runGitCapture(workspace, [
-            "cat-file", "-p", "HEAD",
-        ]);
-        if (code !== 0) {
-            logger.log(`parent-sha: cat-file exit=${code} stderr=${stderr.trim().slice(0, 120)}; leaving empty`);
-            return "";
-        }
-        // Raw commit object format:
-        //   tree <sha>
-        //   parent <sha>      ← first parent (mainline)
-        //   parent <sha>      ← second parent (only for merges)
-        //   author ...
-        //   committer ...
-        //
-        //   <message>
-        for (const line of stdout.split("\n")) {
-            if (line.startsWith("parent ")) {
-                const sha = line.slice("parent ".length).trim();
-                if (/^[0-9a-f]{7,40}$/i.test(sha) && sha !== githubSha) {
-                    logger.log(`parent-sha: derived ${sha.slice(0, 12)} from cat-file (#365, shallow-safe)`);
-                    return sha;
-                }
-            }
-            if (line === "")
-                break; // header section ended
-        }
-        logger.log(`parent-sha: cat-file produced no usable parent (root commit?); leaving empty`);
-        return "";
-    }
-    catch (err) {
-        logger.log(`parent-sha: cat-file threw (${err instanceof Error ? err.message : String(err)}); leaving empty`);
-        return "";
-    }
-}
-async function buildActionContext() {
-    const env = process.env;
-    const logger = (0, log_utils_js_1.createLogger)(env);
-    const workspace = env["ACTION_WORKSPACE"]?.trim() || env["GITHUB_WORKSPACE"]?.trim() || process.cwd();
-    const runnerTemp = env["RUNNER_TEMP"]?.trim() || path.join(os.tmpdir(), "setup-soldr-runner");
-    const runnerOs = env["ACTION_OS"]?.trim() || env["RUNNER_OS"]?.trim() || process.platform;
-    const runnerArch = env["ACTION_ARCH"]?.trim() || env["RUNNER_ARCH"]?.trim() || process.arch;
-    const githubSha = env["GITHUB_SHA"]?.trim() || "";
-    const githubToken = env["GITHUB_TOKEN"]?.trim() || env["INPUT_TOKEN"]?.trim() || "";
-    // #365: parentSha enables cook-cache-delta + target-cache + cargo-
-    // registry to share entries across consecutive commits. The env
-    // override (ACTION_PARENT_SHA) lets a workflow set it explicitly;
-    // otherwise we derive it from `git log -1 --format=%P HEAD` so the
-    // fallback works out of the box for any repo with non-shallow
-    // checkout. Without this, every push-event run had the delta key
-    // mismatch the prior save (0% hit rate observed on zccache).
-    let parentSha = env["ACTION_PARENT_SHA"]?.trim() || "";
-    if (!parentSha && githubSha) {
-        parentSha = await deriveParentSha(workspace, githubSha, logger);
-    }
-    return {
-        env: { ...env },
-        workspace,
-        runnerTemp,
-        runnerOs,
-        runnerArch,
-        githubSha,
-        githubToken,
-        parentSha,
-        logger,
-    };
-}
-function actionRoot() {
-    const explicit = process.env["GITHUB_ACTION_PATH"]?.trim() || process.env["SETUP_SOLDR_ACTION_ROOT"]?.trim();
-    if (explicit)
-        return path.resolve(explicit);
-    const moduleDir = typeof __dirname === "string" ? __dirname : process.cwd();
-    return path.resolve(moduleDir, "..");
-}
-async function restoreCacheSafe(paths, key, restoreKeys, logger, opts) {
-    if (paths.length === 0 || !key) {
-        return { hit: false, matchedKey: "" };
-    }
-    // obs-rust/obs-studio#4954: the files persist on this runner. #691: a cold
-    // layer of the root (`seedLayer`) is still read once, never saved.
-    const gateLabel = opts.seedLayer ?? `actions-cache key ${key}`;
-    if ((0, persistent_root_js_1.remoteCacheBypassed)(gateLabel, (msg) => logger.log(msg), process.env, { seedFromActions: Boolean(opts.seedLayer) })) {
-        return { hit: false, matchedKey: "" };
-    }
-    try {
-        const { onMiss, ...restoreOpts } = opts;
-        const matched = await forge_node_cache_js_1.forgeNodeCache.restore({
-            ...restoreOpts, paths, key, restoreKeys, restore: cache.restoreCache, log: (message) => logger.log(message),
-        });
-        if (matched !== key && onMiss)
-            await onMiss(matched ?? "");
-        return { hit: matched === key, matchedKey: matched ?? "" };
-    }
-    catch (err) {
-        logger.log(`cache restore failed for key ${key}: ${err instanceof Error ? err.message : String(err)}`);
-        return { hit: false, matchedKey: "" };
-    }
-}
-async function run() {
-    const ctx = await buildActionContext();
-    const logger = ctx.logger;
-    const optionalBudget = new optional_attempt_js_1.OptionalAttemptBudget();
-    await (0, phase_timing_js_1.markPhase)("action");
-    // ---- resolve ----
-    await (0, phase_timing_js_1.markPhase)("resolve");
-    const inputs = (0, resolve_setup_js_1.readRawInputs)(process.env);
-    // ---- download mirror (forge-ci/setup-soldr#717) ----
-    // Validated here (a public http mirror fails the run), then exported so the
-    // downloads below, later steps and soldr itself all see the same value.
-    const downloadMirror = (0, download_mirror_js_1.resolveDownloadMirror)(inputs.downloadMirror, process.env);
-    if (downloadMirror) {
-        core.exportVariable(download_mirror_js_1.MIRROR_ENV, downloadMirror);
-        logger.log(`${download_mirror_js_1.MIRROR_ENV}: release-asset downloads go through ${downloadMirror}`);
-    }
-    // ---- persistent root (obs-rust/obs-studio#4954) ----
-    // Resolved before resolveSetup so every state root lands under it, and the
-    // session is open (crash recovery done) before anything reads the root.
-    const persistent = (0, persistent_root_js_1.preparePersistentRoot)({
-        input: inputs.persistentRoot,
-        scope: (0, scope_lower_js_1.resolveScope)(inputs.scope, process.env),
-        env: process.env,
-        dryRun: TRUTHY.has((process.env["SETUP_SOLDR_DRY_RUN"] ?? "").trim().toLowerCase()),
-        log: (msg) => logger.log(msg),
-        warn: (msg) => logger.warning(msg),
-    });
-    inputs.persistentRoot = persistent.root ?? "off";
-    if (persistent.root) {
-        // The gates in every cache layer, the cook action and the post step read it.
-        core.exportVariable(persistent_root_js_1.PERSISTENT_ROOT_ENV, persistent.root);
-    }
-    else {
-        delete process.env[persistent_root_js_1.PERSISTENT_ROOT_ENV];
-    }
-    core.setOutput("persistent-root", persistent.root ?? "");
-    forge_node_cache_js_1.forgeNodeCache.captureMounts(ctx.env);
-    const nodeCacheRoot = (0, ensure_soldr_js_1.forgeNodeCacheRoot)(ctx.env);
-    if ((0, resolve_setup_js_1.setupEnabled)(inputs.enable)) {
-        const sharedTrees = (0, extract_cache_js_1.sharedExtractCachePath)(ctx.env);
-        if (sharedTrees) {
-            const readOnly = new Set((ctx.env[scope_lower_js_1.READONLY_PATHS_ENV] ?? "").split(path.delimiter).map((entry) => entry.trim()).filter(Boolean));
-            readOnly.add(path.resolve(sharedTrees));
-            const paths = [...readOnly].join(path.delimiter);
-            ctx.env[scope_lower_js_1.READONLY_PATHS_ENV] = paths;
-            core.exportVariable(scope_lower_js_1.READONLY_PATHS_ENV, paths);
-        }
-        let bootstrap;
-        ctx.getBootstrapSoldr = () => {
-            const toolCache = nodeCacheRoot ??
-                (persistent.root ? path.join(persistent.root, "bootstrap-cache") : undefined) ??
-                (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
-            bootstrap ??= (0, bootstrap_soldr_js_1.ensureBootstrap)(ctx.runnerTemp, (0, bootstrap_soldr_js_1.bootstrapAssetFor)(process.platform, process.arch, (0, solo_toolchain_cache_js_1.detectLibc)()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim(), ctx.env, optionalBudget);
-            return bootstrap;
-        };
-    }
-    // zstd-level: fast compression on self-hosted runners, exported so later
-    // steps' zstd/tar and soldr writers follow it. Resolved before resolveSetup,
-    // whose layer levels read the exported value.
-    {
-        const zstd = (0, zstd_level_js_1.resolveZstdLevel)(inputs.zstdLevel, process.env);
-        for (const note of zstd.ignored)
-            logger.warning(`zstd-level: ${note}`);
-        for (const [name, value] of Object.entries((0, zstd_level_js_1.zstdLevelExports)(zstd)))
-            core.exportVariable(name, value);
-        const line = zstd.level === null
-            ? `zstd-level: ${zstd.reason} (source ${zstd.source}); nothing exported`
-            : `zstd-level: ${zstd.level} (source ${zstd.source}: ${zstd.reason}); exported ZSTD_CLEVEL, ZSTD_NBTHREADS=0, SOLDR_ZSTD_LEVEL`;
-        logger.log(line);
-        core.setOutput("zstd-level", zstd.level === null ? "" : String(zstd.level));
-        try {
-            if (process.env["GITHUB_STEP_SUMMARY"])
-                await core.summary.addRaw(`${line}\n`, true).write();
-        }
-        catch {
-            /* the summary is diagnostics only */
-        }
-    }
-    // ci-debuginfo (forge-ci/gh-runner#1459): lean cargo output on forge dyn
-    // runners; only unset variables are exported.
-    {
-        const lean = (0, ci_debuginfo_js_1.resolveCiDebuginfo)(inputs.ciDebuginfo, process.env);
-        for (const note of lean.ignored)
-            logger.warning(`ci-debuginfo: ${note}`);
-        for (const [name, value] of Object.entries(lean.exports))
-            core.exportVariable(name, value);
-        const exported = Object.entries(lean.exports).map(([k, v]) => `${k}=${v}`);
-        logger.log(`ci-debuginfo: ${[...lean.notes, ...(exported.length ? [`exported ${exported.join(" ")}`] : [])].join("; ")}`);
-    }
-    const result = await (0, resolve_setup_js_1.resolveSetup)(ctx, inputs);
-    await (0, resolve_setup_js_1.applyResolveResult)(result);
-    await (0, phase_timing_js_1.finishPhase)("resolve");
-    // zackees/ci.yml#227: ACT=true selects the local-runner cache profile
-    // (no payload cap, fast zstd). One line so users can see which applied.
-    {
-        const localRunner = (0, local_profile_js_1.isLocalRunner)(process.env);
-        logger.log((0, local_profile_js_1.describeCacheProfile)(localRunner, {
-            payloadMaxBytes: (0, local_profile_js_1.resolveCacheProfileInput)("cache-payload-max-bytes", inputs.cachePayloadMaxBytes, localRunner),
-            zstdLevels: {
-                target: result.targetCacheCompressLevel,
-                toolchain: (0, local_profile_js_1.resolveCacheProfileInput)("solo-toolchain-cache-level", inputs.soloToolchainCacheLevel, localRunner),
-                cook: (0, local_profile_js_1.cacheProfileDefault)("cook-base-zstd-level", localRunner || Boolean(persistent.root)),
-            },
-        }));
-    }
-    // Always emit the cache-keys manifest right after resolve so workflow
-    // steps that run between main and post (e.g. actions/upload-artifact)
-    // can read it. The four keys are fully determined by resolveSetup and
-    // never change later in the run.
-    writeCacheKeysManifest(result, ctx.runnerTemp, (msg) => logger.log(msg));
-    const logging = (0, diagnostics_js_1.loggingEnabled)(inputs.logging);
-    if (logging) {
-        (0, diagnostics_js_1.dumpDiagnostics)({
-            phase: "main",
-            env: process.env,
-            rawInputs: inputs,
-            result,
-            logger,
-            stepSummaryPath: process.env["GITHUB_STEP_SUMMARY"]?.trim() || undefined,
-        });
-    }
-    const dryRun = TRUTHY.has((process.env["SETUP_SOLDR_DRY_RUN"] ?? "").trim().toLowerCase());
-    if (dryRun) {
-        logger.log("DRY RUN: setup-soldr dry run — skipping cache, install, and verify");
-        await (0, phase_timing_js_1.finishPhase)("action");
-        return;
-    }
-    // Persist resolve state for the post-job step.
-    core.saveState("resolveResult", JSON.stringify(result));
-    core.saveState("persistentRoot", persistent.root ?? "");
-    core.saveState("persistentMainComplete", "false");
-    core.saveState("buildCacheMode", result.buildCache.mode);
-    // Ledger probes: what the persistent root held before this job touched it.
-    const ledgerDirs = {
-        soldr: path.dirname(result.soldrPath),
-        "rust-toolchain": path.join(result.rustupHome, "toolchains"),
-        "cargo-home": path.join(result.cargoHome, "registry"),
-        zccache: result.buildCache.path,
-    };
-    const ledgerBefore = persistent.root
-        ? Object.fromEntries(Object.entries(ledgerDirs).map(([k, d]) => [k, (0, cache_ledger_js_1.probeDirEntries)(d)]))
-        : null;
-    // #691: ledger layers a cold root filled read-only from the Actions cache.
-    const seededLayers = new Set();
-    const buildSeedLayer = result.persistentRoot && result.buildCache.seedFromActions ? "build-cache" : undefined;
-    const registrySeedLayer = result.persistentRoot && result.cargoRegistryCache.seedFromActions ? "cargo-registry" : undefined;
-    let toolchainPhaseMs = null;
-    let installPhaseMs = null;
-    core.saveState("logging", logging ? "true" : "false");
-    core.saveState("preserveSourceMtimes", isTruthy(inputs.preserveSourceMtimes) ? "true" : "false");
-    const statsMode = result.stats;
-    const debugMode = result.debugMode;
-    const debugLog = debugMode ? (msg) => logger.log(msg) : () => undefined;
-    const statsCollector = new stats_collector_js_1.StatsCollector();
-    const dependencyCacheMatchedKeys = [];
-    // ---- source-mtime-normalize ----
-    if (isTruthy(inputs.sourceMtimeNormalize)) {
-        await (0, normalize_source_mtime_js_1.normalizeSourceMtime)({ workspace: ctx.workspace, enabled: true });
-    }
-    const cacheFlags = resolveRuntimeCacheFlags(inputs.cache, result.buildCache.enabled, inputs.soldrMiniCache, inputs.soloToolchainCache);
-    const cacheEnabled = cacheFlags.setup;
-    const buildCacheEnabled = cacheFlags.build;
-    core.saveState("cacheUmbrellaEnabled", cacheEnabled ? "true" : "false");
-    core.saveState("setupCacheEnabled", cacheEnabled && result.setupCache.paths.length > 0 ? "true" : "false");
-    core.saveState("setupCacheExactHit", "false");
-    core.saveState("setupCacheMatchedKey", "");
-    // setup-soldr#796 item 1: catalogue binaries get a layer that saves. The
-    // shared tools dir is exported now, before anything runs soldr.
-    const catalogueCacheEnabled = cacheEnabled && result.enabled && !result.persistentRoot;
-    const sharedTools = (0, catalogue_cache_js_1.resolveSharedToolsDir)(process.env, result.soldrRoot);
-    if (catalogueCacheEnabled && sharedTools.exportValue) {
-        core.exportVariable(catalogue_cache_js_1.SHARED_TOOLS_ENV, sharedTools.exportValue);
-        process.env[catalogue_cache_js_1.SHARED_TOOLS_ENV] = sharedTools.exportValue;
-    }
-    core.saveState("catalogueCacheEnabled", "false");
-    core.saveState("targetCacheEnabled", result.targetCache.enabled ? "true" : "false");
-    core.saveState("targetCacheExactHit", "false");
-    core.saveState("targetCacheMatchedKey", "");
-    core.saveState("buildCacheEnabled", buildCacheEnabled ? "true" : "false");
-    core.saveState("buildCacheExactHit", "false");
-    core.saveState("buildCacheMatchedKey", "");
-    core.saveState("cargoRegistryCacheEnabled", result.cargoRegistryCache.enabled ? "true" : "false");
-    core.saveState("cargoRegistryCacheExactHit", "false");
-    core.saveState("cargoRegistryCacheMatchedKey", "");
-    core.saveState("dylintCacheEnabled", result.dylintCache.enabled ? "true" : "false");
-    core.saveState("dylintCacheExactHit", "false");
-    core.saveState("dylintCacheMatchedKey", "");
-    core.saveState("dylintOutputCacheEnabled", result.dylintCache.outputCacheEnabled ? "true" : "false");
-    core.saveState("dylintOutputCacheExactHit", "false");
-    core.saveState("dylintOutputCacheMatchedKey", "");
-    core.saveState("blessedPrepareCacheEnabled", result.blessedPrepareCache.enabled ? "true" : "false");
-    core.saveState("blessedPrepareCacheExactHit", "false");
-    core.saveState("blessedPrepareCacheMatchedKey", "");
-    core.saveState("blessedPrepareComplete", "false");
-    // Plan soldr-mini-cache restore now, but perform the extract inside the
-    // install phase. Restoring this layer in the background can rewrite the
-    // install dir while later phases spawn PATH tools, which surfaced as Linux
-    // ETXTBSY on the warm demo after soldr-cook started invoking soldr earlier.
-    const miniEnabled = cacheFlags.mini;
-    const miniInstallDir = path.dirname(result.soldrPath);
-    const miniArchive = `${miniInstallDir}.tar.zst`;
-    let miniHit = false;
-    let miniKey = "";
-    let miniSkipReason = "";
-    let miniRestoreEligible = false;
-    if (miniEnabled) {
-        const eligibility = (0, soldr_mini_cache_js_1.isEligibleForMiniCache)({
-            hasRef: Boolean(result.soldrRef.trim()),
-            ...(result.soldrOverride
-                ? { override: { sha256: result.soldrOverride.sha256, localPath: result.soldrOverride.localPath } }
-                : {}),
-            enable: result.enabled,
-            resolvedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
-        });
-        if (eligibility.eligible) {
-            const version = result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim();
-            miniKey = (0, soldr_mini_cache_js_1.buildMiniCacheKey)({
-                runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
-                runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
-                libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
-                soldrVersion: version,
-                // #796: an override's bytes are named by its pinned digest.
-                ...(result.soldrOverride ? { sha256: result.soldrOverride.sha256 } : {}),
-            });
-            miniRestoreEligible = true;
-            logger.log(`soldr-mini-cache: key=${miniKey} installDir=${miniInstallDir}`);
-        }
-        else {
-            miniSkipReason = eligibility.reason;
-        }
-    }
-    // The install runs once: in the install phase, or earlier when the
-    // verdict preflight needs soldr before the restores (setup-soldr#594).
-    let soldrInstalled = false;
-    const installSoldr = async () => {
-        if (soldrInstalled)
-            return;
-        soldrInstalled = true;
-        const verifiedNodeInstall = result.enabled && Boolean((0, forge_node_cache_js_1.forgeNodeMount)("SOLDR_CACHE_DIR", ctx.env));
-        const ensure = () => (0, ensure_soldr_js_1.ensureSoldr)({
-            resolveResult: result, githubToken: ctx.githubToken,
-            getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "", budget: optionalBudget,
-        });
-        if (verifiedNodeInstall)
-            await ensure();
-        if (miniRestoreEligible) {
-            // Existing Forge installs verify release checksums. Keep the restored
-            // miniature out of the installed bin directory until that check runs.
-            const restoreDir = verifiedNodeInstall
-                ? path.join(ctx.runnerTemp, "setup-soldr-mini-node", path.basename(miniInstallDir))
-                : miniInstallDir;
-            const miniT0 = Date.now();
-            const restore = await (0, soldr_mini_cache_js_1.restoreMiniCache)({
-                exactKey: miniKey,
-                installDir: restoreDir,
-                archivePath: miniArchive,
-                longWindow: 27,
-                debug: debugMode,
-                log: (msg) => logger.log(msg),
-                warn: (msg) => logger.warning(msg),
-                binaryPath: path.join(restoreDir, path.basename(result.soldrPath)),
-                ...(verifiedNodeInstall ? {
-                    liveReady: () => true,
-                    verifyBinary: async (restoredPath) => {
-                        try {
-                            return fs.readFileSync(restoredPath).equals(fs.readFileSync(result.soldrPath));
-                        }
-                        catch {
-                            return false;
-                        }
-                    },
-                } : {}),
-                expectedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
-            });
-            if (!restore.hit && restore.archiveBytes > 0)
-                forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
-            miniHit = restore.hit;
-            statsCollector.record({
-                label: "soldr-mini-cache",
-                operation: "restore",
-                hit: restore.hit,
-                key: miniKey,
-                matchedKey: restore.matchedKey,
-                restoreKeys: [],
-                archiveBytes: restore.archiveBytes || null,
-                inflatedBytes: null,
-                fileCount: null,
-                durationMs: Date.now() - miniT0,
-                timestamp: new Date().toISOString(),
-            });
-        }
-        else if (miniSkipReason) {
-            logger.log(`soldr-mini-cache: skipped — ${miniSkipReason}`);
-        }
-        else if (!miniEnabled) {
-            logger.log("soldr-mini-cache: disabled via soldr-mini-cache=false");
-        }
-        core.saveState("soldrMiniEnabled", miniEnabled ? "true" : "false");
-        core.saveState("soldrMiniExactKey", miniKey);
-        core.saveState("soldrMiniHit", miniHit ? "true" : "false");
-        core.saveState("soldrMiniInstallDir", miniInstallDir);
-        core.saveState("soldrMiniArchive", miniArchive);
-        if (result.enabled) {
-            // On mini-cache hit, ensureSoldr's installedVersion() check sees the
-            // restored binary at the expected path with the expected version and
-            // short-circuits — no GH fetch.
-            if (!verifiedNodeInstall)
-                await ensure();
-        }
-        else {
-            (0, install_passthrough_js_1.installPassthrough)({
-                soldrPath: result.soldrPath,
-                isWindows: process.platform === "win32",
-                log: (msg) => logger.log(msg),
-            });
-            logger.warning("setup-soldr: enable=false — installed a passthrough stub at " +
-                `${result.soldrPath}. \`soldr <tool> <args>\` will run \`<tool> <args>\` ` +
-                "verbatim, and soldr-aware caching/observability is disabled.");
-        }
-        const source = !result.enabled ? "passthrough"
-            : result.soldrSourcePath || result.soldrRef ? "source build"
-                : result.soldrOverride ? result.soldrOverride.source ?? "operator override"
-                    : "release";
-        const line = `Soldr install source: ${source}`;
-        logger.log(line);
-        if (process.env["GITHUB_STEP_SUMMARY"]) {
-            try {
-                await core.summary.addRaw(line, true).write();
-            }
-            catch (error) {
-                logger.warning(`setup-soldr: could not write the install source to the job summary: ${String(error)}`);
-            }
-        }
-    };
-    // ---- verdict preflight (setup-soldr#593/#594, soldr#3894) ----
-    await (0, phase_timing_js_1.markPhase)("verdict-preflight");
-    const verdict = await (0, verdict_setup_js_1.verdictPreflight)({
-        mode: (0, verdict_setup_js_1.parseVerdictsInput)(inputs.verdicts),
-        enabled: result.enabled && cacheEnabled,
-        shimsEnabled: result.shimsEnabled,
-        workspace: result.workspace,
-        soldrPath: result.soldrPath,
-        runnerTemp: ctx.runnerTemp,
-        installSoldr,
-        log: (msg) => logger.log(msg),
-    });
-    await (0, phase_timing_js_1.finishPhase)("verdict-preflight");
-    if (verdict.lazy) {
-        await (0, verdict_setup_js_1.finishLazySetup)({ result, logger });
-        core.saveState("persistentMainComplete", "true");
-        await (0, phase_timing_js_1.finishPhase)("action");
-        return;
-    }
-    // ---- Git-DAG snapshot remote restore (forge-ci/soldr#4708/#4717/#4259) ----
-    // Forge-ci-first: auto-discovers FORGE_SNAPSHOT_REMOTE / FORGE_SNAPSHOT_DIR
-    // on forge-ci nodes (FORGE_CACHE_MODE=node), stays inert on hosted runners
-    // unless explicitly configured. A hit hydrates the embedded compiler store
-    // and short-circuits legacy build-cache archive restores below; misses and
-    // unreachable remotes degrade cleanly without failing the job.
-    const snapshotConfig = (0, snapshot_remote_js_1.resolveSnapshotRemoteConfig)({
-        snapshotRemote: inputs.snapshotRemote,
-        snapshotRestore: inputs.snapshotRestore,
-        snapshotCapture: inputs.snapshotCapture,
-        cacheEnabled,
-        soldrEnabled: result.enabled,
-        env: process.env,
-        warn: (m) => core.warning(m),
-    });
-    let snapshotRestore = null;
-    core.setOutput("snapshot-remote", snapshotConfig.redactedUrl);
-    core.setOutput("snapshot-restore-status", snapshotConfig.restoreEnabled ? "skipped" : "disabled");
-    core.setOutput("snapshot-restore-hit", "false");
-    core.setOutput("snapshot-restore-key", "");
-    core.setOutput("snapshot-restore-json", JSON.stringify({
-        status: snapshotConfig.restoreEnabled ? "skipped" : "disabled",
-        hit: false,
-        remoteUrl: snapshotConfig.redactedUrl,
-        reason: snapshotConfig.disabledReason,
-        shortCircuitedBuildCache: false,
-    }));
-    if (snapshotConfig.restoreEnabled) {
-        await (0, phase_timing_js_1.markPhase)("snapshot-restore");
-        await installSoldr();
-        const snapT0 = Date.now();
-        snapshotRestore = await (0, snapshot_remote_js_1.runSnapshotRemoteRestore)({
-            budget: optionalBudget,
-            soldrPath: result.soldrPath,
-            remoteUrl: snapshotConfig.remoteUrl,
-            workspace: result.workspace,
-            env: process.env,
-            setSecret: (s) => core.setSecret(s),
-            log: (m) => logger.log(m),
-            warn: (m) => logger.warning(m),
-        });
-        const shortCircuitedBuildCache = snapshotRestore.hit && buildCacheEnabled;
-        core.setOutput("snapshot-restore-status", snapshotRestore.status);
-        core.setOutput("snapshot-restore-hit", snapshotRestore.hit ? "true" : "false");
-        core.setOutput("snapshot-restore-key", snapshotRestore.keyId);
-        core.setOutput("snapshot-restore-json", JSON.stringify({
-            status: snapshotRestore.status,
-            hit: snapshotRestore.hit,
-            remoteUrl: snapshotRestore.remoteUrl,
-            keyId: snapshotRestore.keyId,
-            compatKey: snapshotRestore.compatKey,
-            matchKind: snapshotRestore.matchKind,
-            ancestorDistance: snapshotRestore.ancestorDistance,
-            zccacheSeed: snapshotRestore.zccacheSeed,
-            filesMaterialized: snapshotRestore.filesMaterialized,
-            filesReflinked: snapshotRestore.filesReflinked,
-            filesCopied: snapshotRestore.filesCopied,
-            elapsedMs: snapshotRestore.elapsedMs,
-            degraded: snapshotRestore.degraded,
-            reason: snapshotRestore.reason,
-            shortCircuitedBuildCache,
-        }));
-        statsCollector.record({
-            label: "snapshot-remote",
-            operation: "restore",
-            status: snapshotRestore.status,
-            hit: snapshotRestore.hit,
-            key: snapshotConfig.redactedUrl,
-            matchedKey: snapshotRestore.matchedKey,
-            restoreKeys: [],
-            archiveBytes: null,
-            inflatedBytes: null,
-            fileCount: snapshotRestore.hit ? snapshotRestore.filesMaterialized : null,
-            durationMs: Date.now() - snapT0,
-            timestamp: new Date().toISOString(),
-        });
-        await (0, phase_timing_js_1.finishPhase)("snapshot-restore");
-    }
-    else if (snapshotConfig.remoteUrl) {
-        logger.log(`snapshot-remote: restore skipped (${snapshotConfig.disabledReason})`);
-    }
-    const snapshotState = {
-        remoteUrl: snapshotConfig.remoteUrl,
-        captureMode: snapshotConfig.captureMode,
-        restoreStatus: snapshotRestore?.status ?? (snapshotConfig.restoreEnabled ? "skipped" : "disabled"),
-        restoreHit: Boolean(snapshotRestore?.hit),
-        restoreKeyId: snapshotRestore?.keyId ?? "",
-    };
-    core.saveState("snapshotRemote", JSON.stringify(snapshotState));
-    // ---- parallel restores ----
-    // setup-cache, target-cache, build-cache, and cargo-registry write to
-    // disjoint paths and have no inter-dependencies, so they run concurrently.
-    // Sequential previously: ~18s on warm runs (setup 0.2s + target 7.7s +
-    // build 5s + cargo-registry 5s). Parallel: ~max(those) ≈ 8s. Saves ~10s.
-    //
-    // Layers that must stay sequential (wired below): solo-toolchain (writes
-    // RUSTUP_HOME, must precede ensureRustToolchain), soldr-mini (writes
-    // install dir, must precede ensureSoldr), cook (writes target/ and needs
-    // the soldr binary). Cargo-registry was previously after-cook — it's been
-    // moved into this parallel block because nothing the soldr install path
-    // touches depends on its hydrated cargo registry state.
-    await (0, phase_timing_js_1.markPhase)("parallel-restore");
-    let setupCacheExactHit = false;
-    // Capture target-cache match status so we can skip the redundant cook restore.
-    // target-cache (full prior build, ~1.5 GB) contains compiled deps; cook-cache
-    // (~2.5 GB inflated) also contains compiled deps. When target-cache matched
-    // at the lockfile/shape/toolchain level (exact OR parent-SHA OR lock-prefix
-    // fallback), we have target/deps/ already populated with identical content —
-    // cook restore would just overwrite. Skipping saves ~5–10 s per warm run.
-    // A looser restoreKeyLockfile-only match (different shape) is NOT enough to
-    // skip cook, since cook output may differ across shapes.
-    let targetCacheMatchedKey = "";
-    const setupRestorePromise = (async () => {
-        if (!(cacheEnabled && result.setupCache.paths.length > 0))
-            return;
-        const t0 = Date.now();
-        const restore = await restoreCacheSafe(result.setupCache.paths, result.setupCache.key, [result.setupCache.restorePrefix], logger, { layer: "setup-cache", immutable: true });
-        setupCacheExactHit = restore.hit;
-        core.setOutput("cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
-        core.setOutput("setup_cache_hit", restore.hit ? "true" : "false");
-        core.setOutput("setup_cache_matched_key", restore.matchedKey);
-        core.saveState("setupCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("setupCacheMatchedKey", restore.matchedKey);
-        // Expose for ensure_rust_toolchain to read via env. Must be visible by
-        // the time toolchain phase runs — guaranteed by the Promise.all below.
-        process.env["SETUP_SOLDR_SETUP_CACHE_EXACT_HIT"] = restore.hit ? "true" : "false";
-        statsCollector.record({
-            label: "setup-cache", operation: "restore", hit: restore.hit,
-            key: result.setupCache.key, matchedKey: restore.matchedKey,
-            restoreKeys: [result.setupCache.restorePrefix],
-            archiveBytes: null, inflatedBytes: null, fileCount: null,
-            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
-        });
-        if (debugMode)
-            debugLog(`[debug] setup-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
-    })();
-    const catalogueRestorePromise = (async () => {
-        if (!catalogueCacheEnabled)
-            return;
-        const t0 = Date.now();
-        let generation = null;
-        let validDigests = [];
-        try {
-            const file = await (0, soldr_toolchain_origins_cjs_1.fetchToolchainFile)("catalogue.v2.json", { env: process.env, fileTimeoutMs: 10_000, log: (m) => logger.log(m) });
-            const body = file.body.toString("utf8");
-            generation = (0, catalogue_cache_js_1.catalogueGeneration)(body);
-            validDigests = (0, catalogue_cache_js_1.catalogueEntryDigests)(body);
-        }
-        catch (err) {
-            logger.log(`catalogue-cache: generation lookup failed (${err instanceof Error ? err.message : String(err)}); keying on 'unknown'`);
-        }
-        // #819: the bundle is keyed on the digests this job fetched last time,
-        // which its plan names; host and container layouts never share a key.
-        const keyParts = {
-            runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
-            runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
-            libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
-            context: (0, catalogue_cache_js_1.catalogueExecutionContext)({ soldrRoot: result.soldrRoot, dockerenv: fs.existsSync("/.dockerenv") }),
-            soldrVersion: result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim() || "unknown",
-            generation,
-            job: (0, catalogue_cache_js_1.catalogueJobIdentity)(process.env, [(0, ensure_soldr_js_1.detectTarget)().target, ...result.toolchain.targets, ...result.dylintCache.crossTargets]),
-        };
-        const planFile = (0, catalogue_cache_js_1.cataloguePlanFile)(result.soldrRoot);
-        const validFile = (0, catalogue_cache_js_1.catalogueValidDigestsFile)(result.soldrRoot);
-        try {
-            fs.mkdirSync(path.dirname(validFile), { recursive: true });
-            fs.writeFileSync(validFile, JSON.stringify(validDigests));
-        }
-        catch {
-            // Post then keeps every stored digest.
-        }
-        const planLookup = (0, catalogue_cache_js_1.cataloguePlanKeys)(keyParts, null);
-        const planRestore = await restoreCacheSafe([planFile], planLookup.key, planLookup.restoreKeys, logger, {
-            layer: "catalogue-cache", immutable: true,
-        });
-        let planned = [];
-        try {
-            planned = planRestore.matchedKey ? (0, catalogue_cache_js_1.parseCataloguePlan)(fs.readFileSync(planFile, "utf8")) : [];
-        }
-        catch {
-            planned = [];
-        }
-        const bundleKey = planned.length > 0 ? (0, catalogue_cache_js_1.catalogueBundleKey)(keyParts, planned) : "";
-        const bundleRestore = bundleKey
-            ? await restoreCacheSafe((0, catalogue_cache_js_1.catalogueBundlePaths)(result.soldrRoot, planned), bundleKey, [], logger, {
-                layer: "catalogue-cache", immutable: true,
-            })
-            : { hit: false, matchedKey: "" };
-        logger.log(`catalogue-cache: plan=${planRestore.matchedKey || "(none)"} digests=${planned.length} ` +
-            `bundle=${bundleKey || "(none)"} hit=${bundleRestore.hit} context=${keyParts.context}`);
-        core.saveState("catalogueCacheEnabled", "true");
-        core.saveState("catalogueCacheKeyParts", JSON.stringify(keyParts));
-        core.saveState("catalogueCacheSoldrRoot", result.soldrRoot);
-        core.saveState("catalogueCachePlanKey", planRestore.matchedKey);
-        core.saveState("catalogueCacheBundleKey", bundleRestore.hit ? bundleKey : "");
-        statsCollector.record({
-            label: "catalogue-cache", operation: "restore", hit: bundleRestore.hit,
-            key: bundleKey || planLookup.key, matchedKey: bundleRestore.matchedKey || planRestore.matchedKey,
-            restoreKeys: planLookup.restoreKeys,
-            archiveBytes: null, inflatedBytes: null, fileCount: null,
-            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
-        });
-    })();
-    const targetRestorePromise = (async () => {
-        if (!result.targetCache.enabled)
-            return;
-        const targetPaths = result.targetCache.paths
-            .split(/\r?\n/)
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
-        if (targetPaths.length === 0)
-            return;
-        const restoreKeys = [];
-        if (result.targetCache.restoreKeyParent)
-            restoreKeys.push(result.targetCache.restoreKeyParent);
-        if (result.targetCache.restoreKeyLock)
-            restoreKeys.push(result.targetCache.restoreKeyLock);
-        if (result.targetCache.restoreKeyLockfile)
-            restoreKeys.push(result.targetCache.restoreKeyLockfile);
-        const t0 = Date.now();
-        const restore = await restoreCacheSafe(targetPaths, result.targetCache.key, restoreKeys, logger, {
-            layer: "target-cache",
-            mutable: true,
-            selfValidating: false,
-        });
-        core.setOutput("target-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("target-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
-        core.setOutput("target_cache_hit", restore.hit ? "true" : "false");
-        core.setOutput("target_cache_matched_key", restore.matchedKey);
-        core.saveState("targetCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("targetCacheMatchedKey", restore.matchedKey);
-        targetCacheMatchedKey = restore.matchedKey;
-        if (restore.matchedKey)
-            dependencyCacheMatchedKeys.push(restore.matchedKey);
-        statsCollector.record({
-            label: "target-cache", operation: "restore", hit: restore.hit,
-            key: result.targetCache.key, matchedKey: restore.matchedKey, restoreKeys,
-            archiveBytes: null, inflatedBytes: null, fileCount: null,
-            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
-        });
-        if (debugMode)
-            debugLog(`[debug] target-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
-    })();
-    // setup-soldr#797: `build-cache` gates only the Actions transport. The fleet
-    // and S3 tiers exist for the runs the Actions cache cannot serve (merge
-    // queues, the 10 GB repository budget), so they run whenever configured.
-    // #691: a cold root seeds through the normal restore order, S3 first when
-    // configured; allowS3Save refuses the upload on a root.
-    const s3Configured = Boolean((0, s3_cache_js_1.configFromEnv)(process.env));
-    const fleetConfig = (0, fleet_cache_js_1.configFromEnv)(process.env);
-    // The identity must carry the toolchain: `restoreKeyToolchain` is the
-    // toolchain+job prefix the actions/cache key already uses, and without it the
-    // identity would collapse to os/arch, which is the same on both sides of a
-    // rustc bump — a store that then hands a build artifacts from another
-    // compiler. There is no safe fallback, so the tier stays off instead.
-    const fleetToolchain = result.buildCache.restoreKeyToolchain.trim();
-    const buildTiers = (0, build_cache_tiers_js_1.planBuildCacheTiers)({
-        storeEligible: result.buildCache.storeEligible ?? buildCacheEnabled,
-        actions: buildCacheEnabled,
-        fleetConfigured: Boolean(fleetConfig),
-        s3Configured,
-        fleetToolchain,
-        persistentRoot: result.persistentRoot ?? "",
-        seedLayer: Boolean(buildSeedLayer),
-    });
-    for (const line of buildTiers.skipped)
-        logger.log(line);
-    // s3-bucket set but its credentials absent: say so even when the Actions
-    // transport is off, so a configured tier is never silently inert.
-    const s3Off = s3Configured || result.persistentRoot || !(result.buildCache.storeEligible ?? buildCacheEnabled)
-        ? null : (0, s3_cache_js_1.s3OffNotice)(process.env);
-    if (s3Off?.level === "warning")
-        core.warning(s3Off.message);
-    else if (s3Off)
-        logger.log(s3Off.message);
-    if (buildTiers.store && !buildTiers.actions) {
-        logger.log(`build-cache: actions/cache transport off (build-cache=false); remote tiers: ${[
-            buildTiers.fleet ? "fleet" : "", buildTiers.s3 ? "s3" : "",
-        ].filter(Boolean).join(", ")}`);
-    }
-    core.saveState("buildCacheRemoteTiers", buildTiers.fleet || buildTiers.s3 ? "true" : "false");
-    const buildRestorePromise = (async () => {
-        if (!buildTiers.store)
-            return;
-        const buildCachePath = result.buildCache.path;
-        const archivePath = result.buildCache.archivePath ?? `${buildCachePath}.tar.zst`;
-        const restoreKeys = [];
-        if (result.buildCache.restoreKeyParent)
-            restoreKeys.push(result.buildCache.restoreKeyParent);
-        if (result.buildCache.restoreKeyToolchain)
-            restoreKeys.push(result.buildCache.restoreKeyToolchain);
-        if (result.buildCache.restoreKeyOsArch)
-            restoreKeys.push(result.buildCache.restoreKeyOsArch);
-        const explicitKey = (inputs.key ?? "").trim();
-        if (explicitKey && explicitKey !== "auto") {
-            if (explicitKey.length > 512 || explicitKey.includes(","))
-                throw new Error("invalid build-cache key override");
-            result.buildCache.key = explicitKey;
-            restoreKeys.length = 0;
-            core.saveState("resolveResult", JSON.stringify(result));
-        }
-        const legacyKey = result.buildCache.key;
-        let selectedKey = "";
-        let localAncestorKey = false;
-        let selectionTelemetry = null;
-        // The ancestor planner reads the Actions cache index; it has nothing to
-        // choose from when the Actions transport is off.
-        if (buildTiers.actions && (0, ancestor_cache_js_1.autoKeyEnabled)(inputs.key, inputs.autoKey) && !result.persistentRoot) {
-            try {
-                const fine = (0, cache_keys_js_1.shortJsonHash)({
-                    legacyKey, mode: result.buildCache.mode,
-                    profile: result.targetCache.profile, lock: result.targetCache.lockfileHash,
-                    config: await (0, cache_keys_js_1.cargoConfigHash)(result.workspace),
-                    manifests: await (0, cache_keys_js_1.workspaceManifestHash)(result.workspace),
-                    targetEnv: (0, cache_keys_js_1.targetEnvHash)(process.env),
-                });
-                const local = (0, local_profile_js_1.isLocalRunner)(process.env);
-                // setup-soldr#575: on a local runner a Cargo.lock change (a version
-                // bump) used to leave nothing to restore. Prefix the identity with a
-                // lockfile-free family so the newest same-family store is the fallback.
-                const family = local ? (0, cache_keys_js_1.shortJsonHash)({
-                    jobPrefix: result.buildCache.restoreKeyToolchain, mode: result.buildCache.mode,
-                    profile: result.targetCache.profile, targetEnv: (0, cache_keys_js_1.targetEnvHash)(process.env),
-                }) : undefined;
-                const identity = family === undefined ? fine : `${family}${fine}`;
-                const plan = local
-                    ? await (0, ancestor_cache_github_js_1.planLocalAncestorRestore)({ workspace: result.workspace, identity, family, env: process.env })
-                    : await (0, ancestor_cache_github_js_1.planAncestorRestore)({ workspace: result.workspace, identity,
-                        token: ctx.githubToken, env: process.env, trustedWriters: inputs.autoKeyTrustedWriters });
-                if (plan.restorePrefix) {
-                    restoreKeys.unshift(...(plan.familyPrefix ? [plan.restorePrefix, plan.familyPrefix] : [plan.restorePrefix]));
-                    localAncestorKey = true;
-                }
-                selectedKey = plan.selection.entry?.key ?? "";
-                selectionTelemetry = (0, ancestor_cache_telemetry_js_1.ancestorTelemetry)(identity, plan);
-                result.buildCache.key = plan.writeKey;
-                core.saveState("resolveResult", JSON.stringify(result));
-                core.saveState("ancestorBuildWriter", JSON.stringify({ ...plan.writer, ref: plan.ref }));
-                logger.log(`build-cache ancestor: ${plan.selection.reason} key=${selectedKey || "legacy"} cache_id=${plan.selection.entry?.id ?? "none"} identity=${identity} distance=${plan.selection.distance ?? "unknown"} scan_ms=${plan.elapsedMs} api_ms=${plan.apiMs} requests=${plan.requests} rate_limit_remaining=${plan.rateLimitRemaining ?? "unknown"}`);
-                await core.summary.addHeading("Build-cache ancestor pilot", 3).addTable([
-                    ["Choice", "Distance", "Scan ms", "GET requests"],
-                    [selectedKey || plan.selection.reason, String(plan.selection.distance ?? "unknown"), String(plan.elapsedMs), String(plan.requests)],
-                ]).write();
-            }
-            catch (error) {
-                logger.warning(`build-cache ancestor: legacy fallback: ${error instanceof Error ? error.message : String(error)}`);
-            }
-        }
-        (0, ancestor_cache_telemetry_js_1.publishBuildCachePlan)(result.buildCache.key, selectionTelemetry, core.setOutput);
-        const t0 = Date.now();
-        // @actions/cache hashes the `paths` array into a "version" key — save and
-        // restore MUST pass the same array or the lookup misses even when the
-        // entry exists. post.ts saves `[archivePath]` (just the .tar.zst), so
-        // restore must use the same single-path array. The decompression below
-        // unpacks archivePath → buildCachePath afterwards.
-        // Optional S3 remote cache (off unless s3-bucket + credential env are
-        // set). An S3 or L2-seed hit writes archivePath directly and skips the
-        // actions/cache lookup; a miss falls through to it unchanged.
-        let restore = { hit: false, matchedKey: "" };
-        const s3 = buildTiers.s3 ? (0, s3_cache_js_1.configFromEnv)(process.env) : null;
-        if (s3 && buildSeedLayer)
-            logger.log(`build-cache: seeding cold persistent root from the S3 tier first (#691)`);
-        // Fleet tier (forge-ci/cache): a store a merge_group run may publish to.
-        // It runs before the S3 and Actions tiers and, on a hit, hands the build a
-        // cache dir it can use immediately -- there is no archive to decompress
-        // afterwards, which is what the `fleet:` marker tells the checks below.
-        const snapshotLegacyPlan = (0, snapshot_remote_js_1.planPostSnapshotLegacyLayers)(Boolean(snapshotRestore?.hit), {
-            fleetCache: buildTiers.fleet,
-            s3Cache: Boolean(s3),
-            actionsBuildCache: buildTiers.actions,
-        });
-        if (snapshotLegacyPlan.shortCircuited && snapshotRestore?.matchedKey) {
-            restore = { hit: true, matchedKey: snapshotRestore.matchedKey };
-            logger.log(`build-cache: short-circuited legacy restore tiers via snapshot-remote hit (${snapshotRestore.matchedKey})`);
-        }
-        if (snapshotLegacyPlan.runFleetBuildCache && fleetConfig && fleetToolchain) {
-            const fleet = await (0, fleet_restore_hook_js_1.runFleetRestore)({
-                budget: optionalBudget,
-                config: fleetConfig,
-                repository: process.env["GITHUB_REPOSITORY"] ?? "",
-                identity: (0, fleet_cache_js_1.deriveIdentity)({
-                    platform: process.env["RUNNER_OS"],
-                    architecture: process.env["RUNNER_ARCH"],
-                    toolchain: fleetToolchain,
-                }),
-                cacheDir: result.buildCache.path,
-                persistentRoot: result.persistentRoot,
-                s3Configured: Boolean(s3),
-                log: (m) => logger.log(m),
-            });
-            if (fleet.state)
-                core.saveState("fleetCache", fleet.state);
-            if (fleet.attempted) {
-                logger.log(fleet.hit
-                    ? `fleet-cache: hit, ${fleet.applied} layer(s) applied to ${result.buildCache.path}`
-                    : `fleet-cache: miss (${fleet.reason})`);
-            }
-            else if (fleet.reason !== "fleet tier is off") {
-                logger.log(`fleet-cache: skipped (${fleet.reason})`);
-            }
-            if (fleet.restore && process.env["GITHUB_STEP_SUMMARY"]) {
-                try {
-                    await core.summary.addHeading("Fleet cache", 3)
-                        .addRaw((0, fleet_cache_js_1.fleetRestoreSummary)(fleet.restore), true).write();
-                }
-                catch (error) {
-                    logger.warning(`fleet-cache: could not write step summary: ${String(error)}`);
-                }
-            }
-            if (fleet.hit)
-                restore = { hit: true, matchedKey: fleet.matchedKey };
-        }
-        const snapshotHit = (0, snapshot_remote_js_1.isSnapshotHit)(restore.matchedKey);
-        const fleetHit = (0, fleet_restore_hook_js_1.isFleetHit)(restore.matchedKey);
-        // Both tiers may be configured; the fleet one simply runs first. A fleet hit
-        // means the cache dir is already populated, so S3 must not write an archive
-        // over it -- two sources in one tree is neither.
-        if (snapshotLegacyPlan.runS3BuildCache && s3 && !fleetHit && !snapshotHit) {
-            for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
-                core.setSecret(secret);
-            const s3Restore = await (0, s3_cache_js_1.restoreFamily)(s3.client(), {
-                budget: optionalBudget,
-                family: "build",
-                key: selectedKey || result.buildCache.key,
-                restoreKeys: [...(selectedKey ? [result.buildCache.key] : []), ...restoreKeys],
-                archivePath,
-                l2Root: (0, s3_cache_js_1.l2RootFor)(process.env, result.setupCache.setupCachePath),
-                log: (m) => logger.log(m),
-            });
-            core.saveState("s3BuildState", JSON.stringify(s3Restore.state));
-            restore = { hit: false, matchedKey: s3Restore.matchedKey };
-        }
-        // gh-runner#75: a cold root reads the entry a hosted run saved. The
-        // Actions cache keys an entry's version on the literal path, so ask for
-        // the hosted path and move the archive from where it extracts here.
-        const seedPaths = buildTiers.actions && buildSeedLayer && result.persistentRoot
-            ? (0, persistent_root_js_1.hostedSeedPaths)({
-                archivePath,
-                persistentRoot: result.persistentRoot,
-                workspace: ctx.workspace,
-                repository: process.env["GITHUB_REPOSITORY"] ?? "",
-            })
-            : null;
-        const restorePaths = seedPaths ? [seedPaths.versionPath] : [archivePath];
-        const buildNodeOptions = {
-            seedLayer: buildSeedLayer,
-            layer: "build-cache",
-            deferPublish: true,
-            mutable: true,
-            selfValidating: true,
-            liveReady: () => Boolean(result.buildCache.archivePath) && !(0, persistent_root_js_1.zccacheStoreCold)(buildCachePath),
-        };
-        const actionsRestoreFrom = restore.matchedKey;
-        if (!restore.matchedKey && snapshotLegacyPlan.runActionsBuildCache) {
-            // setup-soldr#682: the legacy key is commit-free. Look up its newest
-            // generation on its own first, then the bare key and the job fallback.
-            const restoreLegacy = async () => {
-                let r = { hit: false, matchedKey: "" };
-                for (const req of (0, cache_keys_js_1.buildCacheRestoreRequests)(legacyKey, restoreKeys)) {
-                    r = await restoreCacheSafe(restorePaths, req.primaryKey, req.restoreKeys, logger, buildNodeOptions);
-                    if (r.matchedKey)
-                        break;
-                }
-                return r;
-            };
-            if (selectedKey) {
-                restore = await restoreCacheSafe(restorePaths, selectedKey, [], logger, buildNodeOptions);
-            }
-            else if (localAncestorKey) {
-                restore = await restoreCacheSafe(restorePaths, result.buildCache.key, restoreKeys, logger, buildNodeOptions);
-            }
-            else {
-                restore = await restoreLegacy();
-            }
-            if (selectedKey && restore.matchedKey !== selectedKey) {
-                restore = await restoreLegacy();
-            }
-        }
-        if (seedPaths && restore.matchedKey && !actionsRestoreFrom && fileExists(seedPaths.landingPath)) {
-            try {
-                (0, persistent_root_js_1.moveSeededArchive)(seedPaths.landingPath, archivePath);
-            }
-            catch (err) {
-                logger.warning(`build-cache: seed archive ${seedPaths.landingPath} could not move to ${archivePath}: ${err instanceof Error ? err.message : String(err)}`);
-                restore = { hit: false, matchedKey: "" };
-            }
-        }
-        // A donor hit is a starting point; only this source's exact write key, or
-        // one of its generations (#682), is warm. Post saves a warm store as a new
-        // generation when the session still compiled, never under the bare key.
-        // A fleet hit already wrote the cache dir itself; there is no archive and no
-        // generation to classify.
-        restore.hit = snapshotHit || fleetHit || (0, cache_keys_js_1.isWarmBuildCacheMatch)(restore.matchedKey, result.buildCache.key);
-        if (restore.matchedKey && restore.matchedKey !== result.buildCache.key && restore.hit && !snapshotHit) {
-            logger.log(`build-cache: restored generation ${restore.matchedKey}`);
-        }
-        let buildArchiveBytes = null;
-        let buildInflatedBytes = null;
-        let buildFileCount = null;
-        const actionsMatchedBuildKey = restore.matchedKey;
-        const nodeBuildWarm = forge_node_cache_js_1.forgeNodeCache.reusesLiveData("build-cache");
-        if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm) {
-            try {
-                buildArchiveBytes = fs.statSync(archivePath).size;
-            }
-            catch {
-                buildArchiveBytes = 0;
-            }
-            if (buildArchiveBytes === 0) {
-                logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
-                    `archive=0B; treating as miss`);
-                restore = { hit: false, matchedKey: "" };
-            }
-        }
-        if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm && fileExists(archivePath)) {
-            const magic = await (0, cache_compress_js_1.detectCompressMagic)(archivePath);
-            const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
-            if (magic === "zstd" || magic === "gzip" || haveEncryptKey) {
-                try {
-                    const dr = await (0, cache_compress_js_1.decompressCache)({
-                        archivePath,
-                        targetDir: buildCachePath,
-                        debug: debugMode,
-                        log: debugLog,
-                        cacheKey: restore.matchedKey || result.buildCache.key,
-                    });
-                    buildArchiveBytes = dr.archiveBytes;
-                    buildInflatedBytes = dr.inflatedBytes;
-                    buildFileCount = dr.fileCount;
-                    if (dr.fileCount === 0) {
-                        logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
-                            `archive=${dr.archiveBytes}B extracted_files=0 extracted_bytes=${dr.inflatedBytes}; treating as miss`);
-                        restore = { hit: false, matchedKey: "" };
-                    }
-                }
-                catch (err) {
-                    logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
-                        `archive=${buildArchiveBytes ?? 0}B decompress failed: ${err instanceof Error ? err.message : String(err)}; treating as miss`);
-                    restore = { hit: false, matchedKey: "" };
-                }
-            }
-            else {
-                logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
-                    `archive=${buildArchiveBytes ?? 0}B codec=unknown; treating as miss`);
-                restore = { hit: false, matchedKey: "" };
-            }
-        }
-        if (buildSeedLayer && restore.matchedKey) {
-            seededLayers.add("zccache");
-            logger.log(`build-cache: seeded cold persistent root from ${restore.matchedKey} (read-only, #691)`);
-        }
-        if (!restore.matchedKey && actionsMatchedBuildKey) {
-            forge_node_cache_js_1.forgeNodeCache.reject("build-cache");
-        }
-        else if (restore.matchedKey && !fleetHit && !nodeBuildWarm) {
-            forge_node_cache_js_1.forgeNodeCache.publish("build-cache", (msg) => logger.log(msg));
-        }
-        core.setOutput("build-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("build-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
-        core.setOutput("build_cache_hit", restore.hit ? "true" : "false");
-        core.setOutput("build_cache_matched_key", restore.matchedKey);
-        core.setOutput("build-cache-matched-key", restore.matchedKey);
-        core.saveState("buildCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("buildCacheMatchedKey", restore.matchedKey);
-        // setup-soldr#573: post counts front-door history written after this.
-        core.saveState("buildCacheBaselineMs", String(Date.now()));
-        if (restore.matchedKey)
-            dependencyCacheMatchedKeys.push(restore.matchedKey);
-        // Source-mtime replay (preserve-source-mtimes opt-in). post.ts dropped
-        // a `setup-soldr-source-mtimes.json` sidecar inside the build-cache
-        // dir on the cold side; if it's present after decompress, walk it and
-        // set each matching source file's mtime to what cold saw. The replay
-        // is gated by (size, content-hash) match so we never overwrite a
-        // genuinely modified file's mtime — that would underbuild.
-        if (isTruthy(inputs.preserveSourceMtimes) && restore.hit) {
-            const snapshotPath = path.join(buildCachePath, source_mtime_snapshot_js_1.SNAPSHOT_FILENAME);
-            const snapshot = (0, source_mtime_snapshot_js_1.readSnapshotFile)(snapshotPath);
-            if (snapshot) {
-                const rt0 = Date.now();
-                try {
-                    // Match the project-root selection that post.ts uses when
-                    // writing the snapshot — the parent of the resolved target-dir,
-                    // not the (outer) GITHUB_WORKSPACE.
-                    const projectRoot = path.dirname(result.targetCache.targetPath);
-                    const rr = await (0, source_mtime_snapshot_js_1.replaySourceMtimes)({
-                        workspace: projectRoot,
-                        snapshot,
-                        log: (msg) => logger.log(msg),
-                    });
-                    logger.log(`source-mtime-replay: applied=${rr.applied} skipped_missing=${rr.skipped_missing} ` +
-                        `skipped_modified=${rr.skipped_modified} skipped_size_mismatch=${rr.skipped_size_mismatch} ` +
-                        `total=${rr.total} elapsed_ms=${Date.now() - rt0}`);
-                }
-                catch (err) {
-                    logger.log(`source-mtime-replay: failed: ${err instanceof Error ? err.message : String(err)}`);
-                }
-            }
-            else {
-                logger.log(`source-mtime-replay: snapshot file not found at ${snapshotPath}, skipping`);
-            }
-        }
-        statsCollector.record({
-            label: "build-cache", operation: "restore", hit: restore.hit,
-            key: result.buildCache.key, matchedKey: restore.matchedKey, restoreKeys,
-            archiveBytes: buildArchiveBytes, inflatedBytes: buildInflatedBytes, fileCount: buildFileCount,
-            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
-        });
-        // Seed an isolated SOLDR_CACHE_DIR from the just-restored build-cache
-        // artifact store (issue #240). Opt-in: only fires when the consumer
-        // declares the isolated root(s) it switches its self-test phase to, so a
-        // daemon-isolated coverage/integration phase starts warm instead of cold.
-        const seedTargets = (0, seed_isolated_cache_js_1.parseIsolatedSeedTargets)(inputs.seedIsolatedBuildCache);
-        if (seedTargets.length > 0) {
-            try {
-                (0, seed_isolated_cache_js_1.seedIsolatedBuildCache)({
-                    sourceZccacheDir: buildCachePath,
-                    targetSoldrRoots: seedTargets,
-                    log: (msg) => logger.log(msg),
-                });
-            }
-            catch (err) {
-                logger.log(`seed-isolated-build-cache: failed: ${err instanceof Error ? err.message : String(err)}`);
-            }
-        }
-    })();
-    let cargoRegistryDownload = null;
-    // Download only. Archive extraction is deliberately deferred until after
-    // ensureSoldr() + runtime verification because soldr-v2 needs the installed
-    // binary and must never race its setup-cache/mini-cache restore.
-    const cargoRegistryRestorePromise = (async () => {
-        if (!result.cargoRegistryCache.enabled)
-            return;
-        const t0 = Date.now();
-        const restore = await restoreCacheSafe(result.cargoRegistryCache.archive.restorePaths, result.cargoRegistryCache.key, [result.cargoRegistryCache.restorePrefix], logger, {
-            seedLayer: registrySeedLayer,
-            layer: "cargo-registry-cache",
-            deferPublish: true,
-            liveReady: () => fileExists(result.cargoRegistryCache.path) && fs.readdirSync(result.cargoRegistryCache.path).length > 0,
-            // setup-soldr#796: @actions/cache logs nothing on a miss; say why.
-            onMiss: async () => {
-                await (0, cache_miss_diagnostic_js_1.diagnoseCacheMiss)({
-                    layer: "cargo-registry-cache",
-                    key: result.cargoRegistryCache.key,
-                    paths: result.cargoRegistryCache.archive.restorePaths,
-                    env: process.env,
-                    defaultBranch: (0, cache_miss_diagnostic_js_1.defaultBranchFromEvent)(process.env),
-                    log: (message) => logger.log(message),
-                    listEntries: (0, cache_miss_diagnostic_js_1.githubCacheLister)(ctx.githubToken, process.env),
-                });
-            },
-        });
-        core.setOutput("cargo-registry-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("cargo_registry_cache_hit", restore.hit ? "true" : "false");
-        core.saveState("cargoRegistryCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("cargoRegistryCacheMatchedKey", restore.matchedKey);
-        cargoRegistryDownload = { hit: restore.hit, matchedKey: restore.matchedKey, startedMs: t0, downloadMs: Date.now() - t0 };
-    })();
-    const blessedPrepareRestorePromise = (async () => {
-        const plan = result.blessedPrepareCache;
-        if (!plan.enabled)
-            return;
-        const t0 = Date.now();
-        const restored = await restoreCacheSafe(plan.archivePaths, plan.key, plan.restoreKeys, logger, {
-            layer: "blessed-prepare-cache",
-            deferPublish: true,
-        });
-        const restore = (0, blessed_cross_prepare_js_1.validateBlessedPrepareRestore)({
-            ...restored,
-            archivePaths: plan.archivePaths,
-            warn: (message) => logger.warning(message),
-        });
-        if (restored.matchedKey && !restore.matchedKey) {
-            forge_node_cache_js_1.forgeNodeCache.reject("blessed-prepare-cache");
-        }
-        else if (restore.matchedKey) {
-            forge_node_cache_js_1.forgeNodeCache.publish("blessed-prepare-cache", (msg) => logger.log(msg));
-        }
-        core.saveState("blessedPrepareCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("blessedPrepareCacheMatchedKey", restore.matchedKey);
-        core.setOutput("blessed-prepare-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("blessed-prepare-cache-key", plan.key);
-        statsCollector.record({
-            label: "blessed-prepare-cache", operation: "restore", hit: restore.hit,
-            key: plan.key, matchedKey: restore.matchedKey, restoreKeys: plan.restoreKeys,
-            archiveBytes: restore.archiveBytes, inflatedBytes: null, fileCount: null,
-            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
-        });
-    })();
-    const dylintRestorePromise = (async () => {
-        if (!result.dylintCache.enabled)
-            return;
-        const t0 = Date.now();
-        const restore = await restoreCacheSafe(result.dylintCache.paths, result.dylintCache.key, [], logger, { layer: "dylint-cache", immutable: true });
-        core.setOutput("dylint-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("dylint-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
-        core.setOutput("dylint_cache_hit", restore.hit ? "true" : "false");
-        core.setOutput("dylint_cache_matched_key", restore.matchedKey);
-        core.exportVariable("SETUP_SOLDR_DYLINT_CACHE_HIT", restore.hit ? "true" : "false");
-        core.exportVariable("SETUP_SOLDR_DYLINT_CACHE_MATCHED_KEY", restore.matchedKey);
-        core.saveState("dylintCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("dylintCacheMatchedKey", restore.matchedKey);
-        statsCollector.record({
-            label: "dylint-cache",
-            operation: "restore",
-            hit: restore.hit,
-            key: result.dylintCache.key,
-            matchedKey: restore.matchedKey,
-            restoreKeys: [],
-            archiveBytes: null,
-            inflatedBytes: null,
-            fileCount: null,
-            durationMs: Date.now() - t0,
-            timestamp: new Date().toISOString(),
-        });
-        logger.log(`dylint-cache: key=${result.dylintCache.key} hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
-    })();
-    const dylintOutputRestorePromise = (async () => {
-        if (!result.dylintCache.outputCacheEnabled || result.dylintCache.outputPaths.length === 0) {
-            return;
-        }
-        const t0 = Date.now();
-        // setup-soldr#540 / ci.yml#1: restore via the exact (per-Cargo.lock-
-        // generation) key first, falling back to `outputRestoreKeys` (same
-        // toolchain + lint-library identity, any prior Cargo.lock generation)
-        // on a miss. `restore.hit` is only true on an EXACT match (see
-        // `restoreCacheSafe`), so a restore-keys fallback still leaves
-        // `dylintOutputCacheExactHit=false` and the post step still saves a
-        // fresh entry under the new exact key.
-        const restore = await restoreCacheSafe(result.dylintCache.outputPaths, result.dylintCache.outputKey, result.dylintCache.outputRestoreKeys, logger, { layer: "dylint-output-cache" });
-        core.setOutput("dylint-output-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("dylint-output-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
-        core.saveState("dylintOutputCacheExactHit", restore.hit ? "true" : "false");
-        core.saveState("dylintOutputCacheMatchedKey", restore.matchedKey);
-        statsCollector.record({
-            label: "dylint-output-cache",
-            operation: "restore",
-            hit: restore.hit,
-            key: result.dylintCache.outputKey,
-            matchedKey: restore.matchedKey,
-            restoreKeys: result.dylintCache.outputRestoreKeys,
-            archiveBytes: null,
-            inflatedBytes: null,
-            fileCount: null,
-            durationMs: Date.now() - t0,
-            timestamp: new Date().toISOString(),
-        });
-        logger.log(`dylint-output-cache: key=${result.dylintCache.outputKey} hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
-    })();
-    // Promise.all — each IIFE wraps its own errors via restoreCacheSafe and
-    // try/catches, so this should only see rejections for genuine programming
-    // bugs.
-    await Promise.all([
-        setupRestorePromise,
-        catalogueRestorePromise,
-        targetRestorePromise,
-        buildRestorePromise,
-        cargoRegistryRestorePromise,
-        blessedPrepareRestorePromise,
-        dylintRestorePromise,
-        dylintOutputRestorePromise,
-    ]);
-    await (0, phase_timing_js_1.finishPhase)("parallel-restore");
-    // ---- syslib store in RUNNER_TOOL_CACHE (#553) ----
-    // After setup-cache restore (which may bring back a real bin/syslib dir,
-    // kept as-is) and before any soldr spawn that could install a syslib.
-    if (result.enabled && cacheEnabled) {
-        const syslibDecision = (0, syslib_tool_cache_js_1.decideSyslibToolCache)({
-            env: process.env,
-            platform: process.platform,
-            arch: process.arch,
-            crossPrepareTarget: result.blessedPrepareCache.target,
-        });
-        if (syslibDecision.enabled) {
-            try {
-                const linked = (0, syslib_tool_cache_js_1.linkSyslibToolCache)({
-                    soldrBinDir: result.soldrBinCachePath,
-                    store: syslibDecision.store,
-                });
-                if (linked.status !== "kept-existing-dir") {
-                    core.exportVariable(syslib_tool_cache_js_1.SYSLIB_STORE_ENV, linked.store);
-                }
-                logger.log(`syslib-tool-cache: ${linked.status} ${linked.syslibDir} -> ${linked.store} (${syslibDecision.reason})`);
-            }
-            catch (err) {
-                // Best-effort: without the link soldr downloads into RUNNER_TEMP as before.
-                core.warning(`syslib-tool-cache: could not link ${syslibDecision.store}: ${err.message}`);
-            }
-        }
-        else if (debugMode) {
-            debugLog(`[debug] syslib-tool-cache: off (${syslibDecision.reason})`);
-        }
-    }
-    // ---- soldr tool bundles in RUNNER_TOOL_CACHE (#557) ----
-    // Link stamped installs (LLVM, ...) a previous run published, before the
-    // verify step's first `soldr cargo` would fetch LLVM again. post.ts
-    // publishes what this job installed.
-    const storeLogger = {
-        log: (msg) => logger.log(msg),
-        warn: (msg) => core.warning(msg),
-        debug: (msg) => debugLog(`[debug] ${msg}`),
-    };
-    if (result.enabled && cacheEnabled) {
-        (0, bundle_tool_cache_js_1.adoptBundleToolCache)({
-            env: process.env,
-            soldrBinDir: result.soldrBinCachePath,
-            crossPrepareTarget: result.blessedPrepareCache.target,
-            logger: storeLogger,
-        });
-    }
-    // ---- target-tree-cache (full mode) ----
-    // The bundle path is included in target-cache restore paths above when full
-    // mode is requested, so there's no separate restore here. We keep the phase
-    // marker for parity with the composite step ordering.
-    await (0, phase_timing_js_1.markPhase)("target-tree");
-    await (0, phase_timing_js_1.finishPhase)("target-tree");
-    // Kick off cook restore in the background. It overlaps with the
-    // sequential toolchain + soldr install + shims + verify steps that
-    // follow. By the time the cook phase runs, the restore is done — we
-    // just await the promise. Saves ~5–7 s of warm-build wall clock.
-    //
-    // Why this is safe (vs the disastrous PR #145 which added cook to the
-    // BIG parallel block): cook now races with SMALL ops (rust install
-    // ~1–2 s, soldr install ~2–3 s, shims/verify ~1–2 s). Those don't
-    // contend on disk write bandwidth the way target/build/cargo-registry
-    // restores did. Cook's 2.5 GB tar write becomes the long pole and
-    // hides behind the small ops.
-    //
-    // SAFETY: when target-cache writes to target/ (build-cache-mode: full),
-    // cook restore would race with target-cache restore on the same dir.
-    // The parallel-restore block above already finished target-cache, but
-    // we still want a runtime gate just in case the mode changes.
-    const cookGate = (0, cook_cache_js_1.decideCookGate)({
-        prebuildDeps: inputs.prebuildDeps,
-        cacheUmbrella: cacheEnabled,
-        lockfilePath: result.targetCache.lockfilePath,
-        plannedLockfileAvailable: result.targetCache.lockfileHash !== "no-lock",
-    });
-    const cookActive = cookGate.enabled && result.enabled;
-    let cookFlags = [];
-    let cookRecipes = [];
-    let cookKey = "";
-    let cookBaseKey = "";
-    let cookDeltaKey = "";
-    let cookDeltaParentKey = "";
-    let cookDeltaRestoreKeys = [];
-    let cookProjectRoot = "";
-    let cookTargetDir = "";
-    let cookArchive = "";
-    let cookBaseArchive = "";
-    let cookDeltaArchive = "";
-    let cookBaseManifest = "";
-    let cookLayered = false;
-    let cookDeltaEnabled = false;
-    core.setOutput("cook-cache-hit", "false");
-    core.setOutput("cook-cache-base-hit", "false");
-    core.setOutput("cook-cache-delta-hit", "false");
-    core.setOutput("cook-cache-status", cookActive ? "miss" : "disabled");
-    core.setOutput("cook-cache-load-report-json", "{}");
-    core.setOutput("cook-cache-save-report-json", "{}");
-    let cookRestoreT0 = Date.now();
-    let cookRestorePromise = null;
-    let cookLayeredRestorePromise = null;
-    // Skip cook restore when target-cache matched at the lockfile/shape level.
-    // restoreKeyLock = `${prefix}-${targetInputsHash}-${suffix}-` where
-    // targetInputsHash = sha256(toolchain, lockfile, manifest, shape). A
-    // matchedKey starting with restoreKeyLock means the cached entry was built
-    // with the same toolchain + lockfile + shape — its target/deps/ matches
-    // what cook would restore. Covers:
-    //   - exact hit  (matchedKey === current key, also startsWith restoreKeyLock)
-    //   - parent-SHA hit (matchedKey === restoreKeyParent, also startsWith)
-    //   - lock-prefix fallback (any saved entry with same lockfile+shape)
-    // Does NOT cover restoreKeyLockfile fallback (shorter prefix that drops
-    // shape) — different shape may mean different cook output, so cook still
-    // runs there as the safety net.
-    const targetCacheLockMatch = !!targetCacheMatchedKey &&
-        !!result.targetCache.restoreKeyLock &&
-        targetCacheMatchedKey.startsWith(result.targetCache.restoreKeyLock);
-    const cookSkippedDueToTargetHit = cookActive && targetCacheLockMatch;
-    if (cookActive && !cookSkippedDueToTargetHit) {
-        cookFlags = (0, cook_cache_js_1.canonicalizeCookFlags)((0, cook_cache_js_1.parseCookFlags)(inputs.prebuildDepsFlags));
-        const cookExtraRecipes = (0, cook_cache_js_1.parseCookRecipes)(inputs.prebuildDepsRecipes);
-        cookRecipes = [cookFlags, ...cookExtraRecipes];
-        const flagsHash = (0, cook_cache_js_1.hashCookRecipes)(cookFlags, cookExtraRecipes);
-        if (cookExtraRecipes.length > 0) {
-            logger.log(`cook: ${cookRecipes.length} recipes (#675): ${cookRecipes.map((r) => `[${r.join(" ")}]`).join(" ")} flags-hash=${flagsHash}`);
-        }
-        const lockHash = result.targetCache.lockfileHash || "no-lock";
-        const cookKeyParts = {
-            runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
-            runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
-            libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
-            rustcRelease: result.toolchain.cacheChannel.trim() || result.toolchain.channel.trim(),
-            flagsHash,
-            lockHash,
-            soldrVersion: result.soldrSourceIdentity.trim() ||
-                result.soldrVersionResolved.trim() ||
-                result.soldrVersionRequested.trim() ||
-                "unset",
-            keySuffix: inputs.cacheKeySuffix.trim(),
-        };
-        cookProjectRoot = path.dirname(result.targetCache.targetPath);
-        cookTargetDir = result.targetCache.targetPath;
-        cookRestoreT0 = Date.now();
-        const deltaInput = inputs.prebuildDepsDeltaCache.trim() || "true";
-        const deltaRequested = !isFalsy(deltaInput);
-        const soldrVersionForCook = result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim();
-        cookLayered = deltaRequested && (0, cook_cache_js_1.supportsLayeredCookCache)(soldrVersionForCook);
-        // #528: the delta layer is opt-in; the base layer is unaffected.
-        cookDeltaEnabled = isTruthy(inputs.cookDelta.trim() || "false");
-        if (cookLayered) {
-            const shapeHash = (0, cook_cache_js_1.hashCookBuildShape)(result.targetCache.restoreKeyLock || result.targetCache.key);
-            cookBaseKey = (0, cook_cache_js_1.buildCookBaseCacheKey)(cookKeyParts);
-            cookDeltaKey = (0, cook_cache_js_1.buildCookDeltaCacheKey)({
-                ...cookKeyParts,
-                buildShapeHash: shapeHash,
-                githubSha: ctx.githubSha || "nosha",
-            });
-            if (ctx.parentSha && ctx.parentSha !== ctx.githubSha) {
-                cookDeltaParentKey = (0, cook_cache_js_1.buildCookDeltaCacheKey)({
-                    ...cookKeyParts,
-                    buildShapeHash: shapeHash,
-                    githubSha: ctx.parentSha,
-                });
-            }
-            cookDeltaRestoreKeys = cookDeltaParentKey ? [cookDeltaParentKey] : [];
-            cookDeltaRestoreKeys.push((0, cook_cache_js_1.buildCookDeltaCacheRestorePrefix)({
-                ...cookKeyParts,
-                buildShapeHash: shapeHash,
-            }));
-            cookBaseArchive = `${cookTargetDir}.soldr-base.tar.zst`;
-            cookDeltaArchive = `${cookTargetDir}.soldr-delta.tar.zst`;
-            cookBaseManifest = `${cookTargetDir}.soldr-base-manifest.pb`;
-            logger.log(`cook: layered keys base=${cookBaseKey} delta=${cookDeltaKey}` +
-                (cookDeltaParentKey ? ` delta-fallback=${cookDeltaParentKey}` : ` (no parent-fallback — parentSha unavailable, #365)`) +
-                ` delta-prefix=${cookDeltaRestoreKeys.at(-1)}` +
-                ` cook-delta=${cookDeltaEnabled ? "true" : "false"}` +
-                ` starting archive restore concurrent with install`);
-            cookLayeredRestorePromise = (0, cook_cache_js_1.restoreLayeredCookCacheArchives)({
-                baseKey: cookBaseKey,
-                // #625: fall back to the previous soldr release's base layer.
-                baseRestoreKeys: [(0, cook_cache_js_1.buildCookBaseCacheRestorePrefix)(cookKeyParts)],
-                deltaKey: cookDeltaKey,
-                deltaRestoreKeys: cookDeltaRestoreKeys,
-                baseArchivePath: cookBaseArchive,
-                deltaArchivePath: cookDeltaArchive,
-                persistentCookPeerRoot: inputs.persistentCookPeerRoot,
-                deltaEnabled: cookDeltaEnabled,
-                log: (msg) => logger.log(msg),
-                warn: (msg) => logger.warning(msg),
-            });
-        }
-        else {
-            if (deltaRequested) {
-                logger.log(`cook: layered cache requires soldr >=0.7.38; ` +
-                    `version=${soldrVersionForCook || "unknown"} falling back to legacy cook cache`);
-            }
-            else {
-                logger.log("cook: layered cache disabled via prebuild-deps-delta-cache=false");
-            }
-            cookKey = (0, cook_cache_js_1.buildCookCacheKey)(cookKeyParts);
-            cookArchive = `${cookTargetDir}.tar.zst`;
-            logger.log(`cook: key=${cookKey} starting background restore concurrent with install`);
-            cookRestorePromise = (0, cook_cache_js_1.restoreCookCache)({
-                exactKey: cookKey,
-                archivePath: cookArchive,
-                targetDir: cookTargetDir,
-                longWindow: 27,
-                debug: debugMode,
-                log: (msg) => logger.log(msg),
-                warn: (msg) => logger.warning(msg),
-            });
-        }
-    }
-    // ---- toolchain ----
-    // When solo-toolchain-cache is on, snapshot $RUSTUP_HOME/toolchains/ +
-    // $CARGO_HOME/bin/ around the toolchain install so we can see which
-    // inodes setup-soldr added on top of the runner image. A third
-    // snapshot is taken *before* the cache restore so the saved tarball
-    // captures the full above-runner state — not just the post-restore
-    // delta. See CLAUDE.md "Detect-then-cache" + "Cache-lifetime axis".
-    // With the cache off nothing reads the snapshots, so none are taken
-    // and nothing is written: on images with a populated RUSTUP_HOME each
-    // walk costs 5-16 s (#525 T8/E7).
-    await (0, phase_timing_js_1.markPhase)("toolchain");
-    const publicToolchain = await (0, ensure_rust_toolchain_js_1.provisionForgePublicToolchain)(result);
-    const snapshotRoots = [
-        path.join(result.rustupHome, "toolchains"),
-        path.join(result.cargoHome, "bin"),
-    ];
-    const soloRootMap = {
-        "rustup-toolchains": snapshotRoots[0],
-        "cargo-bin": snapshotRoots[1],
-    };
-    const nodeRustup = (0, forge_node_cache_js_1.forgeNodeMount)("RUSTUP_HOME", ctx.env) === result.rustupHome;
-    const soloEnabled = !publicToolchain && cacheFlags.solo && (result.rustupStrategy === "managed" || nodeRustup);
-    if (cacheFlags.solo && !soloEnabled && !publicToolchain) {
-        logger.log(`solo-toolchain-cache: disabled for ${result.rustupStrategy} RUSTUP_HOME to avoid overwriting a user-owned toolchain`);
-    }
-    // #310: default-changed from "19" → "9". Measured first-save cost
-    // dropped from ~104s → ~12s on 140 MB toolchain delta; restore stays
-    // bandwidth-bound either way.
-    // Empty input -> runner profile default (GitHub 9, local/ACT 1).
-    const soloLevel = (0, local_profile_js_1.resolveCacheProfileInput)("solo-toolchain-cache-level", inputs.soloToolchainCacheLevel, (0, local_profile_js_1.isLocalRunner)(process.env));
-    let soloKeys = null;
-    // #794: dated channels (`nightly-YYYY-MM-DD`) verify by rustc commit.
-    const soloChannelResolver = (0, solo_poison_js_1.channelIdentityResolver)(process.env, (msg) => logger.log(msg));
-    let soloMatchedKey = "";
-    let soloExactHit = false;
-    let forceToolchainRepair = false;
-    let soloRestoreInvalid = false;
-    let soloRestoredBytes = 0;
-    // Pre-restore snapshot — only needed when solo cache is enabled, so
-    // we can compute the full save-diff (post-install vs runner-image,
-    // not vs post-restore baseline). (#302: timed as sub-phase.)
-    const preRestoreSnapshot = soloEnabled
-        ? await (0, phase_timing_js_1.timeSubPhase)("toolchain", "snapshot-pre", () => (0, toolchain_snapshot_js_1.walkSnapshot)(snapshotRoots))
-        : null;
-    if (soloEnabled) {
-        soloKeys = (0, solo_toolchain_cache_js_1.buildSoloCacheKeys)({
-            runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
-            runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
-            libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
-            rustcRelease: result.toolchain.cacheChannel.trim() || result.toolchain.channel.trim(),
-            componentsHash: (0, solo_toolchain_cache_js_1.hashStringArray)(result.toolchain.components),
-            targetsHash: (0, solo_toolchain_cache_js_1.hashStringArray)(result.toolchain.targets),
-            soldrVersion: result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim() || "unset",
-        });
-        // #633: a poisoned key this job's token could not delete is tombstoned;
-        // skip it and use the repaired key instead of restoring it again.
-        const tombstoneKey = (0, solo_poison_js_1.soloTombstoneKey)(soloKeys.exact);
-        const soloArchive = (0, solo_toolchain_cache_js_1.soloCacheArchivePath)(ctx.runnerTemp);
-        const nodeSoloWarm = forge_node_cache_js_1.forgeNodeCache.hasExactMarker("solo-toolchain-cache", [soloArchive], soloKeys.exact);
-        const tombstoned = !nodeSoloWarm && await cache
-            .restoreCache([(0, solo_poison_js_1.soloTombstonePath)(ctx.runnerTemp)], tombstoneKey, [], { lookupOnly: true })
-            .then((hit) => hit === tombstoneKey, () => false);
-        if (tombstoned) {
-            core.warning(`solo-toolchain-cache: key=${soloKeys.exact} is tombstoned as poisoned; using ${soloKeys.exact}-repaired (#633)`);
-        }
-        soloKeys = { ...soloKeys, ...(0, solo_poison_js_1.planSoloRestoreKeys)({ keys: soloKeys, tombstoned }) };
-        logger.log(`solo-toolchain-cache: key=${soloKeys.exact}`);
-        const restoreT0 = Date.now();
-        const stagingDir = path.join(ctx.runnerTemp, "setup-soldr-solo-cache");
-        const restored = await (0, phase_timing_js_1.timeSubPhase)("toolchain", "solo-restore", () => (0, solo_toolchain_cache_js_1.restoreSoloCache)({
-            keys: soloKeys,
-            rootMap: soloRootMap,
-            stagingDir,
-            log: (msg) => logger.log(msg),
-            // #316 follow-up: pass canonical archive path explicitly so
-            // save and restore agree regardless of stagingDir layout.
-            cacheArchivePath: soloArchive,
-            nodeRustup,
-        }));
-        soloMatchedKey = restored.matchedKey;
-        soloRestoredBytes = restored.restoredBytes;
-        let verifiedMatch = true;
-        if (restored.verified && restored.matchedKey) {
-            const expected = result.toolchain.cacheChannel.trim();
-            const verify = await (0, solo_toolchain_cache_js_1.verifyRestoredToolchain)({
-                expectedRelease: expected,
-                resolveChannel: soloChannelResolver,
-                expectedTargets: result.toolchain.targets,
-                expectedComponents: result.toolchain.components,
-                checkRegisteredTargets: true,
-                checkRegisteredComponents: true,
-                channel: result.toolchain.channel,
-                rustupCommand: process.platform === "win32" ? "rustup.exe" : "rustup",
-                bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
-                allowUnmanagedProbe: !result.enabled,
-                log: (msg) => logger.log(msg),
-            });
-            verifiedMatch = verify.match;
-            if (verifiedMatch) {
-                // #636: entries saved with an identity must also match its commit.
-                const identityPath = (0, solo_poison_js_1.soloIdentityPath)(ctx.runnerTemp);
-                const identityKey = (0, solo_poison_js_1.soloIdentityKey)(restored.matchedKey);
-                const recorded = forge_node_cache_js_1.forgeNodeCache.isWarm("solo-toolchain-cache") ? null : await cache
-                    .restoreCache([identityPath], identityKey, [])
-                    .then((hit) => (hit === identityKey ? (0, solo_poison_js_1.parseSoloIdentity)(fs.readFileSync(identityPath, "utf8")) : null), () => null);
-                const identityVerdict = (0, solo_poison_js_1.compareSoloIdentity)(recorded, verify.observedRelease
-                    ? { release: verify.observedRelease, commitHash: verify.observedCommit ?? null }
-                    : null);
-                logger.log(`solo-toolchain-cache: identity ${identityVerdict} recorded=${recorded?.commitHash ?? "none"} observed=${verify.observedCommit ?? "none"}`);
-                if (identityVerdict === "mismatch")
-                    verifiedMatch = false;
-            }
-        }
-        soloRestoreInvalid = Boolean(restored.matchedKey) && (!restored.verified || !verifiedMatch);
-        if (soloRestoreInvalid) {
-            forge_node_cache_js_1.forgeNodeCache.reject("solo-toolchain-cache");
-        }
-        else if (restored.matchedKey && restored.verified && verifiedMatch) {
-            forge_node_cache_js_1.forgeNodeCache.publish("solo-toolchain-cache", (msg) => logger.log(msg));
-        }
-        if (soloRestoreInvalid && nodeRustup) {
-            logger.warning("solo-toolchain-cache: node restore failed validation; provisioning with rustup");
-            soloRestoreInvalid = false;
-            soloMatchedKey = "";
-        }
-        if (soloRestoreInvalid && result.rustupStrategy !== "managed") {
-            throw new Error(`solo-toolchain-cache: restored toolchain failed validation in ${result.rustupStrategy} RUSTUP_HOME; refusing automatic repair of a user-owned toolchain`);
-        }
-        forceToolchainRepair = soloRestoreInvalid;
-        if (soloRestoreInvalid) {
-            core.warning(`solo-toolchain-cache: restored entry failed validation; key=${restored.matchedKey} ` +
-                `archive=${restored.restoredBytes}B. The requested toolchain and targets will be repaired, ` +
-                `then the poisoned cache entry will be deleted and replaced (#473).`);
-        }
-        soloExactHit = restored.hit && restored.verified && verifiedMatch;
-        core.saveState("soloToolchainEnabled", "true");
-        core.saveState("soloToolchainExactKey", soloKeys.exact);
-        core.saveState("soloToolchainMatchedKey", soloMatchedKey);
-        core.saveState("soloToolchainExactHit", soloExactHit ? "true" : "false");
-        core.saveState("soloToolchainRestoreInvalid", soloRestoreInvalid ? "true" : "false");
-        core.saveState("soloToolchainInvalidMatchedKey", soloRestoreInvalid ? soloMatchedKey : "");
-        core.saveState("soloToolchainRestoredBytes", String(soloRestoredBytes));
-        core.saveState("soloToolchainLevel", soloLevel);
-        core.saveState("soloToolchainChannel", result.toolchain.channel);
-        statsCollector.record({
-            label: "solo-toolchain-cache",
-            operation: "restore",
-            hit: soloExactHit,
-            key: soloKeys.exact,
-            matchedKey: soloMatchedKey,
-            restoreKeys: soloKeys.fallbacks,
-            archiveBytes: restored.restoredBytes || null,
-            inflatedBytes: null,
-            fileCount: null,
-            durationMs: Date.now() - restoreT0,
-            timestamp: new Date().toISOString(),
-        });
-    }
-    else {
-        core.saveState("soloToolchainEnabled", "false");
-        core.saveState("soloToolchainRestoreInvalid", "false");
-    }
-    const baselineSnapshot = soloEnabled
-        ? await (0, phase_timing_js_1.timeSubPhase)("toolchain", "snapshot-base", () => (0, toolchain_snapshot_js_1.walkSnapshot)(snapshotRoots))
-        : null;
-    // #323: when solo-cache exact-hit AND verifyRestoredToolchain
-    // passed, the requested toolchain is already on disk from the
-    // restore. `rustup toolchain install` would be a no-op but still
-    // costs ~8s on hosted runners (self-update check, metadata fetch,
-    // profile diff). Skip the install entirely on the verified
-    // exact-hit path. The snapshot still runs so cache-save logic
-    // downstream sees an unchanged tree (install-delta empty).
-    if (publicToolchain) {
-        core.setOutput("toolchain", result.toolchain.channel.trim() || "stable");
-    }
-    else if ((0, scope_lower_js_1.provisionProvidedToolchain)(result, {
-        log: (msg) => logger.log(msg),
-        addPath: (p) => core.addPath(p),
-        exportVariable: (name, value) => core.exportVariable(name, value),
-    })) {
-        // #713: the image provides this toolchain read-only; nothing to fetch.
-    }
-    else if (soloExactHit) {
-        logger.log("toolchain: solo-cache exact-hit + verified — skipping rustup install (#323)");
-        // The restored tree is already valid, but the skipped installer is also
-        // where ensureRustToolchain normally exports the selected channel. Keep
-        // cache-hit jobs explicit so rustup proxies used by later probes never
-        // depend on a runner-global default toolchain.
-        core.exportVariable("RUSTUP_TOOLCHAIN", result.toolchain.channel);
-        process.env["RUSTUP_TOOLCHAIN"] = result.toolchain.channel;
-    }
-    else {
-        // #557: on act/self-hosted runners, reuse the toolchain a previous run
-        // kept in RUNNER_TOOL_CACHE instead of reinstalling it every job.
-        const rustupStore = cacheEnabled ? (0, rustup_tool_cache_js_1.adoptRustupToolCache)({
-            env: process.env,
-            rustupHome: result.rustupHome,
-            request: {
-                channel: result.toolchain.channel.trim(),
-                profile: result.toolchain.profile.trim() || "minimal",
-                components: result.toolchain.components,
-                targets: result.toolchain.targets,
-            },
-            offReason: (0, rustup_tool_cache_js_1.rustupStoreOffReason)({
-                strategy: result.rustupStrategy,
-                soloToolchainCache: soloEnabled,
-                dylint: result.dylintCache.cacheIdentity !== "",
-                channel: result.toolchain.channel,
-            }),
-            logger: storeLogger,
-        }) : null;
-        await (0, phase_timing_js_1.timeSubPhase)("toolchain", "rustup-install", async () => (0, ensure_rust_toolchain_js_1.ensureRustToolchain)({
-            resolveResult: result,
-            setupCacheExactHit,
-            getBootstrapSoldr: ctx.getBootstrapSoldr,
-            forceRepair: forceToolchainRepair,
-            reuseNodeToolchain: Boolean(nodeCacheRoot && nodeRustup && result.rustupStrategy === "explicit"),
-            skipVersionSmokeProbe: result.enabled,
-        }));
-        if (rustupStore)
-            (0, rustup_tool_cache_js_1.publishRustupToolCache)({ rustupHome: result.rustupHome, plan: rustupStore, logger: storeLogger });
-        if (forceToolchainRepair) {
-            const repaired = await (0, solo_toolchain_cache_js_1.verifyRestoredToolchain)({
-                expectedRelease: result.toolchain.cacheChannel.trim(),
-                resolveChannel: soloChannelResolver,
-                expectedTargets: result.toolchain.targets,
-                expectedComponents: result.toolchain.components,
-                checkRegisteredTargets: true,
-                checkRegisteredComponents: true,
-                channel: result.toolchain.channel,
-                rustupCommand: process.platform === "win32" ? "rustup.exe" : "rustup",
-                bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
-                allowUnmanagedProbe: !result.enabled,
-                log: (msg) => logger.log(msg),
-            });
-            if (!repaired.match) {
-                // #2342: the in-place repair could not displace the restored
-                // toolchain. Discard it and install from scratch rather than
-                // turning one bad cache entry into a CI outage.
-                await (0, solo_poison_js_1.coldInstallAfterFailedRepair)({
-                    rustupHome: result.rustupHome,
-                    channel: result.toolchain.channel,
-                    key: soloMatchedKey,
-                    warn: (msg) => core.warning(msg),
-                    reinstall: async () => (0, ensure_rust_toolchain_js_1.ensureRustToolchain)({
-                        resolveResult: result,
-                        setupCacheExactHit: false,
-                        getBootstrapSoldr: ctx.getBootstrapSoldr,
-                        forceRepair: true,
-                        skipVersionSmokeProbe: result.enabled,
-                    }),
-                    verify: async () => (0, solo_toolchain_cache_js_1.verifyRestoredToolchain)({
-                        expectedRelease: result.toolchain.cacheChannel.trim(),
-                        resolveChannel: soloChannelResolver,
-                        expectedTargets: result.toolchain.targets,
-                        expectedComponents: result.toolchain.components,
-                        channel: result.toolchain.channel,
-                        rustupCommand: process.platform === "win32" ? "rustup.exe" : "rustup",
-                        bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
-                        allowUnmanagedProbe: !result.enabled,
-                        log: (msg) => logger.log(msg),
-                    }),
-                });
-            }
-            logger.log(`solo-toolchain-cache: repaired toolchain and requested targets verified for key=${soloMatchedKey}`);
-        }
-    }
-    if (soloEnabled && preRestoreSnapshot && baselineSnapshot) {
-        const postInstallSnapshot = await (0, phase_timing_js_1.timeSubPhase)("toolchain", "snapshot-post", () => (0, toolchain_snapshot_js_1.walkSnapshot)(snapshotRoots));
-        const toolchainDiff = (0, toolchain_snapshot_js_1.diffSnapshots)(baselineSnapshot, postInstallSnapshot);
-        const toolchainDiffStats = (0, toolchain_snapshot_js_1.diffStats)(toolchainDiff);
-        // Also compute the save-diff (post-install vs pre-restore) so post.ts
-        // has the full above-runner manifest to tar.
-        if (ctx.runnerTemp) {
-            const saveDiff = (0, toolchain_snapshot_js_1.diffSnapshots)(preRestoreSnapshot, postInstallSnapshot);
-            const saveDiffStats = (0, toolchain_snapshot_js_1.diffStats)(saveDiff);
-            const saveDiffPath = path.join(ctx.runnerTemp, "setup-soldr-solo-save-diff.json");
-            try {
-                await fs.promises.writeFile(saveDiffPath, (0, toolchain_snapshot_js_1.serializeManifest)(saveDiff, saveDiffStats), "utf8");
-                core.saveState("soloToolchainSaveDiffPath", saveDiffPath);
-                // The post step compares the toolchain against this setup-time tree
-                // so changes made by later steps are saved with their files.
-                const setupTreePath = path.join(ctx.runnerTemp, "setup-soldr-solo-setup-tree.json");
-                await fs.promises.writeFile(setupTreePath, (0, solo_toolchain_cache_js_1.serializeSetupTree)(postInstallSnapshot, soloRootMap["rustup-toolchains"]), "utf8");
-                core.saveState("soloToolchainSetupTreePath", setupTreePath);
-                core.saveState("soloToolchainIncrementalEmpty", toolchainDiff.added.length === 0 ? "true" : "false");
-                logger.log(`solo-toolchain-cache: save-diff added=${saveDiffStats.addedFiles} files (${saveDiffStats.addedBytes < 1024 * 1024
-                    ? `${(saveDiffStats.addedBytes / 1024).toFixed(1)}KB`
-                    : `${(saveDiffStats.addedBytes / 1024 / 1024).toFixed(1)}MB`}) ` +
-                    `incremental-empty=${toolchainDiff.added.length === 0}`);
-            }
-            catch (err) {
-                logger.log(`solo-toolchain-cache: save-diff write failed: ${err instanceof Error ? err.message : String(err)}`);
-            }
-        }
-        const fmtMB = (bytes) => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`;
-        logger.log(`toolchain-snapshot: added=${toolchainDiffStats.addedFiles} files (${fmtMB(toolchainDiffStats.addedBytes)}) ` +
-            `changed=${toolchainDiffStats.changedFiles} removed=${toolchainDiffStats.removedFiles}`);
-        if (ctx.runnerTemp) {
-            const manifestPath = path.join(ctx.runnerTemp, "setup-soldr-toolchain-diff.json");
-            try {
-                await fs.promises.writeFile(manifestPath, (0, toolchain_snapshot_js_1.serializeManifest)(toolchainDiff, toolchainDiffStats), "utf8");
-                logger.log(`toolchain-snapshot: manifest at ${manifestPath}`);
-            }
-            catch (err) {
-                logger.log(`toolchain-snapshot: manifest write failed: ${err instanceof Error ? err.message : String(err)}`);
-            }
-        }
-    }
-    else {
-        logger.log("toolchain: solo-toolchain-cache off — skipping toolchain snapshots (#525)");
-    }
-    toolchainPhaseMs = Math.round((await (0, phase_timing_js_1.finishPhase)("toolchain")) * 1000);
-    // ---- install soldr ----
-    // Restore soldr-mini-cache synchronously so the install dir is quiescent
-    // before ensureSoldr's installedVersion() check or any later soldr spawn.
-    await (0, phase_timing_js_1.markPhase)("install");
-    await installSoldr();
-    await (0, verdict_setup_js_1.verdictAfterInstall)(verdict, { soldrPath: result.soldrPath, workspace: result.workspace, log: (m) => logger.log(m) });
-    installPhaseMs = Math.round((await (0, phase_timing_js_1.finishPhase)("install")) * 1000);
-    // ---- zccache-seed ----
-    // Pin setup-soldr's zccache before user workflow steps. The pinned
-    // install is home-anchored inside soldr, so later self-tests can isolate
-    // SOLDR_CACHE_DIR without repeating release lookup or cargo-install fallback.
-    await (0, phase_timing_js_1.markPhase)("zccache-seed");
-    await (0, zccache_seed_js_1.seedZccache)({
-        budget: optionalBudget,
-        soldrPath: result.soldrPath,
-        actionRoot: actionRoot(),
-        enabled: result.enabled,
-        strict: isTruthy(inputs.zccacheSeedStrict),
-        log: (msg) => logger.log(msg),
-        warn: (msg) => logger.warning(msg),
-    });
-    await (0, phase_timing_js_1.finishPhase)("zccache-seed");
-    // Export SOLDR_BINARY so shims can exec it directly
-    core.exportVariable("SOLDR_BINARY", result.soldrPath);
-    core.saveState("setupSoldrPassthrough", result.enabled ? "false" : "true");
-    // ---- shims ----
-    if (result.shimsEnabled) {
-        await (0, ensure_shims_js_1.ensureShims)({
-            shimsDir: result.shimsDir,
-            soldrPath: result.soldrPath,
-            isWindows: process.platform === "win32",
-            log: (msg) => logger.log(msg),
-        });
-    }
-    // ---- verify ----
-    await (0, phase_timing_js_1.markPhase)("verify");
-    let soldrRuntimeVersion = "passthrough";
-    if (result.enabled) {
-        const verify = await (0, verify_soldr_js_1.verifySoldr)({
-            soldrPath: result.soldrPath,
-            buildCacheMode: result.buildCache.mode,
-            requireRustPlan: result.targetCache.enabled,
-            minimumVersion: result.blessedPrepareCache.target ? "0.8.43" : undefined,
-        });
-        core.setOutput("soldr-version", verify.soldrVersion);
-        core.setOutput("soldr_version", verify.soldrVersion);
-        soldrRuntimeVersion = verify.soldrVersion;
-        core.saveState("soldrRuntimeVersion", verify.soldrVersion);
-    }
-    else {
-        core.setOutput("soldr-version", "passthrough");
-        core.setOutput("soldr_version", "passthrough");
-    }
-    await (0, phase_timing_js_1.finishPhase)("verify");
-    // ---- Dylint foundation ----
-    // Dylint mode is a complete setup contract: Soldr fetches and verifies its
-    // pinned command binaries, dated nightly/components, and matching driver.
-    // Direct Dylint UI tests also need the managed linker directory on PATH.
-    await (0, phase_timing_js_1.markPhase)("dylint-prepare");
-    if (result.dylintCache.cacheIdentity !== "" && result.dylintCache.toolchain) {
-        await (0, ensure_rust_toolchain_js_1.provisionForgePublicDylintToolchain)({
-            workspace: result.workspace,
-            rustupHome: result.rustupHome,
-            dylintToolchain: result.dylintCache.toolchain,
-            crossTargets: result.dylintCache.crossTargets,
-        });
-    }
-    await (0, prepare_dylint_js_1.prepareDylint)({
-        // cacheIdentity exists for Dylint mode even when every cache layer is
-        // disabled; preparation is functionality, not a cache side effect.
-        enabled: result.dylintCache.cacheIdentity !== "",
-        soldrPath: result.soldrPath,
-        soldrRoot: result.soldrRoot,
-        workspace: result.workspace,
-        cargoDylintVersion: result.dylintCache.cargoDylintVersion,
-        dylintLinkVersion: result.dylintCache.dylintLinkVersion,
-        crossTargets: result.dylintCache.crossTargets,
-        addPath: (directory) => core.addPath(directory),
-    });
-    await (0, phase_timing_js_1.finishPhase)("dylint-prepare");
-    // ---- cargo-registry extraction ----
-    // Network download overlapped other layers in parallel-restore. Extraction
-    // starts only after the Soldr binary has been installed and runtime-verified.
-    await (0, phase_timing_js_1.markPhase)("cargo-registry-extract");
-    const registryDownload = cargoRegistryDownload;
-    const registryExtractStartedMs = Date.now();
-    if (registryDownload) {
-        let archiveBytes = null;
-        let restoredBytes = null;
-        let restoredFiles = null;
-        let restoredHit = registryDownload.hit;
-        let matched = registryDownload.matchedKey;
-        const markRegistryMiss = () => {
-            forge_node_cache_js_1.forgeNodeCache.reject("cargo-registry-cache");
-            restoredHit = false;
-            matched = "";
-            core.setOutput("cargo-registry-cache-hit", "false");
-            core.setOutput("cargo_registry_cache_hit", "false");
-            core.saveState("cargoRegistryCacheExactHit", "false");
-            core.saveState("cargoRegistryCacheMatchedKey", "");
-        };
-        if (matched && !forge_node_cache_js_1.forgeNodeCache.reusesLiveData("cargo-registry-cache")) {
-            try {
-                const archiveResult = await (0, cargo_registry_archive_js_1.restoreCargoRegistryArchive)({
-                    budget: optionalBudget,
-                    plan: result.cargoRegistryCache.archive,
-                    cargoHome: result.cargoHome,
-                    soldrPath: result.soldrPath,
-                    soldrVersion: soldrRuntimeVersion,
-                    cacheKey: matched,
-                    autoDefenderExclude: process.platform === "win32",
-                    debug: debugMode,
-                    log: debugLog,
-                });
-                if (!archiveResult.used) {
-                    logger.log(`cargo-registry: ${archiveResult.codecPath} unavailable for runtime Soldr ${soldrRuntimeVersion}; treating restored entry as a miss`);
-                    markRegistryMiss();
-                }
-                else {
-                    archiveBytes = archiveResult.archiveBytes;
-                    restoredBytes = archiveResult.restoredBytes;
-                    restoredFiles = archiveResult.restoredFiles;
-                    if (archiveBytes === 0 || restoredFiles === 0) {
-                        logger.warning(`cargo-registry: matched key ${matched} produced an unusable payload: ` +
-                            `archive=${archiveBytes}B extracted_files=${restoredFiles} ` +
-                            `extracted_bytes=${restoredBytes}; treating as miss`);
-                        markRegistryMiss();
-                    }
-                    else {
-                        forge_node_cache_js_1.forgeNodeCache.publish("cargo-registry-cache", (msg) => logger.log(msg));
-                        dependencyCacheMatchedKeys.push(matched);
-                        if (registrySeedLayer) {
-                            seededLayers.add("cargo-home");
-                            logger.log(`cargo-registry: seeded cold persistent root from ${matched} (read-only, #691)`);
-                        }
-                        logger.log(`cargo-registry: extracted format=${archiveResult.codecPath} archive_bytes=${archiveBytes} restored_bytes=${restoredBytes} files=${restoredFiles} duration_ms=${archiveResult.durationMs}`);
-                    }
-                }
-            }
-            catch (err) {
-                const errorCode = err?.code;
-                const encryptionFailure = errorCode === "EAUTHFAIL" || errorCode === "EENCNOKEY";
-                const skipEncryptionFailure = shouldSkipCargoRegistryExtractionError(err, result.cargoRegistryCache.archive.format, process.env["SETUP_SOLDR_CACHE_ENCRYPT_ON_FAILURE"]);
-                if (skipEncryptionFailure) {
-                    core.warning(`cargo-registry encrypted archive could not be restored; cache-encrypt-on-failure=skip treats it as a cold miss: ${err instanceof Error ? err.message : String(err)}`);
-                    markRegistryMiss();
-                }
-                else if (encryptionFailure) {
-                    throw new Error(`cargo-registry archive extraction failed for ${registryDownload.hit ? "exact-hit" : "fallback-hit"} ${matched}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
-                }
-                else {
-                    logger.warning(`cargo-registry: matched key ${matched} produced an unusable payload: ` +
-                        `${err instanceof Error ? err.message : String(err)}; treating as miss`);
-                    markRegistryMiss();
-                }
-            }
-        }
-        statsCollector.record({
-            label: `cargo-registry-${result.cargoRegistryCache.archive.format}`,
-            operation: "restore",
-            hit: restoredHit,
-            key: result.cargoRegistryCache.key,
-            matchedKey: matched,
-            restoreKeys: [result.cargoRegistryCache.restorePrefix],
-            archiveBytes,
-            inflatedBytes: restoredBytes,
-            fileCount: restoredFiles,
-            // #796: the download plus the extraction, not the install in between.
-            durationMs: (0, cargo_registry_archive_js_1.cargoRegistryRestoreMs)(registryDownload, registryDownload.matchedKey
-                ? { extractStartedMs: registryExtractStartedMs, nowMs: Date.now() }
-                : null),
-            timestamp: new Date().toISOString(),
-        });
-    }
-    await (0, phase_timing_js_1.finishPhase)("cargo-registry-extract");
-    // ---- cross-prepare ----
-    await (0, phase_timing_js_1.markPhase)("cross-prepare");
-    const preparePlan = result.blessedPrepareCache;
-    if (preparePlan.target) {
-        if (!result.enabled)
-            throw new Error("cross-targets requires enable: true");
-        const installedVersion = result.soldrVersionResolved || result.soldrVersionRequested;
-        (0, blessed_cross_prepare_js_1.assertMinimumSoldrVersion)(installedVersion);
-        const exactHit = core.getState("blessedPrepareCacheExactHit") === "true";
-        const matchedKey = core.getState("blessedPrepareCacheMatchedKey");
-        const prepareTargets = (0, blessed_cross_prepare_js_1.prepareTargetsFor)(preparePlan.target);
-        const archivesExist = preparePlan.archivePaths.length === prepareTargets.length
-            && preparePlan.archivePaths.every((archivePath) => fs.existsSync(archivePath) && fs.statSync(archivePath).size > 0);
-        const cacheUse = (0, blessed_cross_prepare_js_1.decideBlessedPrepareCacheUse)({
-            enabled: preparePlan.enabled,
-            exactHit,
-            matchedKey,
-            archivesExist,
-        });
-        const { effectiveExactHit, fallbackHit } = cacheUse;
-        if (exactHit && !archivesExist) {
-            logger.log("cross-prepare: exact cache key restored without every prepared archive; reseeding");
-            core.saveState("blessedPrepareCacheExactHit", "false");
-            core.setOutput("blessed-prepare-cache-hit", "false");
-        }
-        logger.log(`cross-prepare: target=${preparePlan.target} cache=${preparePlan.enabled ? (effectiveExactHit ? "hit" : fallbackHit ? "fallback-hit" : "miss") : "disabled"}`);
-        const contracts = [];
-        for (const [index, target] of prepareTargets.entries()) {
-            const prepared = await (0, blessed_cross_prepare_js_1.executeBlessedPrepare)({
-                soldrPath: result.soldrPath,
-                target,
-                githubEnv: process.env["GITHUB_ENV"],
-                archivePath: preparePlan.archivePaths[index],
-                // Fallback archives are intentionally replayed across Soldr releases.
-                // Soldr always validates expected versioned paths after restore and
-                // downloads only missing/current assets before saving the exact key.
-                restore: cacheUse.restore,
-                save: cacheUse.save,
-            });
-            if (cacheUse.save && !prepared.archiveSaved) {
-                logger.log(`cross-prepare: soldr had nothing to save for ${target} (toolchain served from a read-only layer); the post step skips this cache save`);
-            }
-            const targetPlan = await queryTargetPlan(result.soldrPath, target, (message) => logger.log(message));
-            if (!targetPlan) {
-                throw new Error(`Soldr did not report a machine-readable target plan for ${target}; target capability is unavailable`);
-            }
-            contracts.push((0, target_lifecycle_js_1.normalizeTargetPlan)(target, targetPlan));
-        }
-        const contract = preparePlan.target === "universal2-apple-darwin"
-            ? (0, target_lifecycle_js_1.buildUniversal2TargetContract)(contracts)
-            : contracts[0];
-        publishTargetContract(result, contract, logger);
-        core.saveState("blessedPrepareComplete", "true");
-    }
-    await (0, phase_timing_js_1.finishPhase)("cross-prepare");
-    // ---- cook (prebuild-deps via soldr-cook) ----
-    // The RESTORE was kicked off as a background promise right after the
-    // parallel-restore block above — we just await its result here. The
-    // RUN (`soldr cook`) still happens in this phase if
-    // the restore missed.
-    // Failures here are logged but never fail the action — the user's
-    // own cargo build will still work without the cooked deps.
-    await (0, phase_timing_js_1.markPhase)("cook");
-    if (cookActive && cookLayeredRestorePromise) {
-        const restore = await cookLayeredRestorePromise;
-        const loaded = await (0, cook_cache_js_1.loadLayeredCookCache)({
-            soldrBinary: result.soldrPath,
-            projectRoot: cookProjectRoot,
-            targetDir: cookTargetDir,
-            baseArchivePath: cookBaseArchive,
-            deltaArchivePath: cookDeltaArchive,
-            baseManifestPath: cookBaseManifest,
-            restore,
-            log: (msg) => logger.log(msg),
-            warn: (msg) => logger.warning(msg),
-        });
-        const baseReady = (0, cook_cache_js_1.layeredCookBaseReady)(restore, loaded);
-        const deltaReady = (0, cook_cache_js_1.layeredCookDeltaReady)(restore, loaded);
-        const cookPersistentRoot = (0, persistent_root_js_1.activePersistentRoot)();
-        const cookDeltaActive = cookDeltaEnabled && !cookPersistentRoot;
-        const cookReady = (0, cook_cache_js_1.layeredCookReady)({
-            baseReady,
-            deltaReady,
-            deltaEnabled: cookDeltaEnabled,
-            persistentRoot: cookPersistentRoot,
-        });
-        if (baseReady && restore.base.matchedKey) {
-            dependencyCacheMatchedKeys.push(restore.base.matchedKey);
-        }
-        if (deltaReady && restore.delta.matchedKey) {
-            dependencyCacheMatchedKeys.push(restore.delta.matchedKey);
-        }
-        core.setOutput("cook-cache-base-hit", baseReady ? "true" : "false");
-        core.setOutput("cook-cache-delta-hit", deltaReady ? "true" : "false");
-        core.setOutput("cook-cache-hit", baseReady ? "true" : "false");
-        core.setOutput("cook-cache-status", deltaReady ? "hit" : baseReady ? "base-hit" : "miss");
-        core.setOutput("cook-cache-load-report-json", JSON.stringify({
-            base: loaded.baseReport,
-            delta: loaded.deltaReport,
-        }));
-        statsCollector.record({
-            label: "cook-cache-base",
-            operation: "restore",
-            hit: baseReady,
-            key: cookBaseKey,
-            matchedKey: restore.base.matchedKey,
-            restoreKeys: [],
-            archiveBytes: restore.base.archiveBytes || null,
-            inflatedBytes: null,
-            fileCount: loaded.baseReport?.cacheFilesRestored ?? null,
-            durationMs: Date.now() - cookRestoreT0,
-            timestamp: new Date().toISOString(),
-        });
-        if (cookDeltaActive)
-            statsCollector.record({
-                label: "cook-cache-delta",
-                operation: "restore",
-                hit: deltaReady,
-                key: cookDeltaKey,
-                matchedKey: restore.delta.matchedKey,
-                restoreKeys: cookDeltaRestoreKeys,
-                archiveBytes: restore.delta.archiveBytes || null,
-                inflatedBytes: null,
-                fileCount: loaded.deltaReport?.cacheFilesRestored ?? null,
-                durationMs: Date.now() - cookRestoreT0,
-                timestamp: new Date().toISOString(),
-            });
-        let cookRan = false;
-        if (!cookReady) {
-            const runRes = await (0, cook_cache_js_1.runCookRecipes)({
-                soldrBinary: result.soldrPath,
-                projectRoot: cookProjectRoot,
-                recipes: cookRecipes,
-                log: (msg) => logger.log(msg),
-            });
-            cookRan = runRes.exitCode === 0;
-        }
-        else {
-            logger.log(cookDeltaActive
-                ? "cook: base+delta cache hit - skipping cook run, target/deps already warm"
-                : "cook: base cache hit - skipping cook run, target/deps already warm");
-        }
-        const cookSaveLayer = (0, cook_cache_js_1.selectCookSaveLayer)(cookRan, baseReady, cookDeltaEnabled);
-        core.saveState("cookEnabled", "true");
-        core.saveState("cookLayered", "true");
-        core.saveState("cookBaseExactKey", cookBaseKey);
-        core.saveState("cookDeltaExactKey", cookDeltaKey);
-        core.saveState("cookBaseMatchedKey", restore.base.matchedKey);
-        core.saveState("cookDeltaMatchedKey", restore.delta.matchedKey);
-        core.saveState("cookBaseHit", baseReady ? "true" : "false");
-        core.saveState("cookDeltaHit", deltaReady ? "true" : "false");
-        core.saveState("cookHit", cookReady ? "true" : "false");
-        core.saveState("cookRan", cookRan ? "true" : "false");
-        core.saveState("cookSaveLayer", cookSaveLayer);
-        core.saveState("cookProjectRoot", cookProjectRoot);
-        core.saveState("cookTargetDir", cookTargetDir);
-        core.saveState("cookBaseArchive", cookBaseArchive);
-        core.saveState("cookDeltaArchive", cookDeltaArchive);
-        core.saveState("cookBaseManifest", cookBaseManifest);
-        core.saveState("cookSoldrBinary", result.soldrPath);
-        // #268/#358: cook-cache-base previously used zstd-level 19, but
-        // production observation showed 165s of compress wall-clock per
-        // matrix job for ~224 MB output. In a 5-way matrix where 1 job
-        // wins the cache reservation and 4 lose the race, that's 660s
-        // of post-step CPU wasted per CI cycle. Lowering to -9 cuts the
-        // compress wall-clock ~4× (target ~40s) at the cost of ~25%
-        // larger archive (~280 MB) and ~1s extra upload wall-clock per
-        // save. zstd decompression speed is level-independent, so warm
-        // restores are unaffected. Net: ~125s win per save-attempt, big
-        // multiplier on race-loss scenarios.
-        //
-        // zackees/ci.yml#227 & #752: those are the GitHub levels; a local runner
-        // (ACT=true) or local-only persistent-root cook-store has no WAN upload
-        // budget and compresses at -1.
-        const localCookCompression = (0, local_profile_js_1.isLocalRunner)(process.env) || Boolean(cookPersistentRoot);
-        core.saveState("cookCompressLevel", (0, local_profile_js_1.cacheProfileDefault)("cook-base-zstd-level", localCookCompression));
-        core.saveState("cookDeltaCompressLevel", (0, local_profile_js_1.cacheProfileDefault)("cook-delta-zstd-level", localCookCompression));
-        // #513: capture the dependency closure NOW, before the consumer's
-        // first-party build mutates target/. The old deferred (post-step) save
-        // snapshotted post-build state — that is how cook-base entries reached
-        // ~1 GB in this repository's self-test lane (first-party soldr-cli
-        // artifacts rode along). The inventory measured immediately after cook
-        // is also the ceiling any later fallback save may upload.
-        core.saveState("cookSavedEarly", "false");
-        if (cookRan && cookSaveLayer !== "none") {
-            const saveLayer = cookSaveLayer === "delta" ? "delta" : "base";
-            const saveKey = saveLayer === "delta" ? cookDeltaKey : cookBaseKey;
-            const archivePath = saveLayer === "delta" ? cookDeltaArchive : cookBaseArchive;
-            const zstdLevel = (0, local_profile_js_1.cacheProfileDefault)(saveLayer === "delta" ? "cook-delta-zstd-level" : "cook-base-zstd-level", localCookCompression);
-            let inventory = { fileCount: 0, bytes: 0 };
-            try {
-                inventory = await (0, cook_cache_js_1.measureDirInventory)(cookTargetDir);
-            }
-            catch (err) {
-                logger.warning(`cook-cache: inventory measurement failed: ${err instanceof Error ? err.message : String(err)}`);
-            }
-            core.saveState("cookInventoryFileCount", String(inventory.fileCount));
-            core.saveState("cookInventoryBytes", String(inventory.bytes));
-            const maxFileCount = Math.ceil(inventory.fileCount * 1.05);
-            logger.log(`cook-cache: capturing ${saveLayer} immediately after cook (#513): ` +
-                `inventory files=${inventory.fileCount} bytes=${inventory.bytes} ` +
-                `upload ceiling=${maxFileCount}`);
-            const saveStart = Date.now();
-            let saveReportJson = JSON.stringify({
-                layer: saveLayer,
-                status: "failed",
-                fileCount: null,
-                archiveBytes: null,
-                inventoryFileCount: inventory.fileCount,
-                inventoryBytes: inventory.bytes,
-                ratio: null,
-                durationMs: 0,
-            });
-            try {
-                const saveResult = await (0, cook_cache_js_1.saveLayeredCookCache)({
-                    soldrBinary: result.soldrPath,
-                    projectRoot: cookProjectRoot,
-                    targetDir: cookTargetDir,
-                    exactKey: saveKey,
-                    archivePath,
-                    layer: saveLayer,
-                    zstdLevel,
-                    baseManifestPath: cookBaseManifest,
-                    maxFileCount,
-                    log: (msg) => logger.log(msg),
-                });
-                const ratio = saveResult.fileCount && inventory.fileCount > 0
-                    ? saveResult.fileCount / inventory.fileCount
-                    : null;
-                saveReportJson = JSON.stringify({
-                    layer: saveLayer,
-                    status: saveResult.status,
-                    fileCount: saveResult.fileCount ?? null,
-                    archiveBytes: saveResult.archiveBytes ?? null,
-                    inventoryFileCount: inventory.fileCount,
-                    inventoryBytes: inventory.bytes,
-                    ratio,
-                    durationMs: Date.now() - saveStart,
-                });
-                statsCollector.record({
-                    label: `cook-cache-${saveLayer}`,
-                    operation: "save",
-                    status: saveResult.status,
-                    hit: false,
-                    key: saveKey,
-                    matchedKey: "",
-                    restoreKeys: [],
-                    archiveBytes: (saveResult.status === "saved" || saveResult.status === "saved-local") ? (saveResult.archiveBytes ?? null) : null,
-                    inflatedBytes: null,
-                    fileCount: (saveResult.status === "saved" || saveResult.status === "saved-local") ? (saveResult.fileCount ?? null) : null,
-                    durationMs: Date.now() - saveStart,
-                    compressMs: saveResult.compressMs,
-                    uploadMs: saveResult.uploadMs,
-                    timestamp: new Date().toISOString(),
-                });
-                if (saveResult.status !== "saved" && saveResult.status !== "saved-local") {
-                    logger.warning(`cook-cache-${saveLayer}: early save status=${saveResult.status} ` +
-                        `error=${saveResult.error ?? "none"}; the post step will retry ` +
-                        `under the cook-time inventory ceiling`);
-                }
-                const earlyHandled = saveResult.status === "saved" ||
-                    saveResult.status === "saved-local" ||
-                    saveResult.status === "skipped-race" ||
-                    saveResult.status === "skipped-race-precheck";
-                core.saveState("cookSavedEarly", earlyHandled ? "true" : "false");
-            }
-            catch (err) {
-                logger.warning(`cook-cache-${saveLayer}: early save failed: ` +
-                    `${err instanceof Error ? err.message : String(err)}; the post step ` +
-                    `will retry under the cook-time inventory ceiling`);
-            }
-            core.saveState("cookSaveReport", saveReportJson);
-            core.setOutput("cook-cache-save-report-json", saveReportJson);
-        }
-    }
-    else if (cookActive && cookRestorePromise) {
-        const restore = await cookRestorePromise;
-        core.setOutput("cook-cache-hit", restore.hit ? "true" : "false");
-        core.setOutput("cook-cache-status", restore.hit ? "hit" : "miss");
-        statsCollector.record({
-            label: "cook-cache",
-            operation: "restore",
-            hit: restore.hit,
-            key: cookKey,
-            matchedKey: restore.matchedKey,
-            restoreKeys: [],
-            archiveBytes: restore.archiveBytes || null,
-            inflatedBytes: null,
-            fileCount: null,
-            durationMs: Date.now() - cookRestoreT0,
-            timestamp: new Date().toISOString(),
-        });
-        let cookRan = false;
-        if (!restore.hit) {
-            const runRes = await (0, cook_cache_js_1.runCookRecipes)({
-                soldrBinary: result.soldrPath,
-                projectRoot: cookProjectRoot,
-                recipes: cookRecipes,
-                log: (msg) => logger.log(msg),
-            });
-            cookRan = runRes.exitCode === 0;
-        }
-        else {
-            logger.log("cook: cache hit - skipping cook run, target/deps already warm");
-        }
-        core.saveState("cookEnabled", "true");
-        core.saveState("cookLayered", "false");
-        core.saveState("cookExactKey", cookKey);
-        core.saveState("cookMatchedKey", restore.matchedKey);
-        if (restore.hit && restore.matchedKey)
-            dependencyCacheMatchedKeys.push(restore.matchedKey);
-        core.saveState("cookHit", restore.hit ? "true" : "false");
-        core.saveState("cookRan", cookRan ? "true" : "false");
-        core.saveState("cookTargetDir", cookTargetDir);
-        core.saveState("cookLongWindow", "27");
-        // #268/#358: see the layered cookCompressLevel saveState above for
-        // rationale on lowering from -19. Same logic applies to the
-        // non-layered path, including the local-runner -1. --long=27 is kept
-        // at every level because restore needs the window.
-        core.saveState("cookCompressLevel", (0, local_profile_js_1.cacheProfileDefault)("cook-base-zstd-level", (0, local_profile_js_1.isLocalRunner)(process.env) || Boolean((0, persistent_root_js_1.activePersistentRoot)())));
-    }
-    else if (cookSkippedDueToTargetHit) {
-        core.setOutput("cook-cache-status", "covered-by-target-cache");
-        logger.log(`cook: skipped - target-cache matched at lockfile/shape level (matched=${targetCacheMatchedKey}); cook output would be redundant`);
-        core.saveState("cookEnabled", "false");
-        core.saveState("cookLayered", "false");
-    }
-    else {
-        logger.log(`cook: skipped - ${cookGate.reason}`);
-        core.saveState("cookEnabled", "false");
-        core.saveState("cookLayered", "false");
-    }
-    await (0, phase_timing_js_1.finishPhase)("cook");
-    // #476: content-addressed keys cannot observe a later registry yank. Start
-    // the network check only after every dependency-bearing restore has been
-    // validated, then let it run concurrently with the consumer's build. The
-    // post action joins this result before any cache save can report success.
-    const poisonedCandidates = [...new Set(dependencyCacheMatchedKeys.filter(Boolean))];
-    core.saveState("yankAuditStarted", "false");
-    if (poisonedCandidates.length > 0) {
-        const resultPath = path.join(ctx.runnerTemp, "setup-soldr-yank-audit", "result.json");
-        const configPath = path.join(ctx.runnerTemp, "setup-soldr-yank-audit", "config.json");
-        try {
-            if (!result.targetCache.lockfilePath) {
-                throw new Error("restored dependency cache has no Cargo.lock path");
-            }
-            const lockfilePath = path.isAbsolute(result.targetCache.lockfilePath)
-                ? result.targetCache.lockfilePath
-                : path.resolve(ctx.workspace, result.targetCache.lockfilePath);
-            const dependencies = (0, yank_audit_js_1.readRegistryDependencies)(lockfilePath);
-            const config = {
-                dependencies,
-                requestTimeoutMs: 30_000,
-                // Finish before post's 60s join ceiling even if every registry
-                // request stalls. The worker aborts all in-flight requests together.
-                overallTimeoutMs: 45_000,
-            };
-            fs.mkdirSync(path.dirname(configPath), { recursive: true });
-            fs.writeFileSync(configPath, `${JSON.stringify(config)}\n`, "utf8");
-            (0, yank_audit_js_1.writeYankAuditResult)(resultPath, { status: "pending" });
-            core.saveState("yankAuditStarted", "true");
-            core.saveState("yankAuditResultPath", resultPath);
-            core.saveState("yankAuditConfigPath", configPath);
-            core.saveState("yankAuditStartedAtMs", String(Date.now()));
-            core.saveState("yankAuditCacheKeys", JSON.stringify(poisonedCandidates));
-            if (dependencies.length === 0) {
-                (0, yank_audit_js_1.writeYankAuditResult)(resultPath, {
-                    status: "clean",
-                    checkedAt: new Date().toISOString(),
-                    dependencyCount: 0,
-                    checkedCount: 0,
-                    yanked: [],
-                    errors: [],
-                });
-            }
-            else {
-                const entrypoint = process.argv[1];
-                if (!entrypoint)
-                    throw new Error("Node action entrypoint is unavailable");
-                const stderrPath = path.join(path.dirname(resultPath), "worker-stderr.log");
-                const stderrFd = fs.openSync(stderrPath, "w");
-                let child;
-                try {
-                    child = (0, node_child_process_1.spawn)(process.execPath, [entrypoint, yank_audit_js_1.YANK_AUDIT_WORKER_ARG, configPath, resultPath], { detached: true, stdio: ["ignore", "ignore", stderrFd], windowsHide: true });
-                }
-                finally {
-                    fs.closeSync(stderrFd);
-                }
-                core.saveState("yankAuditStderrPath", stderrPath);
-                child.unref();
-                logger.log(`yank-audit: started pid=${child.pid ?? "unknown"} dependencies=${dependencies.length} ` +
-                    `cache_keys=${poisonedCandidates.length}`);
-            }
-        }
-        catch (err) {
-            (0, yank_audit_js_1.writeYankAuditResult)(resultPath, {
-                status: "not-checked",
-                checkedAt: new Date().toISOString(),
-                errors: [err instanceof Error ? err.message : String(err)],
-            });
-            core.saveState("yankAuditStarted", "true");
-            core.saveState("yankAuditResultPath", resultPath);
-            core.saveState("yankAuditConfigPath", configPath);
-            core.saveState("yankAuditCacheKeys", JSON.stringify(poisonedCandidates));
-            logger.warning(`yank-audit: not checked: ${err instanceof Error ? err.message : String(err)}`);
-        }
-    }
-    // ---- shared-target warning ----
-    await (0, detect_shared_target_warning_js_1.detectSharedTargetWarning)({
-        buildCacheEnabled,
-        effectiveTargetCacheEnabled: result.targetCache.enabled,
-        buildCacheMode: result.buildCache.mode,
-        targetDir: result.targetCache.targetPath,
-        soldrPath: result.soldrPath,
-    });
-    // ---- shim-bypass diagnostic ----
-    // Issue #160: when shims: true is requested but the effective environment
-    // (PATH ordering, CARGO/RUSTC/RUSTC_WRAPPER overrides) would bypass them,
-    // caching looks configured but compile work runs through plain cargo.
-    // Emit advisory warnings naming each offender. Runs at the very end so it
-    // sees the final state of process.env after every prior phase.
-    if (result.shimsEnabled) {
-        const bypassWarnings = (0, shim_bypass_check_js_1.diagnoseShimBypass)({
-            shimsEnabled: true,
-            shimDir: result.shimsDir,
-            path: process.env["PATH"] ?? "",
-            cargoEnv: process.env["CARGO"],
-            rustcEnv: process.env["RUSTC"],
-            rustcWrapperEnv: process.env["RUSTC_WRAPPER"],
-            soldrBinary: result.soldrPath,
-        });
-        for (const msg of bypassWarnings) {
-            core.warning(msg);
-        }
-        if (bypassWarnings.length === 0) {
-            logger.log(`shim-bypass check clean: shim dir ${result.shimsDir} at PATH front, no competing CARGO/RUSTC/RUSTC_WRAPPER overrides`);
-        }
-    }
-    // ---- stats report ----
-    statsCollector.report(statsMode, (msg) => logger.log(msg));
-    if (statsMode === "detailed") {
-        try {
-            await statsCollector.writeFiles(ctx.runnerTemp);
-            statsCollector.setGithubOutputs();
-        }
-        catch (err) {
-            logger.log(`stats: failed to write files: ${err instanceof Error ? err.message : String(err)}`);
-        }
-    }
-    core.saveState("statsCollector", statsCollector.serialize());
-    core.saveState("statsMode", statsMode);
-    core.saveState("compileCacheStats", result.compileCacheStats);
-    core.saveState("runnerTemp", ctx.runnerTemp);
-    if (logging) {
-        (0, diagnostics_js_1.dumpDiagnostics)({
-            phase: "main",
-            env: process.env,
-            rawInputs: inputs,
-            result,
-            cacheOutcomes: statsCollector.snapshot(),
-            logger,
-        });
-    }
-    // #269-companion (setup side): one-line aggregate of where each
-    // setup phase's wall-clock went, before we finish the `action`
-    // phase. Mirrors the post-step `cache save totals:` line that
-    // ships from `StatsCollector.saveSummaryOneLine()`. Operators see
-    // the pre-build budget at a glance without scrolling raw
-    // SETUP_SOLDR_PHASE_*_START_MS env vars or hunting through the
-    // timeline. Phases in declared serial order:
-    const setupPhaseSummary = (0, phase_timing_js_1.setupPhaseSummaryOneLine)([
-        "resolve",
-        "parallel-restore",
-        "target-tree",
-        "toolchain",
-        "install",
-        "zccache-seed",
-        "verify",
-        "cargo-registry-extract",
-        "cross-prepare",
-        "cook",
-    ]);
-    if (setupPhaseSummary)
-        core.info(setupPhaseSummary);
-    // ---- cache ledger (obs-rust/obs-studio#4954) ----
-    try {
-        let layers;
-        if (persistent.root && ledgerBefore) {
-            const history = (0, persistent_root_js_1.readLedgerHistory)(persistent.root);
-            const durations = {
-                soldr: installPhaseMs,
-                "rust-toolchain": toolchainPhaseMs,
-                "cargo-home": null,
-                zccache: null,
-            };
-            layers = Object.entries(ledgerDirs).map(([layer, dir]) => {
-                const before = ledgerBefore[layer];
-                const after = (0, cache_ledger_js_1.probeDirEntries)(dir);
-                const status = (0, cache_ledger_js_1.persistentLayerStatus)(before, after, seededLayers.has(layer));
-                const durationMs = durations[layer] ?? null;
-                return {
-                    layer,
-                    status,
-                    bytes: null,
-                    durationMs,
-                    savedMs: status === "hit" ? (0, persistent_root_js_1.lastMissDurationMs)(history, layer) : null,
-                };
-            });
-            (0, persistent_root_js_1.appendLedgerHistory)(persistent.root, {
-                at: new Date().toISOString(),
-                runId: process.env["GITHUB_RUN_ID"] ?? "",
-                layers: layers.map((l) => ({ layer: l.layer, status: l.status, durationMs: l.durationMs })),
-            });
-        }
-        else {
-            layers = (0, cache_ledger_js_1.ledgerLayersFromRestores)(statsCollector.snapshot());
-        }
-        const ledger = (0, cache_ledger_js_1.summarizeLedger)(persistent.root ? "persistent-root" : (0, local_profile_js_1.isLocalRunner)(process.env) ? "local" : "hosted", persistent.root, persistent.session?.outcome ?? null, layers);
-        core.setOutput("cache-ledger", JSON.stringify(ledger));
-        core.info((0, cache_ledger_js_1.describeLedger)(ledger));
-    }
-    catch (err) {
-        logger.log(`cache-ledger: failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    core.saveState("persistentMainComplete", "true");
-    await (0, phase_timing_js_1.finishPhase)("action");
-    // dirHasContent is exported for tests; suppress unused warning here.
-    void dirHasContent;
-}
-// Auto-invoke only when this module is run as the main entry point. This lets
-// tests import `run` (and helpers) without triggering the side-effectful
-// orchestration. The dist/main.js produced by ncc is invoked directly by the
-// Actions runtime so the check trips and the action executes normally.
-if (typeof process !== "undefined" &&
-    process.env["SETUP_SOLDR_SKIP_AUTOSTART"] !== "1" &&
-    // import.meta.url is the file URL of this module; argv[1] is the runner
-    // entrypoint. ncc bundles into dist/main.js so the bundled path won't equal
-    // the dev path — we rely on the env-var opt-out for tests instead.
-    !process.env["SETUP_SOLDR_TEST_IMPORT"]) {
-    if (process.argv[2] === yank_audit_js_1.YANK_AUDIT_WORKER_ARG) {
-        const configPath = process.argv[3];
-        const resultPath = process.argv[4];
-        if (!configPath || !resultPath) {
-            process.exitCode = 2;
-        }
-        else {
-            (0, yank_audit_js_1.runYankAuditWorker)(configPath, resultPath).catch(() => {
-                process.exitCode = 1;
-            });
-        }
-    }
-    else {
-        // Exit as soon as setup is done (setup-soldr#589). A daemon the cook
-        // started, or a kept-alive socket, can otherwise hold the event loop and
-        // leave the step idle for minutes after its summary. Nothing outlives
-        // run() on purpose: the yank-audit worker is detached and unref'd, and
-        // deferred saves run in the separate post step.
-        run()
-            .catch((err) => {
-            const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
-            core.setFailed(`setup-soldr failed: ${message}`);
-        })
-            .finally(() => {
-            process.exit();
-        });
-    }
-}
-
-
-/***/ }),
-
-/***/ 46:
 /***/ ((module) => {
 
 "use strict";
@@ -10756,7 +7990,7 @@ module.exports = Decoder
 
 /***/ }),
 
-/***/ 47:
+/***/ 46:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -10811,11 +8045,11 @@ exports.planTarPayload = planTarPayload;
 exports.paxTarCreateArgs = paxTarCreateArgs;
 exports.decompressCache = decompressCache;
 exports.compressCache = compressCache;
-const fs = __importStar(__nccwpck_require__(125));
-const node_child_process_1 = __nccwpck_require__(223);
+const fs = __importStar(__nccwpck_require__(124));
+const node_child_process_1 = __nccwpck_require__(224);
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const exec = __importStar(__nccwpck_require__(21));
 const io = __importStar(__nccwpck_require__(340));
 const cache_encrypt_js_1 = __nccwpck_require__(396);
@@ -11626,7 +8860,7 @@ function parseLevel(value) {
 
 /***/ }),
 
-/***/ 48:
+/***/ 47:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -11652,7 +8886,7 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.partialMatch = exports.match = exports.getSearchPaths = void 0;
-const pathHelper = __importStar(__nccwpck_require__(253));
+const pathHelper = __importStar(__nccwpck_require__(255));
 const internal_match_kind_1 = __nccwpck_require__(610);
 const IS_WINDOWS = process.platform === 'win32';
 /**
@@ -11727,7 +8961,7 @@ exports.partialMatch = partialMatch;
 
 /***/ }),
 
-/***/ 49:
+/***/ 48:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -11758,7 +8992,7 @@ __export(dist_src_exports, {
 module.exports = __toCommonJS(dist_src_exports);
 
 // pkg/dist-src/defaults.js
-var import_universal_user_agent = __nccwpck_require__(96);
+var import_universal_user_agent = __nccwpck_require__(95);
 
 // pkg/dist-src/version.js
 var VERSION = "9.0.6";
@@ -12111,7 +9345,7 @@ var endpoint = withDefaults(null, DEFAULTS);
 
 /***/ }),
 
-/***/ 50:
+/***/ 49:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -12123,7 +9357,7 @@ exports.AzureLogger = void 0;
 exports.setLogLevel = setLogLevel;
 exports.getLogLevel = getLogLevel;
 exports.createClientLogger = createClientLogger;
-const logger_1 = __nccwpck_require__(169);
+const logger_1 = __nccwpck_require__(168);
 const context = (0, logger_1.createLoggerContext)({
     logLevelEnvVarName: "AZURE_LOG_LEVEL",
     namespace: "azure",
@@ -12164,7 +9398,7 @@ function createClientLogger(namespace) {
 
 /***/ }),
 
-/***/ 51:
+/***/ 50:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -12208,7 +9442,7 @@ exports.CacheFileSizeLimit = 10 * Math.pow(1024, 3); // 10GiB per repository
 
 /***/ }),
 
-/***/ 52:
+/***/ 51:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -12261,7 +9495,7 @@ exports.BaseRequestPolicy = BaseRequestPolicy;
 
 /***/ }),
 
-/***/ 53:
+/***/ 52:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -12275,10 +9509,10 @@ exports.BaseRequestPolicy = BaseRequestPolicy;
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BlobImpl = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreClient = tslib_1.__importStar(__nccwpck_require__(505));
 const Mappers = tslib_1.__importStar(__nccwpck_require__(205));
-const Parameters = tslib_1.__importStar(__nccwpck_require__(73));
+const Parameters = tslib_1.__importStar(__nccwpck_require__(72));
 /** Class containing Blob operations. */
 class BlobImpl {
     client;
@@ -13303,7 +10537,7 @@ const setTagsOperationSpec = {
 
 /***/ }),
 
-/***/ 54:
+/***/ 53:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -13338,7 +10572,7 @@ const DEFAULT_RETRY_POLICY_COUNT = 3;
 
 /***/ }),
 
-/***/ 55:
+/***/ 54:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -13347,10 +10581,10 @@ const DEFAULT_RETRY_POLICY_COUNT = 3;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageBrowserPolicy = void 0;
-const RequestPolicy_js_1 = __nccwpck_require__(52);
+const RequestPolicy_js_1 = __nccwpck_require__(51);
 const core_util_1 = __nccwpck_require__(17);
 const constants_js_1 = __nccwpck_require__(39);
-const utils_common_js_1 = __nccwpck_require__(549);
+const utils_common_js_1 = __nccwpck_require__(548);
 /**
  * StorageBrowserPolicy will handle differences between Node.js and browser runtime, including:
  *
@@ -13396,7 +10630,7 @@ exports.StorageBrowserPolicy = StorageBrowserPolicy;
 
 /***/ }),
 
-/***/ 56:
+/***/ 55:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -13418,7 +10652,7 @@ exports.containsMessageType = containsMessageType;
 
 /***/ }),
 
-/***/ 57:
+/***/ 56:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -13427,7 +10661,7 @@ exports.containsMessageType = containsMessageType;
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.pollHttpOperation = exports.isOperationError = exports.getResourceLocation = exports.getOperationStatus = exports.getOperationLocation = exports.initHttpOperation = exports.getStatusFromInitialResponse = exports.getErrorFromResponse = exports.parseRetryAfter = exports.inferLroMode = void 0;
-const operation_js_1 = __nccwpck_require__(163);
+const operation_js_1 = __nccwpck_require__(162);
 const logger_js_1 = __nccwpck_require__(216);
 function getOperationLocationPollingUrl(inputs) {
     const { azureAsyncOperation, operationLocation } = inputs;
@@ -13720,7 +10954,7 @@ exports.pollHttpOperation = pollHttpOperation;
 
 /***/ }),
 
-/***/ 58:
+/***/ 57:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -13814,7 +11048,7 @@ exports.Deferred = Deferred;
 
 /***/ }),
 
-/***/ 59:
+/***/ 58:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -13826,14 +11060,14 @@ const {
   kResult,
   kAborted,
   kLastProgressEventFired
-} = __nccwpck_require__(532)
+} = __nccwpck_require__(531)
 const { ProgressEvent } = __nccwpck_require__(508)
-const { getEncoding } = __nccwpck_require__(113)
+const { getEncoding } = __nccwpck_require__(112)
 const { DOMException } = __nccwpck_require__(33)
 const { serializeAMimeType, parseMIMEType } = __nccwpck_require__(28)
-const { types } = __nccwpck_require__(142)
-const { StringDecoder } = __nccwpck_require__(171)
-const { btoa } = __nccwpck_require__(137)
+const { types } = __nccwpck_require__(141)
+const { StringDecoder } = __nccwpck_require__(170)
+const { btoa } = __nccwpck_require__(136)
 
 /** @type {PropertyDescriptor} */
 const staticPropertyDescriptors = {
@@ -14214,7 +11448,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 60:
+/***/ 59:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -14245,7 +11479,7 @@ module.exports = value => {
 
 /***/ }),
 
-/***/ 61:
+/***/ 60:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -14282,7 +11516,7 @@ function defaultRetryPolicy(options = {}) {
 
 /***/ }),
 
-/***/ 62:
+/***/ 61:
 /***/ (function(__unused_webpack_module, exports) {
 
 "use strict";
@@ -14339,14 +11573,14 @@ exports.UnaryCall = UnaryCall;
 
 /***/ }),
 
-/***/ 63:
+/***/ 62:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const { kReadyState, kController, kResponse, kBinaryType, kWebSocketURL } = __nccwpck_require__(115)
-const { states, opcodes } = __nccwpck_require__(539)
+const { kReadyState, kController, kResponse, kBinaryType, kWebSocketURL } = __nccwpck_require__(114)
+const { states, opcodes } = __nccwpck_require__(538)
 const { MessageEvent, ErrorEvent } = __nccwpck_require__(289)
 
 /* globals Blob */
@@ -14547,7 +11781,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 64:
+/***/ 63:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -14783,7 +12017,7 @@ exports.AccountSASPermissions = AccountSASPermissions;
 
 /***/ }),
 
-/***/ 65:
+/***/ 64:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -14822,7 +12056,7 @@ __export(dist_src_exports, {
   RequestError: () => RequestError
 });
 module.exports = __toCommonJS(dist_src_exports);
-var import_deprecation = __nccwpck_require__(270);
+var import_deprecation = __nccwpck_require__(272);
 var import_once = __toESM(__nccwpck_require__(585));
 var logOnceCode = (0, import_once.default)((deprecation) => console.warn(deprecation));
 var logOnceHeaders = (0, import_once.default)((deprecation) => console.warn(deprecation));
@@ -14881,7 +12115,7 @@ var RequestError = class extends Error {
 
 /***/ }),
 
-/***/ 66:
+/***/ 65:
 /***/ ((module) => {
 
 "use strict";
@@ -14889,7 +12123,7 @@ module.exports = require("http2");
 
 /***/ }),
 
-/***/ 67:
+/***/ 66:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -14910,7 +12144,7 @@ exports.terminalStates = ["succeeded", "canceled", "failed"];
 
 /***/ }),
 
-/***/ 68:
+/***/ 67:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -14926,7 +12160,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.internalCacheTwirpClient = void 0;
-const core_1 = __nccwpck_require__(531);
+const core_1 = __nccwpck_require__(530);
 const user_agent_1 = __nccwpck_require__(415);
 const errors_1 = __nccwpck_require__(350);
 const config_1 = __nccwpck_require__(40);
@@ -15079,13 +12313,13 @@ exports.internalCacheTwirpClient = internalCacheTwirpClient;
 
 /***/ }),
 
-/***/ 69:
+/***/ 68:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const Dispatcher = __nccwpck_require__(553)
+const Dispatcher = __nccwpck_require__(552)
 const {
   ClientDestroyedError,
   ClientClosedError,
@@ -15279,7 +12513,7 @@ module.exports = DispatcherBase
 
 /***/ }),
 
-/***/ 70:
+/***/ 69:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -15306,7 +12540,7 @@ __export(requestPolicyFactoryPolicy_exports, {
   requestPolicyFactoryPolicyName: () => requestPolicyFactoryPolicyName
 });
 module.exports = __toCommonJS(requestPolicyFactoryPolicy_exports);
-var import_util = __nccwpck_require__(126);
+var import_util = __nccwpck_require__(125);
 var import_response = __nccwpck_require__(472);
 var HttpPipelineLogLevel = /* @__PURE__ */ ((HttpPipelineLogLevel2) => {
   HttpPipelineLogLevel2[HttpPipelineLogLevel2["ERROR"] = 1] = "ERROR";
@@ -15350,7 +12584,7 @@ function createRequestPolicyFactoryPolicy(factories) {
 
 /***/ }),
 
-/***/ 71:
+/***/ 70:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -15411,7 +12645,7 @@ exports.linkDir = linkDir;
 exports.isStampedRealDir = isStampedRealDir;
 exports.copyTree = copyTree;
 exports.publishEntry = publishEntry;
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 const crypto = __importStar(__nccwpck_require__(318));
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
@@ -15536,23 +12770,23 @@ function publishEntry(input) {
 
 /***/ }),
 
-/***/ 72:
+/***/ 71:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ContainerClient = void 0;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_util_1 = __nccwpck_require__(17);
 const core_auth_1 = __nccwpck_require__(593);
 const storage_common_1 = __nccwpck_require__(320);
 const Pipeline_js_1 = __nccwpck_require__(208);
 const StorageClient_js_1 = __nccwpck_require__(523);
 const tracing_js_1 = __nccwpck_require__(34);
-const utils_common_js_1 = __nccwpck_require__(177);
+const utils_common_js_1 = __nccwpck_require__(176);
 const BlobSASSignatureValues_js_1 = __nccwpck_require__(77);
-const BlobLeaseClient_js_1 = __nccwpck_require__(231);
+const BlobLeaseClient_js_1 = __nccwpck_require__(233);
 const Clients_js_1 = __nccwpck_require__(210);
 const BlobBatchClient_js_1 = __nccwpck_require__(461);
 /**
@@ -16840,7 +14074,7 @@ exports.ContainerClient = ContainerClient;
 
 /***/ }),
 
-/***/ 73:
+/***/ 72:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -18526,7 +15760,7 @@ exports.listType = {
 
 /***/ }),
 
-/***/ 74:
+/***/ 73:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -18543,6 +15777,744 @@ inherits(PartStream, ReadableStream)
 PartStream.prototype._read = function (n) {}
 
 module.exports = PartStream
+
+
+/***/ }),
+
+/***/ 74:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.S3Client = exports.S3Error = exports.fetchTransport = exports.SINGLETON_EVENT = exports.FAMILIES = exports.MIN_EVICT_AGE_MS = exports.DEFAULT_LIMIT = exports.SECRET_KEY_ENV = exports.ACCESS_KEY_ENV = void 0;
+exports.parseSize = parseSize;
+exports.resolveLimit = resolveLimit;
+exports.canonicalQuery = canonicalQuery;
+exports.sigv4Authorization = sigv4Authorization;
+exports.objectName = objectName;
+exports.keyOfObject = keyOfObject;
+exports.isLineageObject = isLineageObject;
+exports.findRestoreObject = findRestoreObject;
+exports.restoreState = restoreState;
+exports.sweepAllowed = sweepAllowed;
+exports.supersededGenerations = supersededGenerations;
+exports.planEviction = planEviction;
+exports.runJanitor = runJanitor;
+exports.seedL2 = seedL2;
+exports.sweepSupersededGenerations = sweepSupersededGenerations;
+exports.savePhase = savePhase;
+exports.configFromEnv = configFromEnv;
+exports.s3OffNotice = s3OffNotice;
+exports.credentialValues = credentialValues;
+exports.allowS3Save = allowS3Save;
+exports.planS3BuildSave = planS3BuildSave;
+exports.l2RootFor = l2RootFor;
+exports.restoreFamily = restoreFamily;
+exports.saveFamily = saveFamily;
+/**
+ * Optional S3-compatible remote cache (port of zackees/soldr#3974).
+ *
+ * Off unless the caller sets the `s3-bucket` and `s3-endpoint` inputs *and*
+ * the job exports `SOLDR_S3_CACHE_ACCESS_KEY` / `SOLDR_S3_CACHE_SECRET_KEY`
+ * from workflow secrets. Without them every entry point here is a no-op and
+ * the action keeps using actions/cache exactly as before.
+ *
+ * Layout: `<family>/<key>.tar.zst`, where `key` is the cache key this action
+ * already computed, so its restore-key prefixes become `ListObjectsV2`
+ * prefixes (newest `LastModified` wins, as with actions/cache).
+ *
+ * Generations (setup-soldr#820, the S3 mirror of #682): the build key is
+ * commit-free, so a write-once object froze its first writer's store. A warm
+ * run (exact or generation hit) that still compiled at least
+ * `build-cache-save-min-compiles` units uploads `<family>/<key>-g<run>[-<attempt>].tar.zst`;
+ * restore lists `<family>/<key>` and takes the newest of the bare object and
+ * its generations. The writer then deletes its key's older generations once
+ * they are `MIN_EVICT_AGE_MS` old, and the janitor evicts superseded
+ * generations first, so the bucket holds about one live generation per key.
+ *
+ * Eviction is owned by the merge-queue singleton: only a `merge_group` run
+ * sweeps the bucket down to `s3-cache-limit`. Every other run only reads and
+ * writes its own keys, so concurrent runs never race a sweep.
+ *
+ * When restore finds a family completely empty the remote was wiped; the
+ * post step then *seeds* the runner-local L2 directory with its archive (and
+ * re-uploads) instead of dropping the work.
+ *
+ * Zero runtime dependencies: node:crypto for SigV4, global fetch for I/O.
+ */
+const optional_attempt_js_1 = __nccwpck_require__(364);
+const crypto = __importStar(__nccwpck_require__(318));
+const fs = __importStar(__nccwpck_require__(288));
+const path = __importStar(__nccwpck_require__(587));
+const node_stream_1 = __nccwpck_require__(493);
+const promises_1 = __nccwpck_require__(447);
+const local_profile_js_1 = __nccwpck_require__(308);
+const failed_job_save_js_1 = __nccwpck_require__(504);
+const save_policy_js_1 = __nccwpck_require__(180);
+const persistent_root_js_1 = __nccwpck_require__(519);
+const cache_keys_js_1 = __nccwpck_require__(238);
+const compile_cache_stats_js_1 = __nccwpck_require__(227);
+exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
+exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
+exports.DEFAULT_LIMIT = "50G";
+exports.MIN_EVICT_AGE_MS = 30 * 60 * 1000;
+exports.FAMILIES = ["setup", "build"];
+exports.SINGLETON_EVENT = "merge_group";
+const UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD";
+const SUFFIX = ".tar.zst";
+// --- size parsing -----------------------------------------------------------
+const SIZE_RE = /^\s*(\d+(?:\.\d+)?)\s*([KMGT]?)(I?B?)\s*$/i;
+const EXP = { "": 0, K: 1, M: 2, G: 3, T: 4 };
+/** `50G`/`50GiB` are binary, `50GB` decimal, bare digits are bytes. */
+function parseSize(text) {
+    const m = SIZE_RE.exec(text ?? "");
+    if (!m)
+        throw new Error(`invalid size ${JSON.stringify(text)}; expected e.g. 50G, 512MiB, 1TB`);
+    const unit = m[2].toUpperCase();
+    const tail = m[3].toUpperCase();
+    if (!unit && tail !== "" && tail !== "B")
+        throw new Error(`invalid size ${JSON.stringify(text)}`);
+    const base = tail === "B" && unit ? 1000 : 1024;
+    return Math.trunc(Number(m[1]) * base ** EXP[unit]);
+}
+function resolveLimit(text) {
+    return parseSize(text.trim() || exports.DEFAULT_LIMIT);
+}
+// --- SigV4 ------------------------------------------------------------------
+/** RFC 3986 encoding as SigV4 requires (encodeURIComponent leaves !'()* alone). */
+function uriEncode(value, keepSlash = false) {
+    const out = encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    return keepSlash ? out.replace(/%2F/g, "/") : out;
+}
+/**
+ * Canonical query string: every name and value URI-encoded, then sorted.
+ * The request URL reuses this exact string so the signed and sent forms can
+ * never drift (an unencoded `prefix=a/b/` is a 403 that looks like a
+ * permissions bug).
+ */
+function canonicalQuery(query) {
+    return Object.entries(query)
+        .map(([k, v]) => [uriEncode(k), uriEncode(v)])
+        .sort(([a, av], [b, bv]) => (a < b ? -1 : a > b ? 1 : av < bv ? -1 : av > bv ? 1 : 0))
+        .map(([k, v]) => `${k}=${v}`)
+        .join("&");
+}
+const hmac = (key, msg) => crypto.createHmac("sha256", key).update(msg, "utf8").digest();
+const sha256Hex = (data) => crypto.createHash("sha256").update(data).digest("hex");
+function sigv4Authorization(opts) {
+    const service = opts.service ?? "s3";
+    const signed = {};
+    for (const [k, v] of Object.entries(opts.headers))
+        signed[k.toLowerCase()] = String(v).trim();
+    signed["host"] = opts.host;
+    signed["x-amz-content-sha256"] = opts.payloadSha256;
+    signed["x-amz-date"] = opts.amzDate;
+    const names = Object.keys(signed).sort();
+    const canonical = [
+        opts.method,
+        uriEncode(opts.path, true),
+        canonicalQuery(opts.query),
+        names.map((n) => `${n}:${signed[n]}\n`).join(""),
+        names.join(";"),
+        opts.payloadSha256,
+    ].join("\n");
+    const day = opts.amzDate.slice(0, 8);
+    const scope = `${day}/${opts.region}/${service}/aws4_request`;
+    const toSign = ["AWS4-HMAC-SHA256", opts.amzDate, scope, sha256Hex(canonical)].join("\n");
+    let key = hmac(`AWS4${opts.secretKey}`, day);
+    for (const part of [opts.region, service, "aws4_request"])
+        key = hmac(key, part);
+    const signature = crypto.createHmac("sha256", key).update(toSign, "utf8").digest("hex");
+    return `AWS4-HMAC-SHA256 Credential=${opts.accessKey}/${scope},SignedHeaders=${names.join(";")},Signature=${signature}`;
+}
+const fetchTransport = async (req) => {
+    const init = { method: req.method, headers: req.headers };
+    if (req.bodyFile) {
+        init.body = node_stream_1.Readable.toWeb(fs.createReadStream(req.bodyFile));
+        init.duplex = "half";
+    }
+    else if (req.body) {
+        init.body = req.body;
+    }
+    const signal = req.signal ?? AbortSignal.timeout(30 * 60 * 1000);
+    const res = await fetch(req.url, { ...init, signal });
+    if (req.signal && !res.ok) {
+        await res.body?.cancel();
+        return { status: res.status, body: Buffer.alloc(0) };
+    }
+    if (req.responseFile && res.ok && res.body) {
+        await (0, promises_1.pipeline)(node_stream_1.Readable.fromWeb(res.body), fs.createWriteStream(req.responseFile), { signal });
+        return { status: res.status, body: Buffer.alloc(0) };
+    }
+    return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+};
+exports.fetchTransport = fetchTransport;
+class S3Error extends Error {
+}
+exports.S3Error = S3Error;
+/** Path-style S3 client: `https://<endpoint>/<bucket>/<key>`. */
+class S3Client {
+    bucket;
+    host;
+    #region;
+    #accessKey;
+    #secretKey;
+    #transport;
+    #clock;
+    constructor(opts) {
+        this.bucket = opts.bucket;
+        this.host = opts.endpoint.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+        this.#region = opts.region;
+        this.#accessKey = opts.accessKey;
+        this.#secretKey = opts.secretKey;
+        this.#transport = opts.transport ?? exports.fetchTransport;
+        this.#clock = opts.clock ?? (() => new Date());
+    }
+    toString() {
+        return `S3Client(bucket=${this.bucket}, endpoint=${this.host})`;
+    }
+    toJSON() {
+        return { bucket: this.bucket, endpoint: this.host };
+    }
+    async #request(method, key = "", opts = {}) {
+        opts.signal?.throwIfAborted();
+        const query = opts.query ?? {};
+        const urlPath = `/${this.bucket}${key ? `/${key}` : ""}`;
+        const amzDate = this.#clock().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+        const headers = {};
+        let payload;
+        if (opts.bodyFile) {
+            payload = UNSIGNED_PAYLOAD;
+            headers["content-length"] = String(fs.statSync(opts.bodyFile).size);
+        }
+        else {
+            payload = sha256Hex(opts.body ?? Buffer.alloc(0));
+        }
+        const authorization = sigv4Authorization({
+            method, host: this.host, path: urlPath, query, headers, payloadSha256: payload, amzDate,
+            region: this.#region, accessKey: this.#accessKey, secretKey: this.#secretKey,
+        });
+        const qs = canonicalQuery(query);
+        const url = `https://${this.host}${uriEncode(urlPath, true)}${qs ? `?${qs}` : ""}`;
+        return this.#transport({
+            method, url, body: opts.body, bodyFile: opts.bodyFile, responseFile: opts.responseFile, signal: opts.signal,
+            headers: { ...headers, "x-amz-date": amzDate, "x-amz-content-sha256": payload, authorization },
+        });
+    }
+    async put(name, data) {
+        const res = typeof data === "string"
+            ? await this.#request("PUT", name, { bodyFile: data })
+            : await this.#request("PUT", name, { body: data });
+        if (res.status >= 300)
+            throw new S3Error(`PUT ${name} -> HTTP ${res.status}: ${res.body.subarray(0, 200).toString()}`);
+    }
+    async get(name) {
+        const res = await this.#request("GET", name);
+        if (res.status === 404)
+            return null;
+        if (res.status >= 300)
+            throw new S3Error(`GET ${name} -> HTTP ${res.status}`);
+        return res.body;
+    }
+    /** Stream an object to `dest`. False when the object is gone. */
+    async download(name, dest, signal) {
+        const res = await this.#request("GET", name, { responseFile: dest, signal });
+        if (res.status === 404)
+            return false;
+        if (res.status >= 300)
+            throw new S3Error(`GET ${name} -> HTTP ${res.status}`);
+        return true;
+    }
+    async head(name, signal) {
+        const res = await this.#request("HEAD", name, { signal });
+        if (res.status === 404)
+            return false;
+        if (res.status >= 300)
+            throw new S3Error(`HEAD ${name} -> HTTP ${res.status}`);
+        return true;
+    }
+    async delete(name) {
+        const res = await this.#request("DELETE", name);
+        if (res.status >= 300 && res.status !== 404)
+            throw new S3Error(`DELETE ${name} -> HTTP ${res.status}`);
+    }
+    async list(prefix = "", signal) {
+        const out = [];
+        let token = "";
+        for (;;) {
+            const query = { "list-type": "2", prefix };
+            if (token)
+                query["continuation-token"] = token;
+            const res = await this.#request("GET", "", { query, signal });
+            if (res.status >= 300)
+                throw new S3Error(`LIST ${JSON.stringify(prefix)} -> HTTP ${res.status}`);
+            const xml = res.body.toString("utf8");
+            for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+                const name = xmlText(m[1], "Key");
+                const modified = xmlText(m[1], "LastModified");
+                if (!name || !modified)
+                    continue;
+                out.push({ name, size: Number(xmlText(m[1], "Size") || "0"), lastModified: new Date(modified) });
+            }
+            const truncated = xmlText(xml, "IsTruncated").toLowerCase() === "true";
+            token = xmlText(xml, "NextContinuationToken");
+            if (!truncated || !token)
+                return out;
+        }
+    }
+}
+exports.S3Client = S3Client;
+const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
+function xmlText(xml, tag) {
+    const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);
+    return m ? m[1].replace(/&(amp|lt|gt|quot|apos);/g, (_, e) => XML_ENTITIES[e]) : "";
+}
+// --- key layout / restore -------------------------------------------------------
+function objectName(family, key) {
+    return `${family}/${key}${SUFFIX}`;
+}
+/** Inverse of `objectName`: the cache key an object was saved under. */
+function keyOfObject(family, name) {
+    const prefix = `${family}/`;
+    const inner = name.startsWith(prefix) ? name.slice(prefix.length) : name;
+    return inner.endsWith(SUFFIX) ? inner.slice(0, -SUFFIX.length) : inner;
+}
+const newestFirst = (a, b) => b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
+/** True when `name` is `key`'s bare object or one of its generations (#820). */
+function isLineageObject(family, name, key) {
+    if (!name.endsWith(SUFFIX))
+        return false;
+    const objKey = keyOfObject(family, name);
+    return objKey === key || (0, cache_keys_js_1.isBuildCacheGenerationOf)(objKey, key);
+}
+/**
+ * The restore object: the newest of `key`'s bare object and its generations
+ * (#820), else the newest match of the first restore prefix that has one.
+ * One LIST replaces the old exact HEAD, so a warm hit costs the same round trip.
+ */
+async function findRestoreObject(client, family, key, restorePrefixes, signal) {
+    const lineage = (await client.list(objectName(family, key).slice(0, -SUFFIX.length), signal))
+        .filter((o) => isLineageObject(family, o.name, key))
+        .sort(newestFirst);
+    if (lineage[0])
+        return { name: lineage[0].name, key: keyOfObject(family, lineage[0].name), exact: true };
+    for (const prefix of restorePrefixes) {
+        if (!prefix)
+            continue;
+        const found = (await client.list(`${family}/${prefix}`, signal)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
+        if (found[0])
+            return { name: found[0].name, key: keyOfObject(family, found[0].name), exact: false };
+    }
+    return null;
+}
+async function restoreState(client, family, key, restorePrefixes, signal) {
+    const hit = await findRestoreObject(client, family, key, restorePrefixes, signal);
+    if (hit)
+        return { hit: true, wipeDetected: false, exact: hit.exact, name: hit.name };
+    // A miss in a family that still holds other objects is an ordinary cold
+    // key; a family with *nothing* in it means the remote was wiped.
+    const rest = await client.list(`${family}/`, signal);
+    return { hit: false, wipeDetected: rest.length === 0, exact: false, name: "" };
+}
+// --- janitor ----------------------------------------------------------------------
+/** Only the serialized merge-queue run may evict (decentralized safety). */
+function sweepAllowed(eventName) {
+    return eventName === exports.SINGLETON_EVENT;
+}
+/** Only the build family writes generations. */
+const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?\.tar\.zst$/;
+/**
+ * Generations that a newer generation of the same key supersedes (#820).
+ * The newest generation and every bare object stay live.
+ */
+function supersededGenerations(objects) {
+    const newest = new Map();
+    const gens = [];
+    for (const o of objects) {
+        const base = GENERATION_NAME.exec(o.name)?.[1];
+        if (base === undefined)
+            continue;
+        gens.push([base, o]);
+        const cur = newest.get(base);
+        if (!cur || newestFirst(o, cur) < 0)
+            newest.set(base, o);
+    }
+    return new Set(gens.filter(([base, o]) => newest.get(base) !== o).map(([, o]) => o.name));
+}
+function planEviction(objects, opts) {
+    const total = objects.reduce((n, o) => n + o.size, 0);
+    const plan = { before: total, after: total, toDelete: [] };
+    if (total < opts.limit)
+        return plan;
+    // Superseded generations go first (#820): no restore picks them any more.
+    const superseded = supersededGenerations(objects);
+    const candidates = objects
+        .filter((o) => !opts.protectedNames.has(o.name) && opts.now.getTime() - o.lastModified.getTime() >= exports.MIN_EVICT_AGE_MS)
+        .sort((a, b) => Number(superseded.has(b.name)) - Number(superseded.has(a.name)) ||
+        a.lastModified.getTime() - b.lastModified.getTime() || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const obj of candidates) {
+        if (plan.after < opts.limit)
+            break;
+        plan.toDelete.push(obj);
+        plan.after -= obj.size;
+    }
+    return plan;
+}
+async function runJanitor(client, opts) {
+    const objects = [];
+    for (const family of exports.FAMILIES)
+        objects.push(...(await client.list(`${family}/`)));
+    const plan = planEviction(objects, opts);
+    opts.log(`s3-cache janitor: limit=${opts.limit} before=${plan.before} after=${plan.after}`);
+    for (const obj of plan.toDelete) {
+        opts.log(`s3-cache janitor: evict ${obj.name} size=${obj.size} last_modified=${obj.lastModified.toISOString()}`);
+        await client.delete(obj.name);
+    }
+    if (plan.toDelete.length === 0)
+        opts.log("s3-cache janitor: nothing to evict");
+    return plan;
+}
+// --- save -------------------------------------------------------------------------
+function seedL2(l2Root, family, key, archive) {
+    const dest = path.join(l2Root, objectName(family, key));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    if (typeof archive === "string")
+        fs.copyFileSync(archive, dest);
+    else
+        fs.writeFileSync(dest, archive);
+    return dest;
+}
+/**
+ * Delete `key`'s generations other than `keepName` once they are
+ * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep). Only
+ * `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
+ * and a young generation may still be downloading in a concurrent job. Best
+ * effort: a failure is logged, never thrown.
+ */
+async function sweepSupersededGenerations(client, opts) {
+    let deleted = 0;
+    try {
+        const prefix = `${opts.family}/${(0, cache_keys_js_1.buildCacheGenerationPrefix)(opts.key)}`;
+        for (const obj of await client.list(prefix)) {
+            if (obj.name === opts.keepName || !isLineageObject(opts.family, obj.name, opts.key))
+                continue;
+            if (opts.now.getTime() - obj.lastModified.getTime() < exports.MIN_EVICT_AGE_MS)
+                continue;
+            await client.delete(obj.name);
+            deleted += 1;
+            opts.log(`s3-cache: deleted superseded generation ${obj.name}`);
+        }
+    }
+    catch (err) {
+        opts.log(`s3-cache: superseded generation sweep failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return deleted;
+}
+/**
+ * Returns `skip` (exact hit with no generation to write), `seed` (wipe
+ * detected) or `save` (a new key, or a generation on a warm hit, #820).
+ */
+async function savePhase(client, opts) {
+    const generation = opts.state.exact && opts.generationKey ? objectName(opts.family, opts.generationKey) : "";
+    const name = generation || objectName(opts.family, opts.key);
+    const protectedNames = new Set([...(opts.protectedNames ?? []), name]);
+    let action;
+    if (generation) {
+        action = "save";
+        await client.put(generation, opts.archive);
+        opts.log(`s3-cache: warm hit on ${opts.state.name || objectName(opts.family, opts.key)}; uploaded generation ${generation}`);
+        await sweepSupersededGenerations(client, {
+            family: opts.family, key: opts.key, keepName: generation, now: opts.now, log: opts.log,
+        });
+    }
+    else if (opts.state.exact) {
+        action = "skip";
+        opts.log(`s3-cache: exact hit for ${name}; not re-uploading`);
+    }
+    else {
+        if (opts.state.wipeDetected) {
+            action = "seed";
+            const dest = seedL2(opts.l2Root, opts.family, opts.key, opts.archive);
+            opts.log(`s3-cache: remote wipe detected; seeded L2 cache at ${dest}`);
+        }
+        else {
+            action = "save";
+        }
+        await client.put(name, opts.archive);
+        opts.log(`s3-cache: uploaded ${name}`);
+    }
+    if (sweepAllowed(opts.eventName)) {
+        await runJanitor(client, { limit: opts.limit, now: opts.now, protectedNames, log: opts.log });
+    }
+    else {
+        opts.log(`s3-cache: eviction skipped on ${opts.eventName || "unknown"} (merge_group only)`);
+    }
+    return action;
+}
+function input(env, name) {
+    const upper = name.toUpperCase();
+    return (env[`INPUT_${upper}`] ?? env[`INPUT_${upper.replace(/-/g, "_")}`] ?? "").trim();
+}
+/** Null (feature off) unless bucket, endpoint and both credentials are set. */
+function configFromEnv(env) {
+    const bucket = input(env, "s3-bucket");
+    const endpoint = input(env, "s3-endpoint");
+    const accessKey = (env[exports.ACCESS_KEY_ENV] ?? "").trim();
+    const secretKey = (env[exports.SECRET_KEY_ENV] ?? "").trim();
+    if (!(bucket && endpoint && accessKey && secretKey) || (0, local_profile_js_1.isLocalRunner)(env))
+        return null;
+    let region = input(env, "s3-region");
+    if (!region) {
+        const host = endpoint.replace(/^https?:\/\//, "");
+        region = /^([a-z0-9-]+)\.digitaloceanspaces\.com/.exec(host)?.[1] ?? "us-east-1";
+    }
+    const limit = resolveLimit(input(env, "s3-cache-limit"));
+    // Credentials live only in this closure: never on an enumerable property.
+    return {
+        bucket, endpoint, region, limit,
+        client: (transport) => new S3Client({ bucket, endpoint, region, accessKey, secretKey, transport }),
+    };
+}
+/**
+ * Why S3 is off although the caller configured a bucket, or null. A local
+ * runner (bosn/act replay, `ACT=true`) never uses the shared bucket, by
+ * design, even when keys are present. On GitHub, missing keys are expected
+ * for fork and Dependabot pull requests (info); anywhere else they are a
+ * wiring bug, e.g. a reusable workflow called without `secrets: inherit`.
+ */
+function s3OffNotice(env) {
+    if (!(input(env, "s3-bucket") && input(env, "s3-endpoint")))
+        return null;
+    if ((0, local_profile_js_1.isLocalRunner)(env)) {
+        return { level: "info", message: "s3-cache: off on a local runner (ACT=true) by design; using the local cache" };
+    }
+    const missing = [exports.ACCESS_KEY_ENV, exports.SECRET_KEY_ENV].filter((k) => !(env[k] ?? "").trim());
+    if (!missing.length)
+        return null;
+    const message = `s3-cache: off: s3-bucket is set but ${missing.join(", ")} ${missing.length > 1 ? "are" : "is"} empty; using actions/cache`;
+    if (secretsWithheldByGitHub(env))
+        return { level: "info", message: `${message} (secrets are withheld from fork and Dependabot pull requests)` };
+    return { level: "warning", message: `${message}. Export both secrets as job env; a reusable workflow needs \`secrets: inherit\` from its caller` };
+}
+/** Fork or Dependabot pull request: GitHub withholds repository secrets. */
+function secretsWithheldByGitHub(env) {
+    if ((env["GITHUB_ACTOR"] ?? "") === "dependabot[bot]")
+        return true;
+    const eventPath = env["GITHUB_EVENT_PATH"];
+    if (!eventPath)
+        return false;
+    try {
+        const payload = JSON.parse(fs.readFileSync(eventPath, "utf8"));
+        return payload.pull_request?.head?.repo?.fork === true;
+    }
+    catch {
+        return false;
+    }
+}
+/** The credential values, for `core.setSecret` masking by the caller. */
+function credentialValues(env) {
+    return [env[exports.ACCESS_KEY_ENV], env[exports.SECRET_KEY_ENV]].map((v) => (v ?? "").trim()).filter(Boolean);
+}
+/**
+ * S3 upload gate. The bucket is not ref-scoped, so the `pull_request` skip
+ * that `save-cache: auto` applies to Actions cache (setup-soldr#527) does not
+ * apply: a pull request writes its own keys. Explicit `save-cache: false`,
+ * `save-cache-remote: false` and a cancelled job still forbid the upload.
+ */
+function allowS3Save(env) {
+    let mode;
+    let remote;
+    try {
+        mode = (0, save_policy_js_1.parseSaveCacheMode)(env["INPUT_SAVE-CACHE"], "auto");
+        remote = (0, save_policy_js_1.parseSaveCacheMode)(env["INPUT_SAVE-CACHE-REMOTE"], "auto");
+    }
+    catch (err) {
+        return { save: false, reason: err instanceof Error ? err.message : String(err) };
+    }
+    if (mode === "false")
+        return { save: false, reason: "save-cache=false" };
+    if (remote === "false")
+        return { save: false, reason: "save-cache-remote=false" };
+    // #691: a persistent root may seed a cold layer from S3 but never writes it.
+    const persistentRoot = (0, persistent_root_js_1.activePersistentRoot)(env);
+    if (persistentRoot)
+        return { save: false, reason: `persistent-root ${persistentRoot}` };
+    try {
+        const gate = (0, failed_job_save_js_1.readDependencyLayerSaveGate)(env);
+        if (!gate.save)
+            return gate;
+    }
+    catch (err) {
+        return { save: false, reason: err instanceof Error ? err.message : String(err) };
+    }
+    return { save: true, reason: `save-cache=${mode}` };
+}
+const PULL_REQUEST_EVENTS = new Set(["pull_request", "pull_request_target"]);
+/**
+ * Where the S3 build save writes, or why it skips (#820). A miss or a donor
+ * (prefix) hit writes the bare key, as before. A warm hit -- the bare object
+ * or one of its generations -- follows #682's `planBuildCacheSaveKey`: a new
+ * generation when the job compiled at least `max(1, minCompiles)` units.
+ *
+ * Trust: the bucket is not ref-scoped, and the newest generation is what the
+ * merge queue and the default branch restore. So a pull request never writes
+ * a generation under `save-cache-remote: auto`; only an explicit `true` (the
+ * caller's own decision) lets it. `allowS3Save` still gates every upload.
+ */
+function planS3BuildSave(req) {
+    const plan = (0, compile_cache_stats_js_1.planBuildCacheSaveKey)({
+        exactKey: req.exactKey,
+        matchedKey: req.state.exact ? req.exactKey : "",
+        newCompiles: req.newCompiles,
+        minCompiles: req.minCompiles,
+        runId: req.runId,
+        runAttempt: req.runAttempt,
+    });
+    if (!("key" in plan) || !plan.generation)
+        return plan;
+    const event = (req.env["GITHUB_EVENT_NAME"] ?? "").trim();
+    let remote = "auto";
+    try {
+        remote = (0, save_policy_js_1.parseSaveCacheMode)(req.env["INPUT_SAVE-CACHE-REMOTE"], "auto");
+    }
+    catch { /* allowS3Save reports an invalid value. */ }
+    if (PULL_REQUEST_EVENTS.has(event) && remote !== "true") {
+        return { skip: `warm hit on ${req.exactKey}; a pull request does not write a generation the merge queue or default branch would restore (set save-cache-remote: true to opt in)` };
+    }
+    return plan;
+}
+/** Runner-local L2 seed directory (sibling of the action cache root). */
+function l2RootFor(env, cacheRoot) {
+    const explicit = (env["SOLDR_S3_L2_DIR"] ?? "").trim();
+    return explicit || path.join(path.dirname(cacheRoot), "setup-soldr-l2");
+}
+// --- family-level entry points (main / post) ----------------------------------------
+function l2Lookup(l2Root, family, key, prefixes) {
+    const exact = path.join(l2Root, objectName(family, key));
+    if (fs.existsSync(exact))
+        return exact;
+    const dir = path.join(l2Root, family);
+    let entries;
+    try {
+        entries = fs.readdirSync(dir);
+    }
+    catch {
+        return null;
+    }
+    for (const prefix of prefixes) {
+        if (!prefix)
+            continue;
+        const found = entries
+            .filter((f) => f.startsWith(prefix) && f.endsWith(SUFFIX))
+            .map((f) => ({ name: f, lastModified: fs.statSync(path.join(dir, f)).mtime }))
+            .sort(newestFirst);
+        if (found[0])
+            return path.join(dir, found[0].name);
+    }
+    return null;
+}
+/**
+ * Restore one family's archive file from S3, else from the L2 seed. Never
+ * throws: an outage degrades to a miss (and is not mistaken for a wipe).
+ */
+async function restoreFamily(client, opts) {
+    const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
+    const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
+    let staging;
+    let state = { hit: false, wipeDetected: false, exact: false, name: "" };
+    try {
+        const remote = await budget.run(async (signal) => {
+            const found = await restoreState(client, family, key, restoreKeys, signal);
+            if (!found.hit)
+                return found;
+            const parent = path.dirname(archivePath);
+            fs.mkdirSync(parent, { recursive: true });
+            staging = fs.mkdtempSync(path.join(parent, ".s3-restore-"));
+            const stagedArchive = path.join(staging, "archive");
+            if (!await client.download(found.name, stagedArchive, signal)) {
+                return { ...found, hit: false, exact: false, name: "" };
+            }
+            return found;
+        });
+        if (remote.kind !== "completed")
+            throw remote.error;
+        if (remote.value.hit && staging) {
+            fs.renameSync(path.join(staging, "archive"), archivePath);
+            log(`s3-cache: restored ${family} from s3://${client.bucket}/${remote.value.name}`);
+            return { state: remote.value, matchedKey: keyOfObject(family, remote.value.name), source: "s3" };
+        }
+        state = remote.value;
+    }
+    catch (err) {
+        log(`s3-cache: restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    finally {
+        if (staging) {
+            try {
+                fs.rmSync(staging, { recursive: true, force: true });
+            }
+            catch (error) {
+                log(`s3-cache: staging cleanup failed: ${String(error)}`);
+            }
+        }
+    }
+    if (state.wipeDetected)
+        log(`s3-cache: ${family} family is empty remotely (wipe detected); save will seed L2`);
+    try {
+        const seed = l2Lookup(l2Root, family, key, [key, ...restoreKeys]);
+        if (seed) {
+            fs.mkdirSync(path.dirname(archivePath), { recursive: true });
+            fs.copyFileSync(seed, archivePath);
+            log(`s3-cache: restored ${family} from L2 seed ${seed}`);
+            return { state, matchedKey: keyOfObject(family, path.basename(seed)), source: "l2" };
+        }
+    }
+    catch (err) {
+        log(`s3-cache: L2 restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return { state, matchedKey: "", source: "none" };
+}
+/** Upload one family's archive file; seed L2 on a wipe; sweep on merge_group. */
+async function saveFamily(client, opts) {
+    return savePhase(client, {
+        family: opts.family, key: opts.key, generationKey: opts.generationKey, archive: opts.archivePath, eventName: opts.eventName,
+        limit: opts.limit, now: opts.now ?? new Date(), state: opts.state, l2Root: opts.l2Root, log: opts.log,
+    });
+}
 
 
 /***/ }),
@@ -18584,8 +16556,8 @@ __export(dist_src_exports, {
   request: () => request
 });
 module.exports = __toCommonJS(dist_src_exports);
-var import_endpoint = __nccwpck_require__(49);
-var import_universal_user_agent = __nccwpck_require__(96);
+var import_endpoint = __nccwpck_require__(48);
+var import_universal_user_agent = __nccwpck_require__(95);
 
 // pkg/dist-src/version.js
 var VERSION = "8.4.1";
@@ -18604,7 +16576,7 @@ function isPlainObject(value) {
 }
 
 // pkg/dist-src/fetch-wrapper.js
-var import_request_error = __nccwpck_require__(65);
+var import_request_error = __nccwpck_require__(64);
 
 // pkg/dist-src/get-buffer-response.js
 function getBufferResponse(response) {
@@ -18800,8 +16772,8 @@ const ContainerSASPermissions_js_1 = __nccwpck_require__(324);
 const storage_common_1 = __nccwpck_require__(320);
 const SasIPRange_js_1 = __nccwpck_require__(413);
 const SASQueryParameters_js_1 = __nccwpck_require__(606);
-const constants_js_1 = __nccwpck_require__(170);
-const utils_common_js_1 = __nccwpck_require__(177);
+const constants_js_1 = __nccwpck_require__(169);
+const utils_common_js_1 = __nccwpck_require__(176);
 const storage_common_2 = __nccwpck_require__(320);
 function generateBlobSASQueryParameters(blobSASSignatureValues, sharedKeyCredentialOrUserDelegationKey, accountName) {
     return generateBlobSASQueryParametersInternal(blobSASSignatureValues, sharedKeyCredentialOrUserDelegationKey, accountName).sasQueryParameters;
@@ -19472,7 +17444,7 @@ exports.FLEET_KEY_PREFIX = void 0;
 exports.runFleetRestore = runFleetRestore;
 exports.isFleetHit = isFleetHit;
 exports.attachFromState = attachFromState;
-const fleet_cache_js_1 = __nccwpck_require__(154);
+const fleet_cache_js_1 = __nccwpck_require__(153);
 const fleet_cache_phase_js_1 = __nccwpck_require__(376);
 /** The marker the restore flow uses to recognise a fleet hit. */
 exports.FLEET_KEY_PREFIX = "fleet:";
@@ -19558,12 +17530,12 @@ function attachFromState(config, raw) {
 const assert = __nccwpck_require__(607)
 const { kDestroyed, kBodyUsed } = __nccwpck_require__(221)
 const { IncomingMessage } = __nccwpck_require__(381)
-const stream = __nccwpck_require__(151)
+const stream = __nccwpck_require__(150)
 const net = __nccwpck_require__(588)
 const { InvalidArgumentError } = __nccwpck_require__(564)
-const { Blob } = __nccwpck_require__(137)
-const nodeUtil = __nccwpck_require__(142)
-const { stringify } = __nccwpck_require__(148)
+const { Blob } = __nccwpck_require__(136)
+const nodeUtil = __nccwpck_require__(141)
+const { stringify } = __nccwpck_require__(147)
 const { headerNameLowerCasedRecord } = __nccwpck_require__(83)
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(v => Number(v))
@@ -20160,12 +18132,12 @@ __export(src_exports, {
   toHttpHeadersLike: () => import_util.toHttpHeadersLike
 });
 module.exports = __toCommonJS(src_exports);
-var import_extendedClient = __nccwpck_require__(244);
+var import_extendedClient = __nccwpck_require__(246);
 var import_response = __nccwpck_require__(472);
-var import_requestPolicyFactoryPolicy = __nccwpck_require__(70);
+var import_requestPolicyFactoryPolicy = __nccwpck_require__(69);
 var import_disableKeepAlivePolicy = __nccwpck_require__(10);
-var import_httpClientAdapter = __nccwpck_require__(239);
-var import_util = __nccwpck_require__(126);
+var import_httpClientAdapter = __nccwpck_require__(241);
+var import_util = __nccwpck_require__(125);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
 //# sourceMappingURL=index.js.map
@@ -20755,16 +18727,16 @@ var __asyncValues = (this && this.__asyncValues) || function (o) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getRuntimeToken = exports.getCacheVersion = exports.assertDefined = exports.getGnuTarPathOnWindows = exports.getCacheFileName = exports.getCompressionMethod = exports.unlinkFile = exports.resolvePaths = exports.getArchiveFileSizeInBytes = exports.createTempDirectory = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const exec = __importStar(__nccwpck_require__(21));
-const glob = __importStar(__nccwpck_require__(192));
+const glob = __importStar(__nccwpck_require__(191));
 const io = __importStar(__nccwpck_require__(340));
 const crypto = __importStar(__nccwpck_require__(336));
 const fs = __importStar(__nccwpck_require__(612));
 const path = __importStar(__nccwpck_require__(287));
-const semver = __importStar(__nccwpck_require__(204));
-const util = __importStar(__nccwpck_require__(142));
-const constants_1 = __nccwpck_require__(51);
+const semver = __importStar(__nccwpck_require__(203));
+const util = __importStar(__nccwpck_require__(141));
+const constants_1 = __nccwpck_require__(50);
 const versionSalt = '1.0';
 // From https://github.com/actions/toolkit/blob/main/packages/tool-cache/src/tool-cache.ts#L23
 function createTempDirectory() {
@@ -20941,744 +18913,6 @@ module.exports = 'AGFzbQEAAAABMAhgAX8Bf2ADf39/AX9gBH9/f38Bf2AAAGADf39/AGABfwBgAn
 /***/ }),
 
 /***/ 87:
-/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
-
-"use strict";
-
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.S3Client = exports.S3Error = exports.fetchTransport = exports.SINGLETON_EVENT = exports.FAMILIES = exports.MIN_EVICT_AGE_MS = exports.DEFAULT_LIMIT = exports.SECRET_KEY_ENV = exports.ACCESS_KEY_ENV = void 0;
-exports.parseSize = parseSize;
-exports.resolveLimit = resolveLimit;
-exports.canonicalQuery = canonicalQuery;
-exports.sigv4Authorization = sigv4Authorization;
-exports.objectName = objectName;
-exports.keyOfObject = keyOfObject;
-exports.isLineageObject = isLineageObject;
-exports.findRestoreObject = findRestoreObject;
-exports.restoreState = restoreState;
-exports.sweepAllowed = sweepAllowed;
-exports.supersededGenerations = supersededGenerations;
-exports.planEviction = planEviction;
-exports.runJanitor = runJanitor;
-exports.seedL2 = seedL2;
-exports.sweepSupersededGenerations = sweepSupersededGenerations;
-exports.savePhase = savePhase;
-exports.configFromEnv = configFromEnv;
-exports.s3OffNotice = s3OffNotice;
-exports.credentialValues = credentialValues;
-exports.allowS3Save = allowS3Save;
-exports.planS3BuildSave = planS3BuildSave;
-exports.l2RootFor = l2RootFor;
-exports.restoreFamily = restoreFamily;
-exports.saveFamily = saveFamily;
-/**
- * Optional S3-compatible remote cache (port of zackees/soldr#3974).
- *
- * Off unless the caller sets the `s3-bucket` and `s3-endpoint` inputs *and*
- * the job exports `SOLDR_S3_CACHE_ACCESS_KEY` / `SOLDR_S3_CACHE_SECRET_KEY`
- * from workflow secrets. Without them every entry point here is a no-op and
- * the action keeps using actions/cache exactly as before.
- *
- * Layout: `<family>/<key>.tar.zst`, where `key` is the cache key this action
- * already computed, so its restore-key prefixes become `ListObjectsV2`
- * prefixes (newest `LastModified` wins, as with actions/cache).
- *
- * Generations (setup-soldr#820, the S3 mirror of #682): the build key is
- * commit-free, so a write-once object froze its first writer's store. A warm
- * run (exact or generation hit) that still compiled at least
- * `build-cache-save-min-compiles` units uploads `<family>/<key>-g<run>[-<attempt>].tar.zst`;
- * restore lists `<family>/<key>` and takes the newest of the bare object and
- * its generations. The writer then deletes its key's older generations once
- * they are `MIN_EVICT_AGE_MS` old, and the janitor evicts superseded
- * generations first, so the bucket holds about one live generation per key.
- *
- * Eviction is owned by the merge-queue singleton: only a `merge_group` run
- * sweeps the bucket down to `s3-cache-limit`. Every other run only reads and
- * writes its own keys, so concurrent runs never race a sweep.
- *
- * When restore finds a family completely empty the remote was wiped; the
- * post step then *seeds* the runner-local L2 directory with its archive (and
- * re-uploads) instead of dropping the work.
- *
- * Zero runtime dependencies: node:crypto for SigV4, global fetch for I/O.
- */
-const optional_attempt_js_1 = __nccwpck_require__(364);
-const crypto = __importStar(__nccwpck_require__(318));
-const fs = __importStar(__nccwpck_require__(288));
-const path = __importStar(__nccwpck_require__(587));
-const node_stream_1 = __nccwpck_require__(493);
-const promises_1 = __nccwpck_require__(447);
-const local_profile_js_1 = __nccwpck_require__(308);
-const failed_job_save_js_1 = __nccwpck_require__(504);
-const save_policy_js_1 = __nccwpck_require__(181);
-const persistent_root_js_1 = __nccwpck_require__(519);
-const cache_keys_js_1 = __nccwpck_require__(236);
-const compile_cache_stats_js_1 = __nccwpck_require__(282);
-exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
-exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
-exports.DEFAULT_LIMIT = "50G";
-exports.MIN_EVICT_AGE_MS = 30 * 60 * 1000;
-exports.FAMILIES = ["setup", "build"];
-exports.SINGLETON_EVENT = "merge_group";
-const UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD";
-const SUFFIX = ".tar.zst";
-// --- size parsing -----------------------------------------------------------
-const SIZE_RE = /^\s*(\d+(?:\.\d+)?)\s*([KMGT]?)(I?B?)\s*$/i;
-const EXP = { "": 0, K: 1, M: 2, G: 3, T: 4 };
-/** `50G`/`50GiB` are binary, `50GB` decimal, bare digits are bytes. */
-function parseSize(text) {
-    const m = SIZE_RE.exec(text ?? "");
-    if (!m)
-        throw new Error(`invalid size ${JSON.stringify(text)}; expected e.g. 50G, 512MiB, 1TB`);
-    const unit = m[2].toUpperCase();
-    const tail = m[3].toUpperCase();
-    if (!unit && tail !== "" && tail !== "B")
-        throw new Error(`invalid size ${JSON.stringify(text)}`);
-    const base = tail === "B" && unit ? 1000 : 1024;
-    return Math.trunc(Number(m[1]) * base ** EXP[unit]);
-}
-function resolveLimit(text) {
-    return parseSize(text.trim() || exports.DEFAULT_LIMIT);
-}
-// --- SigV4 ------------------------------------------------------------------
-/** RFC 3986 encoding as SigV4 requires (encodeURIComponent leaves !'()* alone). */
-function uriEncode(value, keepSlash = false) {
-    const out = encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-    return keepSlash ? out.replace(/%2F/g, "/") : out;
-}
-/**
- * Canonical query string: every name and value URI-encoded, then sorted.
- * The request URL reuses this exact string so the signed and sent forms can
- * never drift (an unencoded `prefix=a/b/` is a 403 that looks like a
- * permissions bug).
- */
-function canonicalQuery(query) {
-    return Object.entries(query)
-        .map(([k, v]) => [uriEncode(k), uriEncode(v)])
-        .sort(([a, av], [b, bv]) => (a < b ? -1 : a > b ? 1 : av < bv ? -1 : av > bv ? 1 : 0))
-        .map(([k, v]) => `${k}=${v}`)
-        .join("&");
-}
-const hmac = (key, msg) => crypto.createHmac("sha256", key).update(msg, "utf8").digest();
-const sha256Hex = (data) => crypto.createHash("sha256").update(data).digest("hex");
-function sigv4Authorization(opts) {
-    const service = opts.service ?? "s3";
-    const signed = {};
-    for (const [k, v] of Object.entries(opts.headers))
-        signed[k.toLowerCase()] = String(v).trim();
-    signed["host"] = opts.host;
-    signed["x-amz-content-sha256"] = opts.payloadSha256;
-    signed["x-amz-date"] = opts.amzDate;
-    const names = Object.keys(signed).sort();
-    const canonical = [
-        opts.method,
-        uriEncode(opts.path, true),
-        canonicalQuery(opts.query),
-        names.map((n) => `${n}:${signed[n]}\n`).join(""),
-        names.join(";"),
-        opts.payloadSha256,
-    ].join("\n");
-    const day = opts.amzDate.slice(0, 8);
-    const scope = `${day}/${opts.region}/${service}/aws4_request`;
-    const toSign = ["AWS4-HMAC-SHA256", opts.amzDate, scope, sha256Hex(canonical)].join("\n");
-    let key = hmac(`AWS4${opts.secretKey}`, day);
-    for (const part of [opts.region, service, "aws4_request"])
-        key = hmac(key, part);
-    const signature = crypto.createHmac("sha256", key).update(toSign, "utf8").digest("hex");
-    return `AWS4-HMAC-SHA256 Credential=${opts.accessKey}/${scope},SignedHeaders=${names.join(";")},Signature=${signature}`;
-}
-const fetchTransport = async (req) => {
-    const init = { method: req.method, headers: req.headers };
-    if (req.bodyFile) {
-        init.body = node_stream_1.Readable.toWeb(fs.createReadStream(req.bodyFile));
-        init.duplex = "half";
-    }
-    else if (req.body) {
-        init.body = req.body;
-    }
-    const signal = req.signal ?? AbortSignal.timeout(30 * 60 * 1000);
-    const res = await fetch(req.url, { ...init, signal });
-    if (req.signal && !res.ok) {
-        await res.body?.cancel();
-        return { status: res.status, body: Buffer.alloc(0) };
-    }
-    if (req.responseFile && res.ok && res.body) {
-        await (0, promises_1.pipeline)(node_stream_1.Readable.fromWeb(res.body), fs.createWriteStream(req.responseFile), { signal });
-        return { status: res.status, body: Buffer.alloc(0) };
-    }
-    return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
-};
-exports.fetchTransport = fetchTransport;
-class S3Error extends Error {
-}
-exports.S3Error = S3Error;
-/** Path-style S3 client: `https://<endpoint>/<bucket>/<key>`. */
-class S3Client {
-    bucket;
-    host;
-    #region;
-    #accessKey;
-    #secretKey;
-    #transport;
-    #clock;
-    constructor(opts) {
-        this.bucket = opts.bucket;
-        this.host = opts.endpoint.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-        this.#region = opts.region;
-        this.#accessKey = opts.accessKey;
-        this.#secretKey = opts.secretKey;
-        this.#transport = opts.transport ?? exports.fetchTransport;
-        this.#clock = opts.clock ?? (() => new Date());
-    }
-    toString() {
-        return `S3Client(bucket=${this.bucket}, endpoint=${this.host})`;
-    }
-    toJSON() {
-        return { bucket: this.bucket, endpoint: this.host };
-    }
-    async #request(method, key = "", opts = {}) {
-        opts.signal?.throwIfAborted();
-        const query = opts.query ?? {};
-        const urlPath = `/${this.bucket}${key ? `/${key}` : ""}`;
-        const amzDate = this.#clock().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-        const headers = {};
-        let payload;
-        if (opts.bodyFile) {
-            payload = UNSIGNED_PAYLOAD;
-            headers["content-length"] = String(fs.statSync(opts.bodyFile).size);
-        }
-        else {
-            payload = sha256Hex(opts.body ?? Buffer.alloc(0));
-        }
-        const authorization = sigv4Authorization({
-            method, host: this.host, path: urlPath, query, headers, payloadSha256: payload, amzDate,
-            region: this.#region, accessKey: this.#accessKey, secretKey: this.#secretKey,
-        });
-        const qs = canonicalQuery(query);
-        const url = `https://${this.host}${uriEncode(urlPath, true)}${qs ? `?${qs}` : ""}`;
-        return this.#transport({
-            method, url, body: opts.body, bodyFile: opts.bodyFile, responseFile: opts.responseFile, signal: opts.signal,
-            headers: { ...headers, "x-amz-date": amzDate, "x-amz-content-sha256": payload, authorization },
-        });
-    }
-    async put(name, data) {
-        const res = typeof data === "string"
-            ? await this.#request("PUT", name, { bodyFile: data })
-            : await this.#request("PUT", name, { body: data });
-        if (res.status >= 300)
-            throw new S3Error(`PUT ${name} -> HTTP ${res.status}: ${res.body.subarray(0, 200).toString()}`);
-    }
-    async get(name) {
-        const res = await this.#request("GET", name);
-        if (res.status === 404)
-            return null;
-        if (res.status >= 300)
-            throw new S3Error(`GET ${name} -> HTTP ${res.status}`);
-        return res.body;
-    }
-    /** Stream an object to `dest`. False when the object is gone. */
-    async download(name, dest, signal) {
-        const res = await this.#request("GET", name, { responseFile: dest, signal });
-        if (res.status === 404)
-            return false;
-        if (res.status >= 300)
-            throw new S3Error(`GET ${name} -> HTTP ${res.status}`);
-        return true;
-    }
-    async head(name, signal) {
-        const res = await this.#request("HEAD", name, { signal });
-        if (res.status === 404)
-            return false;
-        if (res.status >= 300)
-            throw new S3Error(`HEAD ${name} -> HTTP ${res.status}`);
-        return true;
-    }
-    async delete(name) {
-        const res = await this.#request("DELETE", name);
-        if (res.status >= 300 && res.status !== 404)
-            throw new S3Error(`DELETE ${name} -> HTTP ${res.status}`);
-    }
-    async list(prefix = "", signal) {
-        const out = [];
-        let token = "";
-        for (;;) {
-            const query = { "list-type": "2", prefix };
-            if (token)
-                query["continuation-token"] = token;
-            const res = await this.#request("GET", "", { query, signal });
-            if (res.status >= 300)
-                throw new S3Error(`LIST ${JSON.stringify(prefix)} -> HTTP ${res.status}`);
-            const xml = res.body.toString("utf8");
-            for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
-                const name = xmlText(m[1], "Key");
-                const modified = xmlText(m[1], "LastModified");
-                if (!name || !modified)
-                    continue;
-                out.push({ name, size: Number(xmlText(m[1], "Size") || "0"), lastModified: new Date(modified) });
-            }
-            const truncated = xmlText(xml, "IsTruncated").toLowerCase() === "true";
-            token = xmlText(xml, "NextContinuationToken");
-            if (!truncated || !token)
-                return out;
-        }
-    }
-}
-exports.S3Client = S3Client;
-const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
-function xmlText(xml, tag) {
-    const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);
-    return m ? m[1].replace(/&(amp|lt|gt|quot|apos);/g, (_, e) => XML_ENTITIES[e]) : "";
-}
-// --- key layout / restore -------------------------------------------------------
-function objectName(family, key) {
-    return `${family}/${key}${SUFFIX}`;
-}
-/** Inverse of `objectName`: the cache key an object was saved under. */
-function keyOfObject(family, name) {
-    const prefix = `${family}/`;
-    const inner = name.startsWith(prefix) ? name.slice(prefix.length) : name;
-    return inner.endsWith(SUFFIX) ? inner.slice(0, -SUFFIX.length) : inner;
-}
-const newestFirst = (a, b) => b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
-/** True when `name` is `key`'s bare object or one of its generations (#820). */
-function isLineageObject(family, name, key) {
-    if (!name.endsWith(SUFFIX))
-        return false;
-    const objKey = keyOfObject(family, name);
-    return objKey === key || (0, cache_keys_js_1.isBuildCacheGenerationOf)(objKey, key);
-}
-/**
- * The restore object: the newest of `key`'s bare object and its generations
- * (#820), else the newest match of the first restore prefix that has one.
- * One LIST replaces the old exact HEAD, so a warm hit costs the same round trip.
- */
-async function findRestoreObject(client, family, key, restorePrefixes, signal) {
-    const lineage = (await client.list(objectName(family, key).slice(0, -SUFFIX.length), signal))
-        .filter((o) => isLineageObject(family, o.name, key))
-        .sort(newestFirst);
-    if (lineage[0])
-        return { name: lineage[0].name, key: keyOfObject(family, lineage[0].name), exact: true };
-    for (const prefix of restorePrefixes) {
-        if (!prefix)
-            continue;
-        const found = (await client.list(`${family}/${prefix}`, signal)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
-        if (found[0])
-            return { name: found[0].name, key: keyOfObject(family, found[0].name), exact: false };
-    }
-    return null;
-}
-async function restoreState(client, family, key, restorePrefixes, signal) {
-    const hit = await findRestoreObject(client, family, key, restorePrefixes, signal);
-    if (hit)
-        return { hit: true, wipeDetected: false, exact: hit.exact, name: hit.name };
-    // A miss in a family that still holds other objects is an ordinary cold
-    // key; a family with *nothing* in it means the remote was wiped.
-    const rest = await client.list(`${family}/`, signal);
-    return { hit: false, wipeDetected: rest.length === 0, exact: false, name: "" };
-}
-// --- janitor ----------------------------------------------------------------------
-/** Only the serialized merge-queue run may evict (decentralized safety). */
-function sweepAllowed(eventName) {
-    return eventName === exports.SINGLETON_EVENT;
-}
-/** Only the build family writes generations. */
-const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?\.tar\.zst$/;
-/**
- * Generations that a newer generation of the same key supersedes (#820).
- * The newest generation and every bare object stay live.
- */
-function supersededGenerations(objects) {
-    const newest = new Map();
-    const gens = [];
-    for (const o of objects) {
-        const base = GENERATION_NAME.exec(o.name)?.[1];
-        if (base === undefined)
-            continue;
-        gens.push([base, o]);
-        const cur = newest.get(base);
-        if (!cur || newestFirst(o, cur) < 0)
-            newest.set(base, o);
-    }
-    return new Set(gens.filter(([base, o]) => newest.get(base) !== o).map(([, o]) => o.name));
-}
-function planEviction(objects, opts) {
-    const total = objects.reduce((n, o) => n + o.size, 0);
-    const plan = { before: total, after: total, toDelete: [] };
-    if (total < opts.limit)
-        return plan;
-    // Superseded generations go first (#820): no restore picks them any more.
-    const superseded = supersededGenerations(objects);
-    const candidates = objects
-        .filter((o) => !opts.protectedNames.has(o.name) && opts.now.getTime() - o.lastModified.getTime() >= exports.MIN_EVICT_AGE_MS)
-        .sort((a, b) => Number(superseded.has(b.name)) - Number(superseded.has(a.name)) ||
-        a.lastModified.getTime() - b.lastModified.getTime() || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const obj of candidates) {
-        if (plan.after < opts.limit)
-            break;
-        plan.toDelete.push(obj);
-        plan.after -= obj.size;
-    }
-    return plan;
-}
-async function runJanitor(client, opts) {
-    const objects = [];
-    for (const family of exports.FAMILIES)
-        objects.push(...(await client.list(`${family}/`)));
-    const plan = planEviction(objects, opts);
-    opts.log(`s3-cache janitor: limit=${opts.limit} before=${plan.before} after=${plan.after}`);
-    for (const obj of plan.toDelete) {
-        opts.log(`s3-cache janitor: evict ${obj.name} size=${obj.size} last_modified=${obj.lastModified.toISOString()}`);
-        await client.delete(obj.name);
-    }
-    if (plan.toDelete.length === 0)
-        opts.log("s3-cache janitor: nothing to evict");
-    return plan;
-}
-// --- save -------------------------------------------------------------------------
-function seedL2(l2Root, family, key, archive) {
-    const dest = path.join(l2Root, objectName(family, key));
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    if (typeof archive === "string")
-        fs.copyFileSync(archive, dest);
-    else
-        fs.writeFileSync(dest, archive);
-    return dest;
-}
-/**
- * Delete `key`'s generations other than `keepName` once they are
- * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep). Only
- * `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
- * and a young generation may still be downloading in a concurrent job. Best
- * effort: a failure is logged, never thrown.
- */
-async function sweepSupersededGenerations(client, opts) {
-    let deleted = 0;
-    try {
-        const prefix = `${opts.family}/${(0, cache_keys_js_1.buildCacheGenerationPrefix)(opts.key)}`;
-        for (const obj of await client.list(prefix)) {
-            if (obj.name === opts.keepName || !isLineageObject(opts.family, obj.name, opts.key))
-                continue;
-            if (opts.now.getTime() - obj.lastModified.getTime() < exports.MIN_EVICT_AGE_MS)
-                continue;
-            await client.delete(obj.name);
-            deleted += 1;
-            opts.log(`s3-cache: deleted superseded generation ${obj.name}`);
-        }
-    }
-    catch (err) {
-        opts.log(`s3-cache: superseded generation sweep failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    return deleted;
-}
-/**
- * Returns `skip` (exact hit with no generation to write), `seed` (wipe
- * detected) or `save` (a new key, or a generation on a warm hit, #820).
- */
-async function savePhase(client, opts) {
-    const generation = opts.state.exact && opts.generationKey ? objectName(opts.family, opts.generationKey) : "";
-    const name = generation || objectName(opts.family, opts.key);
-    const protectedNames = new Set([...(opts.protectedNames ?? []), name]);
-    let action;
-    if (generation) {
-        action = "save";
-        await client.put(generation, opts.archive);
-        opts.log(`s3-cache: warm hit on ${opts.state.name || objectName(opts.family, opts.key)}; uploaded generation ${generation}`);
-        await sweepSupersededGenerations(client, {
-            family: opts.family, key: opts.key, keepName: generation, now: opts.now, log: opts.log,
-        });
-    }
-    else if (opts.state.exact) {
-        action = "skip";
-        opts.log(`s3-cache: exact hit for ${name}; not re-uploading`);
-    }
-    else {
-        if (opts.state.wipeDetected) {
-            action = "seed";
-            const dest = seedL2(opts.l2Root, opts.family, opts.key, opts.archive);
-            opts.log(`s3-cache: remote wipe detected; seeded L2 cache at ${dest}`);
-        }
-        else {
-            action = "save";
-        }
-        await client.put(name, opts.archive);
-        opts.log(`s3-cache: uploaded ${name}`);
-    }
-    if (sweepAllowed(opts.eventName)) {
-        await runJanitor(client, { limit: opts.limit, now: opts.now, protectedNames, log: opts.log });
-    }
-    else {
-        opts.log(`s3-cache: eviction skipped on ${opts.eventName || "unknown"} (merge_group only)`);
-    }
-    return action;
-}
-function input(env, name) {
-    const upper = name.toUpperCase();
-    return (env[`INPUT_${upper}`] ?? env[`INPUT_${upper.replace(/-/g, "_")}`] ?? "").trim();
-}
-/** Null (feature off) unless bucket, endpoint and both credentials are set. */
-function configFromEnv(env) {
-    const bucket = input(env, "s3-bucket");
-    const endpoint = input(env, "s3-endpoint");
-    const accessKey = (env[exports.ACCESS_KEY_ENV] ?? "").trim();
-    const secretKey = (env[exports.SECRET_KEY_ENV] ?? "").trim();
-    if (!(bucket && endpoint && accessKey && secretKey) || (0, local_profile_js_1.isLocalRunner)(env))
-        return null;
-    let region = input(env, "s3-region");
-    if (!region) {
-        const host = endpoint.replace(/^https?:\/\//, "");
-        region = /^([a-z0-9-]+)\.digitaloceanspaces\.com/.exec(host)?.[1] ?? "us-east-1";
-    }
-    const limit = resolveLimit(input(env, "s3-cache-limit"));
-    // Credentials live only in this closure: never on an enumerable property.
-    return {
-        bucket, endpoint, region, limit,
-        client: (transport) => new S3Client({ bucket, endpoint, region, accessKey, secretKey, transport }),
-    };
-}
-/**
- * Why S3 is off although the caller configured a bucket, or null. A local
- * runner (bosn/act replay, `ACT=true`) never uses the shared bucket, by
- * design, even when keys are present. On GitHub, missing keys are expected
- * for fork and Dependabot pull requests (info); anywhere else they are a
- * wiring bug, e.g. a reusable workflow called without `secrets: inherit`.
- */
-function s3OffNotice(env) {
-    if (!(input(env, "s3-bucket") && input(env, "s3-endpoint")))
-        return null;
-    if ((0, local_profile_js_1.isLocalRunner)(env)) {
-        return { level: "info", message: "s3-cache: off on a local runner (ACT=true) by design; using the local cache" };
-    }
-    const missing = [exports.ACCESS_KEY_ENV, exports.SECRET_KEY_ENV].filter((k) => !(env[k] ?? "").trim());
-    if (!missing.length)
-        return null;
-    const message = `s3-cache: off: s3-bucket is set but ${missing.join(", ")} ${missing.length > 1 ? "are" : "is"} empty; using actions/cache`;
-    if (secretsWithheldByGitHub(env))
-        return { level: "info", message: `${message} (secrets are withheld from fork and Dependabot pull requests)` };
-    return { level: "warning", message: `${message}. Export both secrets as job env; a reusable workflow needs \`secrets: inherit\` from its caller` };
-}
-/** Fork or Dependabot pull request: GitHub withholds repository secrets. */
-function secretsWithheldByGitHub(env) {
-    if ((env["GITHUB_ACTOR"] ?? "") === "dependabot[bot]")
-        return true;
-    const eventPath = env["GITHUB_EVENT_PATH"];
-    if (!eventPath)
-        return false;
-    try {
-        const payload = JSON.parse(fs.readFileSync(eventPath, "utf8"));
-        return payload.pull_request?.head?.repo?.fork === true;
-    }
-    catch {
-        return false;
-    }
-}
-/** The credential values, for `core.setSecret` masking by the caller. */
-function credentialValues(env) {
-    return [env[exports.ACCESS_KEY_ENV], env[exports.SECRET_KEY_ENV]].map((v) => (v ?? "").trim()).filter(Boolean);
-}
-/**
- * S3 upload gate. The bucket is not ref-scoped, so the `pull_request` skip
- * that `save-cache: auto` applies to Actions cache (setup-soldr#527) does not
- * apply: a pull request writes its own keys. Explicit `save-cache: false`,
- * `save-cache-remote: false` and a cancelled job still forbid the upload.
- */
-function allowS3Save(env) {
-    let mode;
-    let remote;
-    try {
-        mode = (0, save_policy_js_1.parseSaveCacheMode)(env["INPUT_SAVE-CACHE"], "auto");
-        remote = (0, save_policy_js_1.parseSaveCacheMode)(env["INPUT_SAVE-CACHE-REMOTE"], "auto");
-    }
-    catch (err) {
-        return { save: false, reason: err instanceof Error ? err.message : String(err) };
-    }
-    if (mode === "false")
-        return { save: false, reason: "save-cache=false" };
-    if (remote === "false")
-        return { save: false, reason: "save-cache-remote=false" };
-    // #691: a persistent root may seed a cold layer from S3 but never writes it.
-    const persistentRoot = (0, persistent_root_js_1.activePersistentRoot)(env);
-    if (persistentRoot)
-        return { save: false, reason: `persistent-root ${persistentRoot}` };
-    try {
-        const gate = (0, failed_job_save_js_1.readDependencyLayerSaveGate)(env);
-        if (!gate.save)
-            return gate;
-    }
-    catch (err) {
-        return { save: false, reason: err instanceof Error ? err.message : String(err) };
-    }
-    return { save: true, reason: `save-cache=${mode}` };
-}
-const PULL_REQUEST_EVENTS = new Set(["pull_request", "pull_request_target"]);
-/**
- * Where the S3 build save writes, or why it skips (#820). A miss or a donor
- * (prefix) hit writes the bare key, as before. A warm hit -- the bare object
- * or one of its generations -- follows #682's `planBuildCacheSaveKey`: a new
- * generation when the job compiled at least `max(1, minCompiles)` units.
- *
- * Trust: the bucket is not ref-scoped, and the newest generation is what the
- * merge queue and the default branch restore. So a pull request never writes
- * a generation under `save-cache-remote: auto`; only an explicit `true` (the
- * caller's own decision) lets it. `allowS3Save` still gates every upload.
- */
-function planS3BuildSave(req) {
-    const plan = (0, compile_cache_stats_js_1.planBuildCacheSaveKey)({
-        exactKey: req.exactKey,
-        matchedKey: req.state.exact ? req.exactKey : "",
-        newCompiles: req.newCompiles,
-        minCompiles: req.minCompiles,
-        runId: req.runId,
-        runAttempt: req.runAttempt,
-    });
-    if (!("key" in plan) || !plan.generation)
-        return plan;
-    const event = (req.env["GITHUB_EVENT_NAME"] ?? "").trim();
-    let remote = "auto";
-    try {
-        remote = (0, save_policy_js_1.parseSaveCacheMode)(req.env["INPUT_SAVE-CACHE-REMOTE"], "auto");
-    }
-    catch { /* allowS3Save reports an invalid value. */ }
-    if (PULL_REQUEST_EVENTS.has(event) && remote !== "true") {
-        return { skip: `warm hit on ${req.exactKey}; a pull request does not write a generation the merge queue or default branch would restore (set save-cache-remote: true to opt in)` };
-    }
-    return plan;
-}
-/** Runner-local L2 seed directory (sibling of the action cache root). */
-function l2RootFor(env, cacheRoot) {
-    const explicit = (env["SOLDR_S3_L2_DIR"] ?? "").trim();
-    return explicit || path.join(path.dirname(cacheRoot), "setup-soldr-l2");
-}
-// --- family-level entry points (main / post) ----------------------------------------
-function l2Lookup(l2Root, family, key, prefixes) {
-    const exact = path.join(l2Root, objectName(family, key));
-    if (fs.existsSync(exact))
-        return exact;
-    const dir = path.join(l2Root, family);
-    let entries;
-    try {
-        entries = fs.readdirSync(dir);
-    }
-    catch {
-        return null;
-    }
-    for (const prefix of prefixes) {
-        if (!prefix)
-            continue;
-        const found = entries
-            .filter((f) => f.startsWith(prefix) && f.endsWith(SUFFIX))
-            .map((f) => ({ name: f, lastModified: fs.statSync(path.join(dir, f)).mtime }))
-            .sort(newestFirst);
-        if (found[0])
-            return path.join(dir, found[0].name);
-    }
-    return null;
-}
-/**
- * Restore one family's archive file from S3, else from the L2 seed. Never
- * throws: an outage degrades to a miss (and is not mistaken for a wipe).
- */
-async function restoreFamily(client, opts) {
-    const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
-    const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
-    let staging;
-    let state = { hit: false, wipeDetected: false, exact: false, name: "" };
-    try {
-        const remote = await budget.run(async (signal) => {
-            const found = await restoreState(client, family, key, restoreKeys, signal);
-            if (!found.hit)
-                return found;
-            const parent = path.dirname(archivePath);
-            fs.mkdirSync(parent, { recursive: true });
-            staging = fs.mkdtempSync(path.join(parent, ".s3-restore-"));
-            const stagedArchive = path.join(staging, "archive");
-            if (!await client.download(found.name, stagedArchive, signal)) {
-                return { ...found, hit: false, exact: false, name: "" };
-            }
-            return found;
-        });
-        if (remote.kind !== "completed")
-            throw remote.error;
-        if (remote.value.hit && staging) {
-            fs.renameSync(path.join(staging, "archive"), archivePath);
-            log(`s3-cache: restored ${family} from s3://${client.bucket}/${remote.value.name}`);
-            return { state: remote.value, matchedKey: keyOfObject(family, remote.value.name), source: "s3" };
-        }
-        state = remote.value;
-    }
-    catch (err) {
-        log(`s3-cache: restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    finally {
-        if (staging) {
-            try {
-                fs.rmSync(staging, { recursive: true, force: true });
-            }
-            catch (error) {
-                log(`s3-cache: staging cleanup failed: ${String(error)}`);
-            }
-        }
-    }
-    if (state.wipeDetected)
-        log(`s3-cache: ${family} family is empty remotely (wipe detected); save will seed L2`);
-    try {
-        const seed = l2Lookup(l2Root, family, key, [key, ...restoreKeys]);
-        if (seed) {
-            fs.mkdirSync(path.dirname(archivePath), { recursive: true });
-            fs.copyFileSync(seed, archivePath);
-            log(`s3-cache: restored ${family} from L2 seed ${seed}`);
-            return { state, matchedKey: keyOfObject(family, path.basename(seed)), source: "l2" };
-        }
-    }
-    catch (err) {
-        log(`s3-cache: L2 restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    return { state, matchedKey: "", source: "none" };
-}
-/** Upload one family's archive file; seed L2 on a wipe; sweep on merge_group. */
-async function saveFamily(client, opts) {
-    return savePhase(client, {
-        family: opts.family, key: opts.key, generationKey: opts.generationKey, archive: opts.archivePath, eventName: opts.eventName,
-        limit: opts.limit, now: opts.now ?? new Date(), state: opts.state, l2Root: opts.l2Root, log: opts.log,
-    });
-}
-
-
-/***/ }),
-
-/***/ 88:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -21690,8 +18924,8 @@ exports.storageSharedKeyCredentialPolicyName = void 0;
 exports.storageSharedKeyCredentialPolicy = storageSharedKeyCredentialPolicy;
 const node_crypto_1 = __nccwpck_require__(318);
 const constants_js_1 = __nccwpck_require__(39);
-const utils_common_js_1 = __nccwpck_require__(549);
-const SharedKeyComparator_js_1 = __nccwpck_require__(201);
+const utils_common_js_1 = __nccwpck_require__(548);
+const SharedKeyComparator_js_1 = __nccwpck_require__(200);
 /**
  * The programmatic identifier of the storageSharedKeyCredentialPolicy.
  */
@@ -21821,7 +19055,7 @@ function storageSharedKeyCredentialPolicy(options) {
 
 /***/ }),
 
-/***/ 89:
+/***/ 88:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -21833,7 +19067,7 @@ function storageSharedKeyCredentialPolicy(options) {
 // assert byte-for-byte.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.buildOutputs = buildOutputs;
-const target_lifecycle_js_1 = __nccwpck_require__(279);
+const target_lifecycle_js_1 = __nccwpck_require__(280);
 /**
  * Build the $GITHUB_OUTPUT key/value map. Exposed for tests so they
  * can assert byte-for-byte parity with the legacy Python action's
@@ -21981,7 +19215,7 @@ function buildOutputs(result) {
 
 /***/ }),
 
-/***/ 90:
+/***/ 89:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -22038,7 +19272,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 91:
+/***/ 90:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -22320,7 +19554,7 @@ exports._internal = {
 
 /***/ }),
 
-/***/ 92:
+/***/ 91:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -22331,9 +19565,9 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageRetryPolicy = void 0;
 exports.NewRetryPolicyFactory = NewRetryPolicyFactory;
 const abort_controller_1 = __nccwpck_require__(571);
-const RequestPolicy_js_1 = __nccwpck_require__(52);
+const RequestPolicy_js_1 = __nccwpck_require__(51);
 const constants_js_1 = __nccwpck_require__(39);
-const utils_common_js_1 = __nccwpck_require__(549);
+const utils_common_js_1 = __nccwpck_require__(548);
 const log_js_1 = __nccwpck_require__(20);
 const StorageRetryPolicyType_js_1 = __nccwpck_require__(479);
 /**
@@ -22551,7 +19785,7 @@ exports.StorageRetryPolicy = StorageRetryPolicy;
 
 /***/ }),
 
-/***/ 93:
+/***/ 92:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -22568,7 +19802,7 @@ Object.defineProperty(exports, "createTracingClient", ({ enumerable: true, get: 
 
 /***/ }),
 
-/***/ 94:
+/***/ 93:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -22580,7 +19814,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 
 /***/ }),
 
-/***/ 95:
+/***/ 94:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -22612,11 +19846,11 @@ const {
 const { kEnumerableProperty } = util
 const { kHeaders, kSignal, kState, kGuard, kRealm } = __nccwpck_require__(18)
 const { webidl } = __nccwpck_require__(525)
-const { getGlobalOrigin } = __nccwpck_require__(162)
+const { getGlobalOrigin } = __nccwpck_require__(161)
 const { URLSerializer } = __nccwpck_require__(28)
 const { kHeadersList, kConstruct } = __nccwpck_require__(221)
 const assert = __nccwpck_require__(607)
-const { getMaxListeners, setMaxListeners, getEventListeners, defaultMaxListeners } = __nccwpck_require__(544)
+const { getMaxListeners, setMaxListeners, getEventListeners, defaultMaxListeners } = __nccwpck_require__(543)
 
 let TransformStream = globalThis.TransformStream
 
@@ -23534,7 +20768,7 @@ module.exports = { Request, makeRequest }
 
 /***/ }),
 
-/***/ 96:
+/***/ 95:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -23560,7 +20794,7 @@ exports.getUserAgent = getUserAgent;
 
 /***/ }),
 
-/***/ 97:
+/***/ 96:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -23590,7 +20824,7 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getOctokit = exports.context = void 0;
-const Context = __importStar(__nccwpck_require__(245));
+const Context = __importStar(__nccwpck_require__(247));
 const utils_1 = __nccwpck_require__(322);
 exports.context = new Context.Context();
 /**
@@ -23608,7 +20842,7 @@ exports.getOctokit = getOctokit;
 
 /***/ }),
 
-/***/ 98:
+/***/ 97:
 /***/ ((module) => {
 
 "use strict";
@@ -23616,7 +20850,7 @@ module.exports = require("url");
 
 /***/ }),
 
-/***/ 99:
+/***/ 98:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -23636,7 +20870,7 @@ exports.DEFAULT_SOLDR_VERSION = "0.9.69";
 
 /***/ }),
 
-/***/ 100:
+/***/ 99:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -23646,9 +20880,9 @@ exports.DEFAULT_SOLDR_VERSION = "0.9.69";
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.deserializationPolicyName = void 0;
 exports.deserializationPolicy = deserializationPolicy;
-const interfaces_js_1 = __nccwpck_require__(116);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
-const serializer_js_1 = __nccwpck_require__(555);
+const interfaces_js_1 = __nccwpck_require__(115);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
+const serializer_js_1 = __nccwpck_require__(554);
 const operationHelpers_js_1 = __nccwpck_require__(495);
 const defaultJsonContentTypes = ["application/json", "text/json"];
 const defaultXmlContentTypes = ["application/xml", "application/atom+xml"];
@@ -23877,7 +21111,7 @@ async function parse(jsonContentTypes, xmlContentTypes, operationResponse, opts,
 
 /***/ }),
 
-/***/ 101:
+/***/ 100:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -23929,7 +21163,7 @@ function apiKeyAuthenticationPolicy(options) {
 
 /***/ }),
 
-/***/ 102:
+/***/ 101:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -23942,11 +21176,11 @@ function apiKeyAuthenticationPolicy(options) {
 const assert = __nccwpck_require__(607)
 const net = __nccwpck_require__(588)
 const http = __nccwpck_require__(381)
-const { pipeline } = __nccwpck_require__(151)
+const { pipeline } = __nccwpck_require__(150)
 const util = __nccwpck_require__(79)
 const timers = __nccwpck_require__(380)
 const Request = __nccwpck_require__(344)
-const DispatcherBase = __nccwpck_require__(69)
+const DispatcherBase = __nccwpck_require__(68)
 const {
   RequestContentLengthMismatchError,
   ResponseContentLengthMismatchError,
@@ -24018,7 +21252,7 @@ const {
 /** @type {import('http2')} */
 let http2
 try {
-  http2 = __nccwpck_require__(66)
+  http2 = __nccwpck_require__(65)
 } catch {
   // @ts-ignore
   http2 = { constants: {} }
@@ -24046,7 +21280,7 @@ const kClosedResolve = Symbol('kClosedResolve')
 const channels = {}
 
 try {
-  const diagnosticsChannel = __nccwpck_require__(164)
+  const diagnosticsChannel = __nccwpck_require__(163)
   channels.sendHeaders = diagnosticsChannel.channel('undici:client:sendHeaders')
   channels.beforeConnect = diagnosticsChannel.channel('undici:client:beforeConnect')
   channels.connectError = diagnosticsChannel.channel('undici:client:connectError')
@@ -26220,7 +23454,7 @@ module.exports = Client
 
 /***/ }),
 
-/***/ 103:
+/***/ 102:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -26262,13 +23496,13 @@ __export(src_exports, {
 module.exports = __toCommonJS(src_exports);
 var import_AbortError = __nccwpck_require__(12);
 var import_logger = __nccwpck_require__(285);
-var import_httpHeaders = __nccwpck_require__(561);
-var import_pipelineRequest = __nccwpck_require__(133);
+var import_httpHeaders = __nccwpck_require__(560);
+var import_pipelineRequest = __nccwpck_require__(132);
 var import_pipeline = __nccwpck_require__(605);
 var import_restError = __nccwpck_require__(510);
 var import_bytesEncoding = __nccwpck_require__(332);
 var import_defaultHttpClient = __nccwpck_require__(426);
-var import_getClient = __nccwpck_require__(237);
+var import_getClient = __nccwpck_require__(239);
 var import_operationOptionHelpers = __nccwpck_require__(438);
 var import_restError2 = __nccwpck_require__(421);
 // Annotate the CommonJS export names for ESM import in node:
@@ -26278,7 +23512,7 @@ var import_restError2 = __nccwpck_require__(421);
 
 /***/ }),
 
-/***/ 104:
+/***/ 103:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -26286,9 +23520,9 @@ var import_restError2 = __nccwpck_require__(421);
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ReflectionJsonWriter = void 0;
 const base64_1 = __nccwpck_require__(348);
-const pb_long_1 = __nccwpck_require__(135);
+const pb_long_1 = __nccwpck_require__(134);
 const reflection_info_1 = __nccwpck_require__(521);
-const assert_1 = __nccwpck_require__(560);
+const assert_1 = __nccwpck_require__(559);
 /**
  * Writes proto3 messages in canonical JSON format using reflection
  * information.
@@ -26516,7 +23750,7 @@ exports.ReflectionJsonWriter = ReflectionJsonWriter;
 
 /***/ }),
 
-/***/ 105:
+/***/ 104:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -26649,7 +23883,7 @@ async function retryReleaseRequest(request, options = {}) {
 
 /***/ }),
 
-/***/ 106:
+/***/ 105:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -26660,7 +23894,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.Batch = void 0;
 // In browser, during webpack or browserify bundling, this module will be replaced by 'events'
 // https://github.com/Gozala/events
-const events_1 = __nccwpck_require__(544);
+const events_1 = __nccwpck_require__(543);
 /**
  * States for Batch.
  */
@@ -26790,7 +24024,7 @@ exports.Batch = Batch;
 
 /***/ }),
 
-/***/ 107:
+/***/ 106:
 /***/ ((module) => {
 
 "use strict";
@@ -26798,7 +24032,7 @@ module.exports = require("os");
 
 /***/ }),
 
-/***/ 108:
+/***/ 107:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -26829,7 +24063,7 @@ exports.AnonymousCredentialPolicy = AnonymousCredentialPolicy;
 
 /***/ }),
 
-/***/ 109:
+/***/ 108:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -26839,14 +24073,14 @@ const {
   staticPropertyDescriptors,
   readOperation,
   fireAProgressEvent
-} = __nccwpck_require__(59)
+} = __nccwpck_require__(58)
 const {
   kState,
   kError,
   kResult,
   kEvents,
   kAborted
-} = __nccwpck_require__(532)
+} = __nccwpck_require__(531)
 const { webidl } = __nccwpck_require__(525)
 const { kEnumerableProperty } = __nccwpck_require__(79)
 
@@ -27181,7 +24415,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 110:
+/***/ 109:
 /***/ ((module) => {
 
 "use strict";
@@ -27330,7 +24564,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 111:
+/***/ 110:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -27359,7 +24593,7 @@ exports.Credential = Credential;
 
 /***/ }),
 
-/***/ 112:
+/***/ 111:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -27380,7 +24614,7 @@ exports.state = {
 
 /***/ }),
 
-/***/ 113:
+/***/ 112:
 /***/ ((module) => {
 
 "use strict";
@@ -27678,7 +24912,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 114:
+/***/ 113:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -27731,7 +24965,7 @@ exports.executeBlessedPrepare = executeBlessedPrepare;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
 const exec = __importStar(__nccwpck_require__(21));
-const cache_keys_js_1 = __nccwpck_require__(236);
+const cache_keys_js_1 = __nccwpck_require__(238);
 const TRIPLE = /^[a-z0-9]+(?:_[a-z0-9]+)*-[a-z0-9]+(?:-[a-z0-9]+)+$/;
 function parseSingleCrossTarget(raw) {
     const values = [...new Set(raw.split(/[\s,]+/).map((v) => v.trim().toLowerCase()).filter(Boolean))].sort();
@@ -27896,7 +25130,7 @@ async function executeBlessedPrepare(input) {
 
 /***/ }),
 
-/***/ 115:
+/***/ 114:
 /***/ ((module) => {
 
 "use strict";
@@ -27916,7 +25150,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 116:
+/***/ 115:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -27937,7 +25171,7 @@ exports.XML_CHARKEY = "_";
 
 /***/ }),
 
-/***/ 117:
+/***/ 116:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -27967,7 +25201,7 @@ async function cancelablePromiseRace(abortablePromiseBuilders, options) {
 
 /***/ }),
 
-/***/ 118:
+/***/ 117:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -28039,29 +25273,29 @@ __export(src_exports, {
 module.exports = __toCommonJS(src_exports);
 var import_pipeline = __nccwpck_require__(284);
 var import_createPipelineFromOptions = __nccwpck_require__(325);
-var import_defaultHttpClient = __nccwpck_require__(269);
-var import_httpHeaders = __nccwpck_require__(278);
+var import_defaultHttpClient = __nccwpck_require__(271);
+var import_httpHeaders = __nccwpck_require__(279);
 var import_pipelineRequest = __nccwpck_require__(23);
 var import_restError = __nccwpck_require__(406);
-var import_decompressResponsePolicy = __nccwpck_require__(274);
+var import_decompressResponsePolicy = __nccwpck_require__(275);
 var import_exponentialRetryPolicy = __nccwpck_require__(449);
-var import_setClientRequestIdPolicy = __nccwpck_require__(172);
+var import_setClientRequestIdPolicy = __nccwpck_require__(171);
 var import_logPolicy = __nccwpck_require__(81);
 var import_multipartPolicy = __nccwpck_require__(315);
-var import_proxyPolicy = __nccwpck_require__(548);
+var import_proxyPolicy = __nccwpck_require__(547);
 var import_redirectPolicy = __nccwpck_require__(392);
-var import_systemErrorRetryPolicy = __nccwpck_require__(248);
+var import_systemErrorRetryPolicy = __nccwpck_require__(250);
 var import_throttlingRetryPolicy = __nccwpck_require__(26);
-var import_retryPolicy = __nccwpck_require__(241);
+var import_retryPolicy = __nccwpck_require__(243);
 var import_tracingPolicy = __nccwpck_require__(388);
-var import_defaultRetryPolicy = __nccwpck_require__(61);
+var import_defaultRetryPolicy = __nccwpck_require__(60);
 var import_userAgentPolicy = __nccwpck_require__(445);
 var import_tlsPolicy = __nccwpck_require__(433);
 var import_formDataPolicy = __nccwpck_require__(312);
-var import_bearerTokenAuthenticationPolicy = __nccwpck_require__(247);
-var import_ndJsonPolicy = __nccwpck_require__(275);
+var import_bearerTokenAuthenticationPolicy = __nccwpck_require__(249);
+var import_ndJsonPolicy = __nccwpck_require__(276);
 var import_auxiliaryAuthenticationHeaderPolicy = __nccwpck_require__(219);
-var import_agentPolicy = __nccwpck_require__(265);
+var import_agentPolicy = __nccwpck_require__(267);
 var import_file = __nccwpck_require__(378);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
@@ -28069,7 +25303,7 @@ var import_file = __nccwpck_require__(378);
 
 /***/ }),
 
-/***/ 119:
+/***/ 118:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -28095,8 +25329,8 @@ __export(logPolicy_exports, {
   logPolicyName: () => logPolicyName
 });
 module.exports = __toCommonJS(logPolicy_exports);
-var import_log = __nccwpck_require__(174);
-var import_sanitizer = __nccwpck_require__(140);
+var import_log = __nccwpck_require__(173);
+var import_sanitizer = __nccwpck_require__(139);
 const logPolicyName = "logPolicy";
 function logPolicy(options = {}) {
   const logger = options.logger ?? import_log.logger.info;
@@ -28125,7 +25359,7 @@ function logPolicy(options = {}) {
 
 /***/ }),
 
-/***/ 120:
+/***/ 119:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 const { addAbortListener } = __nccwpck_require__(79)
@@ -28186,7 +25420,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 121:
+/***/ 120:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -28217,7 +25451,7 @@ function rangeToString(iRange) {
 
 /***/ }),
 
-/***/ 122:
+/***/ 121:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -28227,7 +25461,7 @@ const {
   Readable,
   Duplex,
   PassThrough
-} = __nccwpck_require__(151)
+} = __nccwpck_require__(150)
 const {
   InvalidArgumentError,
   InvalidReturnValueError,
@@ -28235,7 +25469,7 @@ const {
 } = __nccwpck_require__(564)
 const util = __nccwpck_require__(79)
 const { AsyncResource } = __nccwpck_require__(492)
-const { addSignal, removeSignal } = __nccwpck_require__(120)
+const { addSignal, removeSignal } = __nccwpck_require__(119)
 const assert = __nccwpck_require__(607)
 
 const kResume = Symbol('resume')
@@ -28474,7 +25708,7 @@ module.exports = pipeline
 
 /***/ }),
 
-/***/ 123:
+/***/ 122:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -28483,7 +25717,7 @@ module.exports = pipeline
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.logger = void 0;
-const logger_1 = __nccwpck_require__(50);
+const logger_1 = __nccwpck_require__(49);
 /**
  * The `@azure/logger` configuration for this package.
  */
@@ -28492,17 +25726,17 @@ exports.logger = (0, logger_1.createClientLogger)("storage-blob");
 
 /***/ }),
 
-/***/ 124:
+/***/ 123:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const EventEmitter = (__nccwpck_require__(166).EventEmitter)
+const EventEmitter = (__nccwpck_require__(165).EventEmitter)
 const inherits = (__nccwpck_require__(430).inherits)
-const getLimit = __nccwpck_require__(559)
+const getLimit = __nccwpck_require__(558)
 
-const StreamSearch = __nccwpck_require__(132)
+const StreamSearch = __nccwpck_require__(131)
 
 const B_DCRLF = Buffer.from('\r\n\r\n')
 const RE_CRLF = /\r\n/g
@@ -28600,7 +25834,7 @@ module.exports = HeaderParser
 
 /***/ }),
 
-/***/ 125:
+/***/ 124:
 /***/ ((module) => {
 
 "use strict";
@@ -28608,7 +25842,7 @@ module.exports = require("node:fs/promises");
 
 /***/ }),
 
-/***/ 126:
+/***/ 125:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -28636,7 +25870,7 @@ __export(util_exports, {
   toWebResourceLike: () => toWebResourceLike
 });
 module.exports = __toCommonJS(util_exports);
-var import_core_rest_pipeline = __nccwpck_require__(118);
+var import_core_rest_pipeline = __nccwpck_require__(117);
 const originalRequestSymbol = /* @__PURE__ */ Symbol("Original PipelineRequest");
 const originalClientRequestSymbol = /* @__PURE__ */ Symbol.for("@azure/core-client original request");
 function toPipelineRequest(webResource, options = {}) {
@@ -28878,7 +26112,7 @@ class HttpHeaders {
 
 /***/ }),
 
-/***/ 127:
+/***/ 126:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -28928,18 +26162,18 @@ exports.cargoRegistryPayloadCensus = cargoRegistryPayloadCensus;
 exports.saveCargoRegistryArchive = saveCargoRegistryArchive;
 exports.restoreCargoRegistryArchive = restoreCargoRegistryArchive;
 exports.cargoRegistryRestoreMs = cargoRegistryRestoreMs;
-const fs = __importStar(__nccwpck_require__(125));
+const fs = __importStar(__nccwpck_require__(124));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
 const node_crypto_1 = __nccwpck_require__(318);
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const io = __importStar(__nccwpck_require__(340));
 const tc = __importStar(__nccwpck_require__(602));
 const cache_encrypt_js_1 = __nccwpck_require__(396);
 const extract_cache_js_1 = __nccwpck_require__(399);
-const cache_compress_js_1 = __nccwpck_require__(47);
+const cache_compress_js_1 = __nccwpck_require__(46);
 const download_mirror_js_1 = __nccwpck_require__(441);
-const ensure_soldr_js_1 = __nccwpck_require__(256);
+const ensure_soldr_js_1 = __nccwpck_require__(258);
 const run_pipe_js_1 = __nccwpck_require__(450);
 const local_profile_js_1 = __nccwpck_require__(308);
 const soldr_load_shim_js_1 = __nccwpck_require__(568);
@@ -29307,7 +26541,7 @@ function cargoRegistryRestoreMs(download, extract) {
 
 /***/ }),
 
-/***/ 128:
+/***/ 127:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -29353,7 +26587,7 @@ function objectHasProperty(thing, property) {
 
 /***/ }),
 
-/***/ 129:
+/***/ 128:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -29363,7 +26597,7 @@ function objectHasProperty(thing, property) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.parseCAEChallenge = parseCAEChallenge;
 exports.authorizeRequestOnClaimChallenge = authorizeRequestOnClaimChallenge;
-const log_js_1 = __nccwpck_require__(556);
+const log_js_1 = __nccwpck_require__(555);
 const base64_js_1 = __nccwpck_require__(502);
 /**
  * Converts: `Bearer a="b", c="d", Bearer d="e", f="g"`.
@@ -29436,7 +26670,7 @@ async function authorizeRequestOnClaimChallenge(onChallengeOptions) {
 
 /***/ }),
 
-/***/ 130:
+/***/ 129:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -29447,7 +26681,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.delay = delay;
 exports.calculateRetryDelay = calculateRetryDelay;
 const createAbortablePromise_js_1 = __nccwpck_require__(301);
-const util_1 = __nccwpck_require__(168);
+const util_1 = __nccwpck_require__(167);
 const StandardAbortMessage = "The delay was aborted.";
 /**
  * A wrapper for setTimeout that resolves a promise after timeInMs milliseconds.
@@ -29486,7 +26720,7 @@ function calculateRetryDelay(retryAttempt, config) {
 
 /***/ }),
 
-/***/ 131:
+/***/ 130:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -29528,7 +26762,7 @@ function publishBuildCachePlan(writeKey, telemetry, emit) {
 
 /***/ }),
 
-/***/ 132:
+/***/ 131:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -29560,7 +26794,7 @@ function publishBuildCachePlan(writeKey, telemetry, emit) {
  * Based heavily on the Streaming Boyer-Moore-Horspool C++ implementation
  * by Hongli Lai at: https://github.com/FooBarWidget/boyer-moore-horspool
  */
-const EventEmitter = (__nccwpck_require__(166).EventEmitter)
+const EventEmitter = (__nccwpck_require__(165).EventEmitter)
 const inherits = (__nccwpck_require__(430).inherits)
 
 function SBMH (needle) {
@@ -29764,7 +26998,7 @@ module.exports = SBMH
 
 /***/ }),
 
-/***/ 133:
+/***/ 132:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -29789,7 +27023,7 @@ __export(pipelineRequest_exports, {
   createPipelineRequest: () => createPipelineRequest
 });
 module.exports = __toCommonJS(pipelineRequest_exports);
-var import_httpHeaders = __nccwpck_require__(561);
+var import_httpHeaders = __nccwpck_require__(560);
 var import_uuidUtils = __nccwpck_require__(451);
 class PipelineRequestImpl {
   url;
@@ -29843,7 +27077,7 @@ function createPipelineRequest(options) {
 
 /***/ }),
 
-/***/ 134:
+/***/ 133:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __create = Object.create;
@@ -29880,7 +27114,7 @@ __export(userAgentPlatform_exports, {
 });
 module.exports = __toCommonJS(userAgentPlatform_exports);
 var import_node_os = __toESM(__nccwpck_require__(437));
-var import_node_process = __toESM(__nccwpck_require__(272));
+var import_node_process = __toESM(__nccwpck_require__(273));
 function getHeaderName() {
   return "User-Agent";
 }
@@ -29903,14 +27137,14 @@ async function setPlatformSpecificData(map) {
 
 /***/ }),
 
-/***/ 135:
+/***/ 134:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.PbLong = exports.PbULong = exports.detectBi = void 0;
-const goog_varint_1 = __nccwpck_require__(230);
+const goog_varint_1 = __nccwpck_require__(232);
 let BI;
 function detectBi() {
     const dv = new DataView(new ArrayBuffer(8));
@@ -30149,7 +27383,7 @@ PbLong.ZERO = new PbLong(0, 0);
 
 /***/ }),
 
-/***/ 136:
+/***/ 135:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -30166,7 +27400,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 
 /***/ }),
 
-/***/ 137:
+/***/ 136:
 /***/ ((module) => {
 
 "use strict";
@@ -30174,7 +27408,7 @@ module.exports = require("buffer");
 
 /***/ }),
 
-/***/ 138:
+/***/ 137:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -30217,14 +27451,14 @@ exports.prepareActionsCacheArchive = prepareActionsCacheArchive;
 exports.reserve = reserve;
 exports.saveReservedCache = saveReservedCache;
 exports.isReservationConflict = isReservationConflict;
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
 const config_js_1 = __nccwpck_require__(40);
 const cacheHttpClient = __importStar(__nccwpck_require__(37));
 const cacheUtils = __importStar(__nccwpck_require__(85));
-const twirp = __importStar(__nccwpck_require__(68));
+const twirp = __importStar(__nccwpck_require__(67));
 const cacheTar = __importStar(__nccwpck_require__(506));
-const save_policy_js_1 = __nccwpck_require__(181);
+const save_policy_js_1 = __nccwpck_require__(180);
 const defaultArchiveTools = {
     resolvePaths: cacheUtils.resolvePaths,
     createTempDirectory: cacheUtils.createTempDirectory,
@@ -30404,7 +27638,7 @@ function isReservationConflict(result) {
 
 /***/ }),
 
-/***/ 139:
+/***/ 138:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -30434,7 +27668,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.Path = void 0;
 const path = __importStar(__nccwpck_require__(287));
-const pathHelper = __importStar(__nccwpck_require__(253));
+const pathHelper = __importStar(__nccwpck_require__(255));
 const assert_1 = __importDefault(__nccwpck_require__(607));
 const IS_WINDOWS = process.platform === 'win32';
 /**
@@ -30524,7 +27758,7 @@ exports.Path = Path;
 
 /***/ }),
 
-/***/ 140:
+/***/ 139:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -30549,7 +27783,7 @@ __export(sanitizer_exports, {
   Sanitizer: () => Sanitizer
 });
 module.exports = __toCommonJS(sanitizer_exports);
-var import_object = __nccwpck_require__(167);
+var import_object = __nccwpck_require__(166);
 const RedactedString = "REDACTED";
 const defaultAllowedHeaderNames = [
   "x-ms-client-request-id",
@@ -30698,7 +27932,7 @@ class Sanitizer {
 
 /***/ }),
 
-/***/ 141:
+/***/ 140:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -30715,7 +27949,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 
 /***/ }),
 
-/***/ 142:
+/***/ 141:
 /***/ ((module) => {
 
 "use strict";
@@ -30723,7 +27957,7 @@ module.exports = require("util");
 
 /***/ }),
 
-/***/ 143:
+/***/ 142:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 module.exports = minimatch
@@ -30735,7 +27969,7 @@ var path = (function () { try { return __nccwpck_require__(287) } catch (e) {}}(
 minimatch.sep = path.sep
 
 var GLOBSTAR = minimatch.GLOBSTAR = Minimatch.GLOBSTAR = {}
-var expand = __nccwpck_require__(562)
+var expand = __nccwpck_require__(561)
 
 var plTypes = {
   '!': { open: '(?:(?!(?:', close: '))[^/]*?)'},
@@ -31735,7 +28969,7 @@ function regExpEscape (s) {
 
 /***/ }),
 
-/***/ 144:
+/***/ 143:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -31770,12 +29004,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.argStringToArray = exports.ToolRunner = void 0;
-const os = __importStar(__nccwpck_require__(107));
-const events = __importStar(__nccwpck_require__(544));
-const child = __importStar(__nccwpck_require__(189));
+const os = __importStar(__nccwpck_require__(106));
+const events = __importStar(__nccwpck_require__(543));
+const child = __importStar(__nccwpck_require__(188));
 const path = __importStar(__nccwpck_require__(287));
 const io = __importStar(__nccwpck_require__(340));
-const ioUtil = __importStar(__nccwpck_require__(258));
+const ioUtil = __importStar(__nccwpck_require__(260));
 const timers_1 = __nccwpck_require__(589);
 /* eslint-disable @typescript-eslint/unbound-method */
 const IS_WINDOWS = process.platform === 'win32';
@@ -32360,7 +29594,7 @@ class ExecState extends events.EventEmitter {
 
 /***/ }),
 
-/***/ 145:
+/***/ 144:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -32370,9 +29604,9 @@ class ExecState extends events.EventEmitter {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageSharedKeyCredentialPolicy = void 0;
 const constants_js_1 = __nccwpck_require__(39);
-const utils_common_js_1 = __nccwpck_require__(549);
+const utils_common_js_1 = __nccwpck_require__(548);
 const CredentialPolicy_js_1 = __nccwpck_require__(354);
-const SharedKeyComparator_js_1 = __nccwpck_require__(201);
+const SharedKeyComparator_js_1 = __nccwpck_require__(200);
 /**
  * StorageSharedKeyCredentialPolicy is a policy used to sign HTTP request with a shared key.
  */
@@ -32516,7 +29750,7 @@ exports.StorageSharedKeyCredentialPolicy = StorageSharedKeyCredentialPolicy;
 
 /***/ }),
 
-/***/ 146:
+/***/ 145:
 /***/ ((module) => {
 
 "use strict";
@@ -32536,7 +29770,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 147:
+/***/ 146:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -32545,7 +29779,7 @@ module.exports = {
 
 
 const assert = __nccwpck_require__(607)
-const { Readable } = __nccwpck_require__(151)
+const { Readable } = __nccwpck_require__(150)
 const { RequestAbortedError, NotSupportedError, InvalidArgumentError } = __nccwpck_require__(564)
 const util = __nccwpck_require__(79)
 const { ReadableStreamFrom, toUSVString } = __nccwpck_require__(79)
@@ -32828,7 +30062,7 @@ function consumeEnd (consume) {
       resolve(dst.buffer)
     } else if (type === 'blob') {
       if (!Blob) {
-        Blob = (__nccwpck_require__(137).Blob)
+        Blob = (__nccwpck_require__(136).Blob)
       }
       resolve(new Blob(body, { type: stream[kContentType] }))
     }
@@ -32866,7 +30100,7 @@ function consumeFinish (consume, err) {
 
 /***/ }),
 
-/***/ 148:
+/***/ 147:
 /***/ ((module) => {
 
 "use strict";
@@ -32874,7 +30108,7 @@ module.exports = require("querystring");
 
 /***/ }),
 
-/***/ 149:
+/***/ 148:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -32920,8 +30154,8 @@ exports.ensureBootstrap = ensureBootstrap;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
 const node_crypto_1 = __nccwpck_require__(318);
-const node_child_process_1 = __nccwpck_require__(223);
-const ensure_soldr_js_1 = __nccwpck_require__(256);
+const node_child_process_1 = __nccwpck_require__(224);
+const ensure_soldr_js_1 = __nccwpck_require__(258);
 const extract_cache_js_1 = __nccwpck_require__(399);
 const download_mirror_js_1 = __nccwpck_require__(441);
 /** Immutable official bootstrap used before any managed Rust command is available. */
@@ -33146,7 +30380,7 @@ async function ensureBootstrap(runnerTemp, asset, deps = {
 
 /***/ }),
 
-/***/ 150:
+/***/ 149:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -33165,7 +30399,7 @@ function githubApiUrl(apiPath, env = process.env) {
 
 /***/ }),
 
-/***/ 151:
+/***/ 150:
 /***/ ((module) => {
 
 "use strict";
@@ -33173,7 +30407,7 @@ module.exports = require("stream");
 
 /***/ }),
 
-/***/ 152:
+/***/ 151:
 /***/ ((module) => {
 
 "use strict";
@@ -33243,7 +30477,7 @@ function range(a, b, str) {
 
 /***/ }),
 
-/***/ 153:
+/***/ 152:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -33280,8 +30514,8 @@ const net = __importStar(__nccwpck_require__(588));
 const tls = __importStar(__nccwpck_require__(582));
 const assert_1 = __importDefault(__nccwpck_require__(607));
 const debug_1 = __importDefault(__nccwpck_require__(594));
-const agent_base_1 = __nccwpck_require__(276);
-const url_1 = __nccwpck_require__(98);
+const agent_base_1 = __nccwpck_require__(277);
+const url_1 = __nccwpck_require__(97);
 const parse_proxy_response_1 = __nccwpck_require__(481);
 const debug = (0, debug_1.default)('https-proxy-agent');
 const setServernameFromNonIpHost = (options) => {
@@ -33430,7 +30664,7 @@ function omit(obj, ...keys) {
 
 /***/ }),
 
-/***/ 154:
+/***/ 153:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -33708,7 +30942,7 @@ function warn(stage, error) {
 
 /***/ }),
 
-/***/ 155:
+/***/ 154:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -33726,7 +30960,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.OidcClient = void 0;
 const http_client_1 = __nccwpck_require__(329);
 const auth_1 = __nccwpck_require__(30);
-const core_1 = __nccwpck_require__(531);
+const core_1 = __nccwpck_require__(530);
 class OidcClient {
     static createHttpClient(allowRetry = true, maxRetry = 10) {
         const requestOptions = {
@@ -33792,7 +31026,7 @@ exports.OidcClient = OidcClient;
 
 /***/ }),
 
-/***/ 156:
+/***/ 155:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -33800,8 +31034,8 @@ exports.OidcClient = OidcClient;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BinaryReader = exports.binaryReadOptions = void 0;
 const binary_format_contract_1 = __nccwpck_require__(385);
-const pb_long_1 = __nccwpck_require__(135);
-const goog_varint_1 = __nccwpck_require__(230);
+const pb_long_1 = __nccwpck_require__(134);
+const goog_varint_1 = __nccwpck_require__(232);
 const defaultsRead = {
     readUnknownField: true,
     readerFactory: bytes => new BinaryReader(bytes),
@@ -33983,7 +31217,7 @@ exports.BinaryReader = BinaryReader;
 
 /***/ }),
 
-/***/ 157:
+/***/ 156:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -33997,7 +31231,7 @@ const {
   kDefaultTrailers,
   kContentLength,
   kMockDispatch
-} = __nccwpck_require__(546)
+} = __nccwpck_require__(545)
 const { InvalidArgumentError } = __nccwpck_require__(564)
 const { buildURL } = __nccwpck_require__(79)
 
@@ -34197,7 +31431,7 @@ module.exports.MockScope = MockScope
 
 /***/ }),
 
-/***/ 158:
+/***/ 157:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -34295,7 +31529,7 @@ exports.reflectionMergePartial = reflectionMergePartial;
 
 /***/ }),
 
-/***/ 159:
+/***/ 158:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -34388,7 +31622,7 @@ async function parseXML(str, opts = {}) {
 
 /***/ }),
 
-/***/ 160:
+/***/ 159:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -34446,7 +31680,7 @@ exports.adoptBundleToolCache = adoptBundleToolCache;
 exports.publishBundleToolCache = publishBundleToolCache;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
-const tool_cache_store_js_1 = __nccwpck_require__(71);
+const tool_cache_store_js_1 = __nccwpck_require__(70);
 /** syslib is a store of its own (#553), linked wholesale. */
 const NOT_A_BUNDLE = new Set(["syslib"]);
 function decideBundleToolCache(input) {
@@ -34559,7 +31793,7 @@ function publishBundleToolCache(input) {
 
 /***/ }),
 
-/***/ 161:
+/***/ 160:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -34567,14 +31801,14 @@ function publishBundleToolCache(input) {
 
 module.exports.request = __nccwpck_require__(590)
 module.exports.stream = __nccwpck_require__(407)
-module.exports.pipeline = __nccwpck_require__(122)
+module.exports.pipeline = __nccwpck_require__(121)
 module.exports.upgrade = __nccwpck_require__(496)
 module.exports.connect = __nccwpck_require__(427)
 
 
 /***/ }),
 
-/***/ 162:
+/***/ 161:
 /***/ ((module) => {
 
 "use strict";
@@ -34622,7 +31856,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 163:
+/***/ 162:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -34632,7 +31866,7 @@ module.exports = {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.pollOperation = exports.initOperation = exports.deserializeState = void 0;
 const logger_js_1 = __nccwpck_require__(216);
-const constants_js_1 = __nccwpck_require__(67);
+const constants_js_1 = __nccwpck_require__(66);
 /**
  * Deserializes the state
  */
@@ -34801,7 +32035,7 @@ exports.pollOperation = pollOperation;
 
 /***/ }),
 
-/***/ 164:
+/***/ 163:
 /***/ ((module) => {
 
 "use strict";
@@ -34809,7 +32043,7 @@ module.exports = require("diagnostics_channel");
 
 /***/ }),
 
-/***/ 165:
+/***/ 164:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -35108,7 +32342,7 @@ module.exports = setup;
 
 /***/ }),
 
-/***/ 166:
+/***/ 165:
 /***/ ((module) => {
 
 "use strict";
@@ -35116,7 +32350,7 @@ module.exports = require("node:events");
 
 /***/ }),
 
-/***/ 167:
+/***/ 166:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -35151,7 +32385,7 @@ function isObject(input) {
 
 /***/ }),
 
-/***/ 168:
+/***/ 167:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -35192,15 +32426,15 @@ __export(internal_exports, {
   uint8ArrayToString: () => import_bytesEncoding.uint8ArrayToString
 });
 module.exports = __toCommonJS(internal_exports);
-var import_delay = __nccwpck_require__(550);
+var import_delay = __nccwpck_require__(549);
 var import_random = __nccwpck_require__(583);
-var import_object = __nccwpck_require__(167);
-var import_error = __nccwpck_require__(176);
-var import_sha256 = __nccwpck_require__(227);
+var import_object = __nccwpck_require__(166);
+var import_error = __nccwpck_require__(175);
+var import_sha256 = __nccwpck_require__(229);
 var import_uuidUtils = __nccwpck_require__(451);
 var import_checkEnvironment = __nccwpck_require__(503);
 var import_bytesEncoding = __nccwpck_require__(332);
-var import_sanitizer = __nccwpck_require__(140);
+var import_sanitizer = __nccwpck_require__(139);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
 //# sourceMappingURL=internal.js.map
@@ -35208,7 +32442,7 @@ var import_sanitizer = __nccwpck_require__(140);
 
 /***/ }),
 
-/***/ 169:
+/***/ 168:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -35241,7 +32475,7 @@ var import_logger = __nccwpck_require__(285);
 
 /***/ }),
 
-/***/ 170:
+/***/ 169:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -35477,7 +32711,7 @@ exports.PathStylePorts = [
 
 /***/ }),
 
-/***/ 171:
+/***/ 170:
 /***/ ((module) => {
 
 "use strict";
@@ -35485,7 +32719,7 @@ module.exports = require("string_decoder");
 
 /***/ }),
 
-/***/ 172:
+/***/ 171:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -35529,7 +32763,7 @@ function setClientRequestIdPolicy(requestIdHeaderName = "x-ms-client-request-id"
 
 /***/ }),
 
-/***/ 173:
+/***/ 172:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -35542,9 +32776,9 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.resolveLatestTagViaRedirect = resolveLatestTagViaRedirect;
 exports.fetchReleaseTagDefault = fetchReleaseTagDefault;
 exports.resolveSoldrReleaseVersion = resolveSoldrReleaseVersion;
-const default_soldr_version_js_1 = __nccwpck_require__(99);
-const github_api_js_1 = __nccwpck_require__(150);
-const release_readiness_js_1 = __nccwpck_require__(105);
+const default_soldr_version_js_1 = __nccwpck_require__(98);
+const github_api_js_1 = __nccwpck_require__(149);
+const release_readiness_js_1 = __nccwpck_require__(104);
 /**
  * Resolve a repo's latest release tag from the plain web redirect
  * `https://github.com/<repo>/releases/latest` -> `.../releases/tag/<tag>`.
@@ -35685,7 +32919,7 @@ async function resolveSoldrReleaseVersion(repo, version, ref, env, deps) {
 
 /***/ }),
 
-/***/ 174:
+/***/ 173:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -35719,7 +32953,7 @@ const logger = (0, import_logger.createClientLogger)("ts-http-runtime");
 
 /***/ }),
 
-/***/ 175:
+/***/ 174:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -35776,7 +33010,7 @@ function basicAuthenticationPolicy(options) {
 
 /***/ }),
 
-/***/ 176:
+/***/ 175:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -35801,7 +33035,7 @@ __export(error_exports, {
   isError: () => isError
 });
 module.exports = __toCommonJS(error_exports);
-var import_object = __nccwpck_require__(167);
+var import_object = __nccwpck_require__(166);
 function isError(e) {
   if ((0, import_object.isObject)(e)) {
     const hasName = typeof e.name === "string";
@@ -35817,7 +33051,7 @@ function isError(e) {
 
 /***/ }),
 
-/***/ 177:
+/***/ 176:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -35861,9 +33095,9 @@ exports.ConvertInternalResponseOfListBlobHierarchy = ConvertInternalResponseOfLi
 exports.ExtractPageRangeInfoItems = ExtractPageRangeInfoItems;
 exports.EscapePath = EscapePath;
 exports.assertResponse = assertResponse;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_util_1 = __nccwpck_require__(17);
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 /**
  * Reserved URL characters must be properly escaped for Storage services like Blob or File.
  *
@@ -36631,7 +33865,7 @@ function assertResponse(response) {
 
 /***/ }),
 
-/***/ 178:
+/***/ 177:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -36640,7 +33874,7 @@ function assertResponse(response) {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageBrowserPolicyFactory = exports.StorageBrowserPolicy = void 0;
-const StorageBrowserPolicy_js_1 = __nccwpck_require__(55);
+const StorageBrowserPolicy_js_1 = __nccwpck_require__(54);
 Object.defineProperty(exports, "StorageBrowserPolicy", ({ enumerable: true, get: function () { return StorageBrowserPolicy_js_1.StorageBrowserPolicy; } }));
 /**
  * StorageBrowserPolicyFactory is a factory class helping generating StorageBrowserPolicy objects.
@@ -36661,7 +33895,7 @@ exports.StorageBrowserPolicyFactory = StorageBrowserPolicyFactory;
 
 /***/ }),
 
-/***/ 179:
+/***/ 178:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -36674,7 +33908,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 180:
+/***/ 179:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -36757,18 +33991,18 @@ exports.hashCookRecipes = hashCookRecipes;
 exports.runCookRecipes = runCookRecipes;
 const node_crypto_1 = __nccwpck_require__(318);
 const fs = __importStar(__nccwpck_require__(288));
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
-const toolrunner_js_1 = __nccwpck_require__(144);
-const cache = __importStar(__nccwpck_require__(243));
-const forge_node_cache_js_1 = __nccwpck_require__(224);
+const toolrunner_js_1 = __nccwpck_require__(143);
+const cache = __importStar(__nccwpck_require__(245));
+const forge_node_cache_js_1 = __nccwpck_require__(225);
 const persistent_root_js_1 = __nccwpck_require__(519);
 const cook_local_store_js_1 = __nccwpck_require__(13);
-const cache_compress_js_1 = __nccwpck_require__(47);
+const cache_compress_js_1 = __nccwpck_require__(46);
 const log_utils_js_1 = __nccwpck_require__(293);
-const two_phase_actions_cache_js_1 = __nccwpck_require__(138);
+const two_phase_actions_cache_js_1 = __nccwpck_require__(137);
 const cache_supersede_js_1 = __nccwpck_require__(604);
-const save_policy_js_1 = __nccwpck_require__(181);
+const save_policy_js_1 = __nccwpck_require__(180);
 function layeredCookBaseReady(restore, loaded) {
     return restore.base.hit && loaded.baseLoaded;
 }
@@ -37764,7 +34998,7 @@ async function runCookRecipes(opts) {
 
 /***/ }),
 
-/***/ 181:
+/***/ 180:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -37840,8 +35074,8 @@ exports.gatedVerdictSave = gatedVerdictSave;
  * `src/` and fails when one bypasses this gate.
  */
 const fs = __importStar(__nccwpck_require__(288));
-const forge_node_cache_js_1 = __nccwpck_require__(224);
-const cache = __importStar(__nccwpck_require__(243));
+const forge_node_cache_js_1 = __nccwpck_require__(225);
+const cache = __importStar(__nccwpck_require__(245));
 // The local-runner signal lives with the cache profile it also drives;
 // re-exported so existing callers keep importing it from here.
 const local_profile_js_1 = __nccwpck_require__(308);
@@ -38018,7 +35252,7 @@ async function gatedVerdictSave(paths, key, log, backend) {
 
 /***/ }),
 
-/***/ 182:
+/***/ 181:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -38050,7 +35284,7 @@ exports.reflectionLongConvert = reflectionLongConvert;
 
 /***/ }),
 
-/***/ 183:
+/***/ 182:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -38275,7 +35509,7 @@ function diagnoseShimBypass(input) {
 
 /***/ }),
 
-/***/ 184:
+/***/ 183:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -38309,7 +35543,7 @@ const DEFAULT_RETRY_POLICY_COUNT = 3;
 
 /***/ }),
 
-/***/ 185:
+/***/ 184:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -38348,7 +35582,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.uploadCacheArchiveSDK = exports.UploadProgress = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const storage_blob_1 = __nccwpck_require__(514);
 const errors_1 = __nccwpck_require__(350);
 /**
@@ -38483,7 +35717,7 @@ exports.uploadCacheArchiveSDK = uploadCacheArchiveSDK;
 
 /***/ }),
 
-/***/ 186:
+/***/ 185:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -38556,7 +35790,7 @@ exports.req = req;
 
 /***/ }),
 
-/***/ 187:
+/***/ 186:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -38694,30 +35928,30 @@ function createTokenCycler(credential, tokenCyclerOptions) {
 
 /***/ }),
 
-/***/ 188:
+/***/ 187:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const Client = __nccwpck_require__(102)
-const Dispatcher = __nccwpck_require__(553)
+const Client = __nccwpck_require__(101)
+const Dispatcher = __nccwpck_require__(552)
 const errors = __nccwpck_require__(564)
 const Pool = __nccwpck_require__(389)
 const BalancedPool = __nccwpck_require__(436)
 const Agent = __nccwpck_require__(7)
 const util = __nccwpck_require__(79)
 const { InvalidArgumentError } = errors
-const api = __nccwpck_require__(161)
+const api = __nccwpck_require__(160)
 const buildConnector = __nccwpck_require__(309)
-const MockClient = __nccwpck_require__(226)
+const MockClient = __nccwpck_require__(228)
 const MockAgent = __nccwpck_require__(432)
 const MockPool = __nccwpck_require__(402)
-const mockErrors = __nccwpck_require__(266)
+const mockErrors = __nccwpck_require__(268)
 const ProxyAgent = __nccwpck_require__(393)
 const RetryHandler = __nccwpck_require__(317)
 const { getGlobalDispatcher, setGlobalDispatcher } = __nccwpck_require__(431)
-const DecoratorHandler = __nccwpck_require__(551)
+const DecoratorHandler = __nccwpck_require__(550)
 const RedirectHandler = __nccwpck_require__(446)
 const createRedirectInterceptor = __nccwpck_require__(296)
 
@@ -38817,18 +36051,18 @@ if (util.nodeMajor > 16 || (util.nodeMajor === 16 && util.nodeMinor >= 8)) {
   }
   module.exports.Headers = __nccwpck_require__(595).Headers
   module.exports.Response = __nccwpck_require__(44).Response
-  module.exports.Request = __nccwpck_require__(95).Request
-  module.exports.FormData = __nccwpck_require__(234).FormData
+  module.exports.Request = __nccwpck_require__(94).Request
+  module.exports.FormData = __nccwpck_require__(236).FormData
   module.exports.File = __nccwpck_require__(418).File
-  module.exports.FileReader = __nccwpck_require__(109).FileReader
+  module.exports.FileReader = __nccwpck_require__(108).FileReader
 
-  const { setGlobalOrigin, getGlobalOrigin } = __nccwpck_require__(162)
+  const { setGlobalOrigin, getGlobalOrigin } = __nccwpck_require__(161)
 
   module.exports.setGlobalOrigin = setGlobalOrigin
   module.exports.getGlobalOrigin = getGlobalOrigin
 
   const { CacheStorage } = __nccwpck_require__(327)
-  const { kConstruct } = __nccwpck_require__(179)
+  const { kConstruct } = __nccwpck_require__(178)
 
   // Cache & CacheStorage are tightly coupled with fetch. Even if it may run
   // in an older version of Node, it doesn't have any use without fetch.
@@ -38869,7 +36103,7 @@ module.exports.mockErrors = mockErrors
 
 /***/ }),
 
-/***/ 189:
+/***/ 188:
 /***/ ((module) => {
 
 "use strict";
@@ -38877,7 +36111,7 @@ module.exports = require("child_process");
 
 /***/ }),
 
-/***/ 190:
+/***/ 189:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -38890,18 +36124,18 @@ module.exports = require("child_process");
  * Changes may cause incorrect behavior and will be lost if the code is regenerated.
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-const tslib_1 = __nccwpck_require__(246);
-tslib_1.__exportStar(__nccwpck_require__(136), exports);
+const tslib_1 = __nccwpck_require__(248);
+tslib_1.__exportStar(__nccwpck_require__(135), exports);
 tslib_1.__exportStar(__nccwpck_require__(206), exports);
-tslib_1.__exportStar(__nccwpck_require__(141), exports);
+tslib_1.__exportStar(__nccwpck_require__(140), exports);
 tslib_1.__exportStar(__nccwpck_require__(362), exports);
-tslib_1.__exportStar(__nccwpck_require__(235), exports);
+tslib_1.__exportStar(__nccwpck_require__(237), exports);
 tslib_1.__exportStar(__nccwpck_require__(314), exports);
 //# sourceMappingURL=index.js.map
 
 /***/ }),
 
-/***/ 191:
+/***/ 190:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -38912,11 +36146,11 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.storageRetryPolicyName = void 0;
 exports.storageRetryPolicy = storageRetryPolicy;
 const abort_controller_1 = __nccwpck_require__(571);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_util_1 = __nccwpck_require__(17);
 const StorageRetryPolicyFactory_js_1 = __nccwpck_require__(377);
 const constants_js_1 = __nccwpck_require__(39);
-const utils_common_js_1 = __nccwpck_require__(549);
+const utils_common_js_1 = __nccwpck_require__(548);
 const log_js_1 = __nccwpck_require__(20);
 /**
  * Name of the {@link storageRetryPolicy}
@@ -39076,7 +36310,7 @@ function storageRetryPolicy(options = {}) {
 
 /***/ }),
 
-/***/ 192:
+/***/ 191:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -39109,7 +36343,7 @@ exports.create = create;
 
 /***/ }),
 
-/***/ 193:
+/***/ 192:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -39163,7 +36397,7 @@ exports.UserDelegationKeyCredential = UserDelegationKeyCredential;
 
 /***/ }),
 
-/***/ 194:
+/***/ 193:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -39301,7 +36535,7 @@ function multipartPolicy() {
 
 /***/ }),
 
-/***/ 195:
+/***/ 194:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -39333,7 +36567,7 @@ module.exports = value => {
 
 /***/ }),
 
-/***/ 196:
+/***/ 195:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -39460,7 +36694,7 @@ function requestToOptions(request) {
 
 /***/ }),
 
-/***/ 197:
+/***/ 196:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -39472,7 +36706,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 
 /***/ }),
 
-/***/ 198:
+/***/ 197:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -39481,13 +36715,13 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 // Note: we do not use `export * from ...` to help tree shakers,
 // webpack verbose output hints that this should be useful
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-var service_type_1 = __nccwpck_require__(554);
+var service_type_1 = __nccwpck_require__(553);
 Object.defineProperty(exports, "ServiceType", ({ enumerable: true, get: function () { return service_type_1.ServiceType; } }));
 var reflection_info_1 = __nccwpck_require__(609);
 Object.defineProperty(exports, "readMethodOptions", ({ enumerable: true, get: function () { return reflection_info_1.readMethodOptions; } }));
 Object.defineProperty(exports, "readMethodOption", ({ enumerable: true, get: function () { return reflection_info_1.readMethodOption; } }));
 Object.defineProperty(exports, "readServiceOption", ({ enumerable: true, get: function () { return reflection_info_1.readServiceOption; } }));
-var rpc_error_1 = __nccwpck_require__(200);
+var rpc_error_1 = __nccwpck_require__(199);
 Object.defineProperty(exports, "RpcError", ({ enumerable: true, get: function () { return rpc_error_1.RpcError; } }));
 var rpc_options_1 = __nccwpck_require__(339);
 Object.defineProperty(exports, "mergeRpcOptions", ({ enumerable: true, get: function () { return rpc_options_1.mergeRpcOptions; } }));
@@ -39495,7 +36729,7 @@ var rpc_output_stream_1 = __nccwpck_require__(352);
 Object.defineProperty(exports, "RpcOutputStreamController", ({ enumerable: true, get: function () { return rpc_output_stream_1.RpcOutputStreamController; } }));
 var test_transport_1 = __nccwpck_require__(591);
 Object.defineProperty(exports, "TestTransport", ({ enumerable: true, get: function () { return test_transport_1.TestTransport; } }));
-var deferred_1 = __nccwpck_require__(58);
+var deferred_1 = __nccwpck_require__(57);
 Object.defineProperty(exports, "Deferred", ({ enumerable: true, get: function () { return deferred_1.Deferred; } }));
 Object.defineProperty(exports, "DeferredState", ({ enumerable: true, get: function () { return deferred_1.DeferredState; } }));
 var duplex_streaming_call_1 = __nccwpck_require__(351);
@@ -39504,7 +36738,7 @@ var client_streaming_call_1 = __nccwpck_require__(403);
 Object.defineProperty(exports, "ClientStreamingCall", ({ enumerable: true, get: function () { return client_streaming_call_1.ClientStreamingCall; } }));
 var server_streaming_call_1 = __nccwpck_require__(518);
 Object.defineProperty(exports, "ServerStreamingCall", ({ enumerable: true, get: function () { return server_streaming_call_1.ServerStreamingCall; } }));
-var unary_call_1 = __nccwpck_require__(62);
+var unary_call_1 = __nccwpck_require__(61);
 Object.defineProperty(exports, "UnaryCall", ({ enumerable: true, get: function () { return unary_call_1.UnaryCall; } }));
 var rpc_interceptor_1 = __nccwpck_require__(613);
 Object.defineProperty(exports, "stackIntercept", ({ enumerable: true, get: function () { return rpc_interceptor_1.stackIntercept; } }));
@@ -39518,7 +36752,7 @@ Object.defineProperty(exports, "ServerCallContextController", ({ enumerable: tru
 
 /***/ }),
 
-/***/ 199:
+/***/ 198:
 /***/ ((module) => {
 
 // Returns a wrapper function that returns a wrapped callback
@@ -39558,7 +36792,7 @@ function wrappy (fn, cb) {
 
 /***/ }),
 
-/***/ 200:
+/***/ 199:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -39602,7 +36836,7 @@ exports.RpcError = RpcError;
 
 /***/ }),
 
-/***/ 201:
+/***/ 200:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -39685,7 +36919,7 @@ function isLessThan(lhs, rhs) {
 
 /***/ }),
 
-/***/ 202:
+/***/ 201:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -39743,7 +36977,7 @@ exports.BoundedGitHistory = BoundedGitHistory;
 
 /***/ }),
 
-/***/ 203:
+/***/ 202:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -39753,9 +36987,9 @@ exports.BoundedGitHistory = BoundedGitHistory;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.LroEngine = void 0;
 const operation_js_1 = __nccwpck_require__(410);
-const constants_js_1 = __nccwpck_require__(67);
+const constants_js_1 = __nccwpck_require__(66);
 const poller_js_1 = __nccwpck_require__(84);
-const operation_js_2 = __nccwpck_require__(163);
+const operation_js_2 = __nccwpck_require__(162);
 /**
  * The LRO Engine, a class that performs polling.
  */
@@ -39783,7 +37017,7 @@ exports.LroEngine = LroEngine;
 
 /***/ }),
 
-/***/ 204:
+/***/ 203:
 /***/ ((module, exports) => {
 
 exports = module.exports = SemVer
@@ -41428,6 +38662,365 @@ function coerce (version, options) {
   return parse(match[2] +
     '.' + (match[3] || '0') +
     '.' + (match[4] || '0'), options)
+}
+
+
+/***/ }),
+
+/***/ 204:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.MAX_MANIFESTS_PER_SCOPE = exports.MAX_VERDICT_ENTRIES = exports.MANIFEST_PREFIX = exports.VERDICT_PREFIX = void 0;
+exports.verdictPaths = verdictPaths;
+exports.manifestScope = manifestScope;
+exports.manifestKey = manifestKey;
+exports.manifestStagingFile = manifestStagingFile;
+exports.parseRekey = parseRekey;
+exports.predict = predict;
+exports.recordPath = recordPath;
+exports.restoreVerdicts = restoreVerdicts;
+exports.isLazy = isLazy;
+exports.spooledKeys = spooledKeys;
+exports.publishVerdicts = publishVerdicts;
+exports.publishManifest = publishManifest;
+exports.cargoSubcommand = cargoSubcommand;
+exports.summarizeSeen = summarizeSeen;
+exports.readSeenSummary = readSeenSummary;
+exports.resetSeen = resetSeen;
+exports.janitorPlan = janitorPlan;
+/**
+ * Verdict ledger remote tier (setup-soldr#593, #594; soldr#3894).
+ *
+ * soldr keeps a local verdict store: a passing `soldr cargo clippy` /
+ * `fmt --check` / `dylint` / `test --doc` / ... writes a few-hundred-byte
+ * record keyed on its exact inputs, and the next identical invocation
+ * replays it instead of running. This module carries that store across CI
+ * runs with no consumer YAML:
+ *
+ * - main: restore the previous trusted run's *job manifest* (the job's
+ *   gated invocations, `seen.jsonl`), ask soldr to re-derive their keys
+ *   against this checkout (`soldr verdict rekey`), and restore exactly
+ *   those records. When every predicted check already has a verdict and
+ *   the job did nothing else, the job is *lazy*: the toolchain install and
+ *   the build-cache layers are skipped because nothing will compile.
+ * - post: publish the records soldr spooled this run and the job
+ *   manifest, through the shared save policy (trusted refs write, pull
+ *   requests only read).
+ *
+ * Keys are soldr's own (`soldr-verdict-v1-<tool>-<scope>-<digest>`), one
+ * Actions-cache entry per verdict. Manifests are
+ * `soldr-verdict-manifest-v1-<scope>-<run>-<attempt>`, restored by prefix.
+ */
+const crypto = __importStar(__nccwpck_require__(318));
+const fs = __importStar(__nccwpck_require__(288));
+const path = __importStar(__nccwpck_require__(587));
+exports.VERDICT_PREFIX = "soldr-verdict-v1-";
+exports.MANIFEST_PREFIX = "soldr-verdict-manifest-v1-";
+/** Verdicts kept repository-wide by the post-step janitor. */
+exports.MAX_VERDICT_ENTRIES = 256;
+/** Manifests kept per job scope. */
+exports.MAX_MANIFESTS_PER_SCOPE = 2;
+/** `soldr verdict paths --json`; null when this soldr predates the ledger. */
+async function verdictPaths(run, cwd) {
+    try {
+        const { code, stdout } = await run(["verdict", "paths", "--json"], cwd);
+        if (code !== 0)
+            return null;
+        const parsed = JSON.parse(stdout.trim().split("\n").pop() ?? "");
+        if (!parsed.root || !parsed.records || !parsed.spool || !parsed.seen)
+            return null;
+        return parsed;
+    }
+    catch {
+        return null;
+    }
+}
+/** Inputs that decide whether a run writes, or name the scope, not what it checks. */
+const SCOPE_FREE_INPUTS = new Set(["INPUT_SAVE-CACHE", "INPUT_SAVE-CACHE-REMOTE", "INPUT_VERDICTS", "INPUT_VERDICT-SCOPE"]);
+/**
+ * One job's identity across runs: the workflow file (not its ref), the job
+ * id, the runner platform and every action input (a matrix leg normally
+ * differs in at least one input, such as the target).
+ *
+ * The save policy is left out: the run that publishes (`save-cache-remote`
+ * true on the default branch) and the runs that only read must share a
+ * scope. `verdict-scope` replaces the workflow file, so the callers of one
+ * reusable workflow (push.yaml on main, ci.yml on PRs) share it too (#604).
+ */
+function manifestScope(env) {
+    const scope = env["INPUT_VERDICT-SCOPE"] ?? "";
+    const workflow = scope
+        ? `verdict-scope:${scope}`
+        : (env["GITHUB_WORKFLOW_REF"] ?? env["GITHUB_WORKFLOW"] ?? "").replace(/@.*$/, "");
+    const inputs = Object.keys(env)
+        // Tokens change every run; hashing them would give every run a new scope.
+        .filter((name) => name.startsWith("INPUT_") && !/TOKEN|SECRET|PASSWORD/.test(name))
+        .filter((name) => !SCOPE_FREE_INPUTS.has(name))
+        .sort()
+        .map((name) => `${name}=${env[name] ?? ""}`);
+    const material = [workflow, env["GITHUB_JOB"] ?? "", env["RUNNER_OS"] ?? "", env["RUNNER_ARCH"] ?? "", ...inputs]
+        .join("\n");
+    return crypto.createHash("sha256").update(material).digest("hex").slice(0, 16);
+}
+function manifestKey(scope, runId, attempt) {
+    return `${exports.MANIFEST_PREFIX}${scope}-${runId || "0"}-${attempt || "1"}`;
+}
+/** Where the manifest lives while it is restored or saved. */
+function manifestStagingFile(runnerTemp) {
+    return path.join(runnerTemp, "soldr-verdict-manifest", "seen.jsonl");
+}
+/** Parse `soldr verdict rekey --json` output. */
+function parseRekey(stdout) {
+    const prediction = { keys: [], unkeyable: 0, ungated: false };
+    for (const line of stdout.split("\n")) {
+        if (!line.trim().startsWith("{"))
+            continue;
+        let row;
+        try {
+            row = JSON.parse(line);
+        }
+        catch {
+            continue;
+        }
+        if (row.ungated)
+            prediction.ungated = true;
+        else if (row.key)
+            prediction.keys.push(row.key);
+        else
+            prediction.unkeyable += 1;
+    }
+    prediction.keys = [...new Set(prediction.keys)];
+    return prediction;
+}
+/** Re-derive a manifest's keys against `workspace`. */
+async function predict(run, manifestFile, workspace) {
+    try {
+        const { code, stdout } = await run(["verdict", "rekey", "--json", manifestFile], workspace);
+        return code === 0 ? parseRekey(stdout) : null;
+    }
+    catch {
+        return null;
+    }
+}
+function recordPath(paths, key) {
+    return path.join(paths.records, `${key}.json`);
+}
+/** Restore each predicted verdict; returns the keys that were found. */
+async function restoreVerdicts(keys, paths, restore) {
+    fs.mkdirSync(paths.records, { recursive: true });
+    const found = await Promise.all(keys.map(async (key) => {
+        try {
+            return (await restore([recordPath(paths, key)], key)) === key ? key : null;
+        }
+        catch {
+            return null;
+        }
+    }));
+    return found.filter((key) => key !== null);
+}
+/**
+ * Lazy when the previous run of this job did nothing but gated checks,
+ * every one of them keys here, and every key already has a verdict.
+ */
+function isLazy(prediction, restored) {
+    if (!prediction || prediction.ungated || prediction.unkeyable > 0 || prediction.keys.length === 0)
+        return false;
+    const have = new Set(restored);
+    return prediction.keys.every((key) => have.has(key));
+}
+/** Verdict keys soldr spooled this run. */
+function spooledKeys(paths) {
+    try {
+        return fs
+            .readdirSync(paths.spool)
+            .filter((name) => name.endsWith(".json") && name.startsWith(exports.VERDICT_PREFIX))
+            .map((name) => name.slice(0, -".json".length));
+    }
+    catch {
+        return [];
+    }
+}
+/** Publish spooled verdicts; returns how many were saved. */
+async function publishVerdicts(paths, save, log) {
+    let saved = 0;
+    for (const key of spooledKeys(paths)) {
+        const record = recordPath(paths, key);
+        if (!fs.existsSync(record))
+            continue;
+        try {
+            if ((await save([record], key)) !== -1)
+                saved += 1;
+        }
+        catch (err) {
+            // An entry that already exists is the common, harmless case.
+            log(`verdict: ${key} not saved: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    return saved;
+}
+/** Copy this job's `seen.jsonl` to the staging path and publish it. */
+async function publishManifest(paths, stagingFile, key, save) {
+    if (!fs.existsSync(paths.seen) || fs.statSync(paths.seen).size === 0)
+        return false;
+    fs.mkdirSync(path.dirname(stagingFile), { recursive: true });
+    fs.copyFileSync(paths.seen, stagingFile);
+    return (await save([stagingFile], key)) !== -1;
+}
+/** cargo subcommands that never invoke rustc, so an ungated one is not work to verify. */
+const NON_COMPILING_SUBCOMMANDS = new Set([
+    "metadata",
+    "tree",
+    "locate-project",
+    "pkgid",
+    "read-manifest",
+    "verify-project",
+    "version",
+    "help",
+    "search",
+    "fetch",
+    "generate-lockfile",
+    "update",
+    "clean",
+    "fmt",
+]);
+/** cargo global flags that take a separate value (soldr-core `cargo_global_arg_takes_value`). */
+const GLOBAL_FLAGS_WITH_VALUE = new Set([
+    "-C",
+    "-Z",
+    "-j",
+    "--color",
+    "--config",
+    "--jobs",
+    "--manifest-path",
+    "--message-format",
+    "--target-dir",
+]);
+/** First cargo subcommand in a front-door argv, mirroring soldr-core's `first_cargo_subcommand`. */
+function cargoSubcommand(args) {
+    let skipNext = false;
+    for (const arg of args) {
+        if (arg === "--")
+            break;
+        if (skipNext) {
+            skipNext = false;
+            continue;
+        }
+        if (arg.startsWith("+") && arg.length > 1)
+            continue;
+        if (GLOBAL_FLAGS_WITH_VALUE.has(arg)) {
+            skipNext = true;
+            continue;
+        }
+        if (arg.startsWith("-"))
+            continue;
+        return arg;
+    }
+    return null;
+}
+/** Tally a `seen.jsonl` body. Unparseable lines are ignored, never counted as hits. */
+function summarizeSeen(text) {
+    const summary = { hits: 0, misses: 0, ungated: 0 };
+    for (const raw of text.split("\n")) {
+        const line = raw.trim();
+        if (!line.startsWith("{"))
+            continue;
+        let row;
+        try {
+            row = JSON.parse(line);
+        }
+        catch {
+            continue;
+        }
+        if (typeof row.tool !== "string" || typeof row.hit !== "boolean" || !Array.isArray(row.args))
+            continue;
+        if (row.tool !== "") {
+            if (row.hit)
+                summary.hits += 1;
+            else
+                summary.misses += 1;
+            continue;
+        }
+        const sub = cargoSubcommand(row.args.filter((a) => typeof a === "string"));
+        if (sub === null || !NON_COMPILING_SUBCOMMANDS.has(sub))
+            summary.ungated += 1;
+    }
+    return summary;
+}
+/** Read this job's `seen.jsonl`; null when it is missing or empty. */
+function readSeenSummary(seenPath) {
+    let text;
+    try {
+        text = fs.readFileSync(seenPath, "utf8");
+    }
+    catch {
+        return null;
+    }
+    return text.trim() ? summarizeSeen(text) : null;
+}
+/** Start this job's invocation log empty so its manifest is this job only. */
+function resetSeen(paths) {
+    try {
+        fs.rmSync(paths.seen, { force: true });
+        fs.rmSync(paths.spool, { recursive: true, force: true });
+    }
+    catch {
+        // Best effort: a stale line only makes the next prediction wider.
+    }
+}
+/**
+ * Janitor plan: entries to delete so verdicts stay a tiny, fresh family.
+ * Keeps the newest `MAX_VERDICT_ENTRIES` verdicts and the newest
+ * `MAX_MANIFESTS_PER_SCOPE` manifests of each scope; a superseded
+ * manifest has no reader.
+ */
+function janitorPlan(entries) {
+    const newest = (a, b) => Date.parse(b.last_accessed_at ?? b.created_at ?? "") - Date.parse(a.last_accessed_at ?? a.created_at ?? "");
+    const verdicts = entries.filter((e) => e.key.startsWith(exports.VERDICT_PREFIX)).sort(newest);
+    const doomed = verdicts.slice(exports.MAX_VERDICT_ENTRIES);
+    const byScope = new Map();
+    for (const entry of entries.filter((e) => e.key.startsWith(exports.MANIFEST_PREFIX))) {
+        const scope = entry.key.slice(exports.MANIFEST_PREFIX.length).split("-")[0] ?? "";
+        byScope.set(scope, [...(byScope.get(scope) ?? []), entry]);
+    }
+    for (const group of byScope.values())
+        doomed.push(...group.sort(newest).slice(exports.MAX_MANIFESTS_PER_SCOPE));
+    return doomed;
 }
 
 
@@ -49815,13 +47408,13 @@ exports.newPipeline = newPipeline;
 exports.getCoreClientOptions = getCoreClientOptions;
 exports.getCredentialFromPipeline = getCredentialFromPipeline;
 const core_http_compat_1 = __nccwpck_require__(82);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_client_1 = __nccwpck_require__(505);
 const core_xml_1 = __nccwpck_require__(220);
 const core_auth_1 = __nccwpck_require__(593);
-const log_js_1 = __nccwpck_require__(123);
+const log_js_1 = __nccwpck_require__(122);
 const storage_common_1 = __nccwpck_require__(320);
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 Object.defineProperty(exports, "StorageOAuthScopes", ({ enumerable: true, get: function () { return constants_js_1.StorageOAuthScopes; } }));
 /**
  * A helper to decide if a given argument satisfies the Pipeline contract
@@ -50110,7 +47703,7 @@ __export(log_exports, {
   logger: () => logger
 });
 module.exports = __toCommonJS(log_exports);
-var import_logger = __nccwpck_require__(50);
+var import_logger = __nccwpck_require__(49);
 const logger = (0, import_logger.createClientLogger)("core-rest-pipeline");
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
@@ -50127,27 +47720,27 @@ const logger = (0, import_logger.createClientLogger)("core-rest-pipeline");
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.PageBlobClient = exports.BlockBlobClient = exports.AppendBlobClient = exports.BlobClient = void 0;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_auth_1 = __nccwpck_require__(593);
 const core_util_1 = __nccwpck_require__(17);
 const core_util_2 = __nccwpck_require__(17);
 const BlobDownloadResponse_js_1 = __nccwpck_require__(488);
-const BlobQueryResponse_js_1 = __nccwpck_require__(228);
+const BlobQueryResponse_js_1 = __nccwpck_require__(230);
 const storage_common_1 = __nccwpck_require__(320);
 const models_js_1 = __nccwpck_require__(477);
 const PageBlobRangeResponse_js_1 = __nccwpck_require__(32);
 const Pipeline_js_1 = __nccwpck_require__(208);
 const BlobStartCopyFromUrlPoller_js_1 = __nccwpck_require__(616);
-const Range_js_1 = __nccwpck_require__(121);
+const Range_js_1 = __nccwpck_require__(120);
 const StorageClient_js_1 = __nccwpck_require__(523);
-const Batch_js_1 = __nccwpck_require__(106);
+const Batch_js_1 = __nccwpck_require__(105);
 const storage_common_2 = __nccwpck_require__(320);
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 const tracing_js_1 = __nccwpck_require__(34);
-const utils_common_js_1 = __nccwpck_require__(177);
-const utils_js_1 = __nccwpck_require__(229);
+const utils_common_js_1 = __nccwpck_require__(176);
+const utils_js_1 = __nccwpck_require__(231);
 const BlobSASSignatureValues_js_1 = __nccwpck_require__(77);
-const BlobLeaseClient_js_1 = __nccwpck_require__(231);
+const BlobLeaseClient_js_1 = __nccwpck_require__(233);
 /**
  * A BlobClient represents a URL to an Azure Storage blob; the blob may be a block blob,
  * append blob, or page blob.
@@ -52986,8 +50579,8 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ReflectionBinaryWriter = void 0;
 const binary_format_contract_1 = __nccwpck_require__(385);
 const reflection_info_1 = __nccwpck_require__(521);
-const assert_1 = __nccwpck_require__(560);
-const pb_long_1 = __nccwpck_require__(135);
+const assert_1 = __nccwpck_require__(559);
+const pb_long_1 = __nccwpck_require__(134);
 /**
  * Writes proto3 messages in binary format using reflection information.
  *
@@ -53224,7 +50817,7 @@ exports.ReflectionBinaryWriter = ReflectionBinaryWriter;
 "use strict";
 
 
-const { maxUnsigned16Bit } = __nccwpck_require__(539)
+const { maxUnsigned16Bit } = __nccwpck_require__(538)
 
 /** @type {import('crypto')} */
 let crypto
@@ -53530,7 +51123,7 @@ exports.getSelectedOneofValue = getSelectedOneofValue;
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.logger = void 0;
-const logger_1 = __nccwpck_require__(50);
+const logger_1 = __nccwpck_require__(49);
 /**
  * The `@azure/logger` configuration for this package.
  * @internal
@@ -53895,7 +51488,7 @@ __export(auxiliaryAuthenticationHeaderPolicy_exports, {
   auxiliaryAuthenticationHeaderPolicyName: () => auxiliaryAuthenticationHeaderPolicyName
 });
 module.exports = __toCommonJS(auxiliaryAuthenticationHeaderPolicy_exports);
-var import_tokenCycler = __nccwpck_require__(187);
+var import_tokenCycler = __nccwpck_require__(186);
 var import_log = __nccwpck_require__(209);
 const auxiliaryAuthenticationHeaderPolicyName = "auxiliaryAuthenticationHeaderPolicy";
 const AUTHORIZATION_AUXILIARY_HEADER = "x-ms-authorization-auxiliary";
@@ -53990,7 +51583,7 @@ __export(src_exports, {
   stringifyXML: () => import_xml.stringifyXML
 });
 module.exports = __toCommonJS(src_exports);
-var import_xml = __nccwpck_require__(159);
+var import_xml = __nccwpck_require__(158);
 var import_xml_common = __nccwpck_require__(24);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
@@ -54070,6 +51663,248 @@ module.exports = {
 /***/ }),
 
 /***/ 222:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.parseVerdictsInput = parseVerdictsInput;
+exports.soldrRunner = soldrRunner;
+exports.verdictPreflight = verdictPreflight;
+exports.verdictAfterInstall = verdictAfterInstall;
+exports.finishLazySetup = finishLazySetup;
+exports.verdictPost = verdictPost;
+exports.verdictJanitor = verdictJanitor;
+/**
+ * Orchestration for the verdict ledger tier (setup-soldr#593/#594). The pure
+ * pieces live in `verdict-cache.ts`; this module wires them to the Actions
+ * cache, soldr and the action's state.
+ */
+const fs = __importStar(__nccwpck_require__(288));
+const core = __importStar(__nccwpck_require__(530));
+const cache = __importStar(__nccwpck_require__(245));
+const exec = __importStar(__nccwpck_require__(21));
+const github = __importStar(__nccwpck_require__(96));
+const verdict_cache_js_1 = __nccwpck_require__(204);
+const save_policy_js_1 = __nccwpck_require__(180);
+const ensure_shims_js_1 = __nccwpck_require__(416);
+const verify_soldr_js_1 = __nccwpck_require__(617);
+function parseVerdictsInput(raw) {
+    const value = (raw ?? "").trim().toLowerCase();
+    if (["off", "false", "0", "no"].includes(value))
+        return "off";
+    if (value === "restore")
+        return "restore";
+    return "auto";
+}
+function soldrRunner(soldrPath) {
+    return async (args, cwd) => {
+        const out = await exec.getExecOutput(soldrPath, args, {
+            cwd,
+            ignoreReturnCode: true,
+            silent: true,
+            env: { ...process.env, SOLDR_VERDICTS: "off" },
+        });
+        return { code: out.exitCode, stdout: out.stdout };
+    };
+}
+/**
+ * Restore the previous trusted run's job manifest; when there is one,
+ * install soldr now, re-derive its keys and restore those verdicts.
+ */
+async function verdictPreflight(opts) {
+    const mode = opts.enabled ? opts.mode : "off";
+    core.saveState("verdictMode", mode);
+    if (mode === "off")
+        return { lazy: false, paths: null, mode };
+    const scope = (0, verdict_cache_js_1.manifestScope)(process.env);
+    const staging = (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp);
+    let manifest;
+    try {
+        manifest = await cache.restoreCache([staging], `${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`, [`${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`]);
+    }
+    catch (err) {
+        opts.log(`verdict: manifest restore failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (!manifest || !fs.existsSync(staging)) {
+        opts.log(`verdict: no job manifest for scope ${scope} yet`);
+        return { lazy: false, paths: null, mode };
+    }
+    await opts.installSoldr();
+    const run = soldrRunner(opts.soldrPath);
+    const paths = await (0, verdict_cache_js_1.verdictPaths)(run, opts.workspace);
+    if (!paths) {
+        opts.log("verdict: this soldr has no verdict ledger; skipping");
+        return { lazy: false, paths: null, mode: "off" };
+    }
+    const prediction = await (0, verdict_cache_js_1.predict)(run, staging, opts.workspace);
+    (0, verdict_cache_js_1.resetSeen)(paths);
+    core.saveState("verdictPaths", JSON.stringify(paths));
+    if (!prediction)
+        return { lazy: false, paths, mode };
+    const restored = await (0, verdict_cache_js_1.restoreVerdicts)(prediction.keys, paths, (p, k) => cache.restoreCache(p, k));
+    const lazy = opts.mode === "auto" && opts.shimsEnabled && (0, verdict_cache_js_1.isLazy)(prediction, restored);
+    opts.log(`verdict: manifest ${manifest} predicts ${prediction.keys.length} check(s); ` +
+        `${restored.length} verdict(s) restored; ` +
+        `${prediction.ungated ? "job also builds; " : ""}${lazy ? "LAZY: skipping toolchain and build caches" : "full setup"}`);
+    core.saveState("verdictLazy", lazy ? "true" : "false");
+    return { lazy, paths, mode };
+}
+/** After a normal install: locate the store and start this job's log. */
+async function verdictAfterInstall(preflight, opts) {
+    // core.getState is empty until the post step, so the mode comes from preflight.
+    if (preflight.paths || preflight.mode === "off")
+        return;
+    const paths = await (0, verdict_cache_js_1.verdictPaths)(soldrRunner(opts.soldrPath), opts.workspace);
+    if (!paths) {
+        opts.log?.("verdict: soldr reported no verdict ledger; this job records nothing");
+        return;
+    }
+    (0, verdict_cache_js_1.resetSeen)(paths);
+    core.saveState("verdictPaths", JSON.stringify(paths));
+}
+/** Lazy tail: everything a later step needs from setup-soldr except caches. */
+async function finishLazySetup(opts) {
+    const { result } = opts;
+    core.exportVariable("SOLDR_BINARY", result.soldrPath);
+    core.saveState("setupSoldrPassthrough", "false");
+    if (result.shimsEnabled) {
+        await (0, ensure_shims_js_1.ensureShims)({
+            shimsDir: result.shimsDir,
+            soldrPath: result.soldrPath,
+            isWindows: process.platform === "win32",
+            log: (msg) => opts.logger.log(msg),
+        });
+    }
+    const verify = await (0, verify_soldr_js_1.verifySoldr)({
+        soldrPath: result.soldrPath,
+        buildCacheMode: result.buildCache.mode,
+        requireRustPlan: false,
+    });
+    core.setOutput("soldr-version", verify.soldrVersion);
+    core.setOutput("soldr_version", verify.soldrVersion);
+    core.setOutput("verdict-lazy", "true");
+    core.saveState("soldrRuntimeVersion", verify.soldrVersion);
+    opts.logger.log("setup-soldr: lazy verdict mode — every check this job ran last time already passed with these inputs; " +
+        "toolchain and build caches were not restored (soldr provisions on demand if a check misses).");
+}
+/** Post step: publish this run's verdicts and job manifest. */
+async function verdictPost(opts) {
+    const mode = core.getState("verdictMode");
+    const raw = core.getState("verdictPaths");
+    if (!raw || mode === "off" || mode === "")
+        return;
+    let paths;
+    try {
+        paths = JSON.parse(raw);
+    }
+    catch {
+        return;
+    }
+    if (!(0, save_policy_js_1.allowVerdictSave)(opts.log))
+        return;
+    const save = (p, k) => (0, save_policy_js_1.gatedVerdictSave)(p, k, opts.log);
+    const saved = await (0, verdict_cache_js_1.publishVerdicts)(paths, save, opts.log);
+    const key = (0, verdict_cache_js_1.manifestKey)((0, verdict_cache_js_1.manifestScope)(process.env), process.env["GITHUB_RUN_ID"] ?? "", process.env["GITHUB_RUN_ATTEMPT"] ?? "");
+    let manifestSaved = false;
+    try {
+        manifestSaved = await (0, verdict_cache_js_1.publishManifest)(paths, (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp), key, save);
+    }
+    catch (err) {
+        opts.log(`verdict: manifest not saved: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    opts.log(`verdict: published ${saved} verdict(s)${manifestSaved ? ` and manifest ${key}` : ""}`);
+    await verdictJanitor(opts.log);
+}
+/**
+ * Keep the verdict family tiny and fresh: delete verdicts beyond the newest
+ * MAX_VERDICT_ENTRIES and manifests superseded within their scope. Needs a
+ * token with `actions: write`; best effort.
+ */
+async function verdictJanitor(log) {
+    const [owner, repo] = (process.env["GITHUB_REPOSITORY"] ?? "").split("/");
+    const token = (process.env["GITHUB_TOKEN"] ?? "").trim() || (process.env["INPUT_TOKEN"] ?? "").trim();
+    if (!owner || !repo || !token)
+        return;
+    const octokit = github.getOctokit(token);
+    try {
+        const entries = [];
+        for (let page = 1; page <= 10; page += 1) {
+            const response = await octokit.rest.actions.getActionsCacheList({
+                owner,
+                repo,
+                key: "soldr-verdict-",
+                per_page: 100,
+                page,
+            });
+            const items = response.data.actions_caches ?? [];
+            for (const item of items) {
+                if (item.id != null && item.key) {
+                    entries.push({
+                        id: item.id,
+                        key: item.key,
+                        last_accessed_at: item.last_accessed_at ?? undefined,
+                        created_at: item.created_at ?? undefined,
+                    });
+                }
+            }
+            if (items.length < 100)
+                break;
+        }
+        const doomed = (0, verdict_cache_js_1.janitorPlan)(entries);
+        for (const entry of doomed) {
+            try {
+                await octokit.rest.actions.deleteActionsCacheById({ owner, repo, cache_id: entry.id });
+            }
+            catch {
+                // 404 (a sibling job deleted it) and 403 (no actions: write) are fine.
+            }
+        }
+        if (doomed.length > 0)
+            log(`verdict: janitor removed ${doomed.length} superseded entr(ies)`);
+    }
+    catch (err) {
+        log(`verdict: janitor skipped: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+
+
+/***/ }),
+
+/***/ 223:
 /***/ ((module) => {
 
 "use strict";
@@ -54194,7 +52029,7 @@ module.exports = class FixedQueue {
 
 /***/ }),
 
-/***/ 223:
+/***/ 224:
 /***/ ((module) => {
 
 "use strict";
@@ -54202,7 +52037,7 @@ module.exports = require("node:child_process");
 
 /***/ }),
 
-/***/ 224:
+/***/ 225:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -54244,7 +52079,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.forgeNodeCache = exports.ForgeNodeCache = exports.DEFAULT_LAYER_POLICIES = exports.MARKER_SCHEMA = exports.MARKER_VERSION = exports.DIRTY_MARKER = exports.MARKER = void 0;
 exports.forgeNodeMount = forgeNodeMount;
 exports.resolveNodeCacheTrust = resolveNodeCacheTrust;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const node_crypto_1 = __nccwpck_require__(318);
 const fs = __importStar(__nccwpck_require__(288));
 const os = __importStar(__nccwpck_require__(437));
@@ -54986,7 +52821,7 @@ exports.forgeNodeCache = new ForgeNodeCache(process.env, { get: core.getState, s
 
 /***/ }),
 
-/***/ 225:
+/***/ 226:
 /***/ ((module) => {
 
 "use strict";
@@ -54994,14 +52829,735 @@ module.exports = require("util/types");
 
 /***/ }),
 
-/***/ 226:
+/***/ 227:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr#98 PR3 — insights-mode renderer + GitHub annotation builder.
+// setup-soldr#98 PR4 — multi-step session aggregator + roll-up renderer.
+//
+// PR3 surface (insights):
+//   - `renderInsights(payload)` consumes the `diagnoses[]` array shipped by
+//     `soldr cache report --json` (schema defined in zackees/soldr#321) and
+//     produces a Markdown block (per-diagnosis <details> with severity emoji,
+//     headline, evidence tables, suggested_fix blockquote) plus a list of
+//     GitHub workflow-command annotations (::warning::/::notice:: with
+//     optional file= pins) ready to forward to core.warning / core.notice.
+//
+// PR4 surface (multi-step aggregation):
+//   - `collectArchivedSessionStats(archiveDir)` walks
+//     `<cache-dir>/logs/archive/<session-id>/last-session-stats.json`
+//     (the soldr#379 `--archive-logs` layout) and returns one parsed JSON
+//     object per session.
+//   - `aggregateSessions(statsFiles)` rolls every per-session payload up
+//     into a single `MultiSessionRollup` (totals + weighted hit rate +
+//     per-session breakdown).
+//   - `renderMultiSessionRollup(rollup)` emits a collapsed <details>
+//     block titled "Multi-step roll-up (N sessions)" with the aggregate
+//     scalars at the top and a per-session table beneath. Renders the
+//     empty string when sessionCount <= 1 so the existing single-session
+//     surface stays the single source of truth on jobs that only run one
+//     cargo command.
+//
+// All renderers are pure — no I/O, no @actions/* imports — so they stay
+// trivially unit-testable. The post-step wires their output into the
+// step-summary append + the @actions/core annotation surface.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.renderInsights = renderInsights;
+exports.collectArchivedSessionStats = collectArchivedSessionStats;
+exports.sessionStatsFromCompileJournal = sessionStatsFromCompileJournal;
+exports.aggregateSessions = aggregateSessions;
+exports.renderMultiSessionRollup = renderMultiSessionRollup;
+exports.cookFlagsRequestRelease = cookFlagsRequestRelease;
+exports.detectCookReuseMismatch = detectCookReuseMismatch;
+exports.parseVerifyCompileCacheMode = parseVerifyCompileCacheMode;
+exports.verifyCompileCacheActivity = verifyCompileCacheActivity;
+exports.parseMinCompiles = parseMinCompiles;
+exports.decideBuildCacheSave = decideBuildCacheSave;
+exports.decideTargetCacheSave = decideTargetCacheSave;
+exports.planBuildCacheSaveKey = planBuildCacheSaveKey;
+const fs = __importStar(__nccwpck_require__(288));
+const path = __importStar(__nccwpck_require__(587));
+const cache_keys_js_1 = __nccwpck_require__(238);
+/** Markdown table cell escaping — keeps the table grid intact. */
+function cell(value) {
+    return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+/**
+ * Severity → leading emoji. Maps "high" to a red circle (loudest signal in
+ * a step summary), "medium" to yellow, "low" to green. Unknown severities
+ * fall back to the medium glyph so the renderer never throws on a typo
+ * from a future soldr release.
+ */
+function severityEmoji(severity) {
+    switch ((severity ?? "").toLowerCase()) {
+        case "high":
+            return "🔴";
+        case "medium":
+            return "🟡";
+        case "low":
+            return "🟢";
+        default:
+            return "🟡";
+    }
+}
+/**
+ * Severity → GitHub workflow-command verb. "high" gets `::warning::` so it
+ * surfaces in the PR Files-Changed view; "medium"/"low" get `::notice::`
+ * (less intrusive — annotation-tray only). Unknown severities default to
+ * notice, the more conservative choice.
+ */
+function severityCommand(severity) {
+    return (severity ?? "").toLowerCase() === "high" ? "warning" : "notice";
+}
+/** Human-readable ms → seconds when ≥ 1s, otherwise verbatim ms. */
+function fmtMs(ms) {
+    if (!Number.isFinite(ms) || ms < 0)
+        return `${ms} ms`;
+    if (ms >= 1000)
+        return `${(ms / 1000).toFixed(1)}s`;
+    return `${ms} ms`;
+}
+/**
+ * Strip newlines from a string before splicing it into a GitHub workflow
+ * command. The `::warning ::<msg>` syntax breaks if `<msg>` contains a
+ * literal `\n` (the runner stops parsing at the line break). URL-encoded
+ * `%0A` is the documented escape; the actions/core library uses the same
+ * transform internally.
+ */
+function escapeAnnotationMessage(msg) {
+    return msg.replace(/\r?\n/g, "%0A").replace(/\r/g, "%0D");
+}
+/**
+ * Pull the first miss-reason entry that has a file path. Used to pin the
+ * workflow annotation to a specific source file when one is available.
+ * Falls back to undefined when no entry carries a file (e.g. all misses
+ * are flag-driven).
+ */
+function pickFile(evidence) {
+    const top = evidence?.miss_reasons_top;
+    if (!Array.isArray(top))
+        return undefined;
+    for (const entry of top) {
+        if (entry && typeof entry.file === "string" && entry.file.length > 0) {
+            return entry.file;
+        }
+    }
+    return undefined;
+}
+function renderMissReasonsTable(rows) {
+    if (rows.length === 0)
+        return [];
+    const out = [];
+    out.push("| Category | File/Flag | Misses |");
+    out.push("| --- | --- | --- |");
+    for (const row of rows) {
+        const category = typeof row.category === "string" ? row.category : "";
+        const fileOrFlag = typeof row.file === "string" && row.file.length > 0
+            ? row.file
+            : typeof row.flag === "string"
+                ? row.flag
+                : "";
+        const misses = typeof row.misses === "number" && Number.isFinite(row.misses)
+            ? String(row.misses)
+            : "";
+        out.push(`| ${cell(category)} | ${cell(fileOrFlag)} | ${misses} |`);
+    }
+    return out;
+}
+function renderSlowestMissesList(rows) {
+    if (rows.length === 0)
+        return [];
+    const out = ["", "**Slowest misses:**", ""];
+    for (const row of rows) {
+        const crateName = typeof row.crate === "string" ? row.crate : "(unknown)";
+        const ms = typeof row.ms === "number" ? row.ms : 0;
+        const reason = typeof row.miss_reason === "string" ? row.miss_reason : "";
+        const reasonText = reason ? ` — ${reason}` : "";
+        out.push(`- ${crateName}: ${fmtMs(ms)} (${ms} ms)${reasonText}`);
+    }
+    return out;
+}
+function renderOneDiagnosis(diag) {
+    const emoji = severityEmoji(diag.severity);
+    const headline = typeof diag.headline === "string" ? diag.headline : "(no headline)";
+    const lines = [];
+    lines.push("<details>");
+    lines.push(`<summary>${emoji} ${headline}</summary>`);
+    lines.push("");
+    const evidence = diag.evidence;
+    const missRows = Array.isArray(evidence?.miss_reasons_top)
+        ? evidence.miss_reasons_top
+        : [];
+    if (missRows.length > 0) {
+        lines.push("**Top miss reasons:**", "");
+        lines.push(...renderMissReasonsTable(missRows));
+    }
+    const slowest = Array.isArray(evidence?.slowest_misses)
+        ? evidence.slowest_misses
+        : [];
+    if (slowest.length > 0) {
+        lines.push(...renderSlowestMissesList(slowest));
+    }
+    if (evidence && typeof evidence.wasted_ms === "number" && Number.isFinite(evidence.wasted_ms)) {
+        lines.push("", `**Wasted compile time:** ${fmtMs(evidence.wasted_ms)}`);
+    }
+    if (typeof diag.suggested_fix === "string" && diag.suggested_fix.length > 0) {
+        lines.push("");
+        // Render the suggested fix as a Markdown blockquote so it stands
+        // out from the evidence body — the user's eye goes straight to the
+        // "what do I do about this" line.
+        lines.push(`> ${diag.suggested_fix}`);
+    }
+    lines.push("");
+    lines.push("</details>");
+    return lines;
+}
+function buildAnnotation(diag) {
+    const verb = severityCommand(diag.severity);
+    const file = pickFile(diag.evidence);
+    const headline = typeof diag.headline === "string" ? diag.headline : "(no headline)";
+    const message = escapeAnnotationMessage(headline);
+    if (file) {
+        return `::${verb} file=${file},line=1::${message}`;
+    }
+    return `::${verb}::${message}`;
+}
+/**
+ * Render the insights surface from a parsed `soldr cache report --json`
+ * payload. Tolerant of every optional field — a payload from an older
+ * soldr (no `diagnoses` array) returns an empty result without throwing.
+ */
+function renderInsights(payload) {
+    const raw = payload?.["diagnoses"];
+    if (!Array.isArray(raw) || raw.length === 0) {
+        return { markdown: "", annotations: [] };
+    }
+    const diagnoses = raw;
+    const markdownChunks = [];
+    const annotations = [];
+    for (const diag of diagnoses) {
+        markdownChunks.push(...renderOneDiagnosis(diag));
+        annotations.push(buildAnnotation(diag));
+    }
+    return {
+        markdown: markdownChunks.join("\n"),
+        annotations,
+    };
+}
+/** Number coercion that tolerates undefined / non-finite values. */
+function numField(stats, key) {
+    const value = stats[key];
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+function strField(stats, key) {
+    const value = stats[key];
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+/**
+ * Walk `<archiveDir>/<session-id>/last-session-stats.json` and return one
+ * parsed JSON object per session. Missing dir → empty array (most common
+ * case — first run of a job, no archive present yet). Invalid JSON
+ * entries are silently skipped so one corrupt file doesn't poison the
+ * whole roll-up. Non-object payloads are also skipped.
+ */
+function collectArchivedSessionStats(archiveDir, accept = () => true, journalFallback = false) {
+    if (!archiveDir)
+        return [];
+    let entries;
+    try {
+        const stat = fs.statSync(archiveDir);
+        if (!stat.isDirectory())
+            return [];
+        entries = fs.readdirSync(archiveDir, { withFileTypes: true });
+    }
+    catch {
+        return [];
+    }
+    const out = [];
+    for (const ent of entries) {
+        if (!ent.isDirectory())
+            continue;
+        const statsPath = path.join(archiveDir, ent.name, "last-session-stats.json");
+        let raw;
+        try {
+            raw = fs.readFileSync(statsPath, "utf8");
+        }
+        catch {
+            // setup-soldr#816: soldr files a build's history without
+            // `last-session-stats.json` when BuildSessionEnd returns no compile
+            // stats; its build-scoped compile journal tail is then the only record.
+            const journalPath = path.join(archiveDir, ent.name, "compile_journal.jsonl");
+            const fromJournal = journalFallback && accept(journalPath)
+                ? sessionStatsFromCompileJournal(journalPath, ent.name)
+                : null;
+            if (fromJournal)
+                out.push(fromJournal);
+            continue;
+        }
+        if (!accept(statsPath))
+            continue;
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        }
+        catch {
+            continue;
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+            continue;
+        const stats = parsed;
+        // Default the session_id to the on-disk dir name if the JSON itself
+        // didn't carry one — gives the per-session table something to render
+        // even when older soldr versions skipped writing the field.
+        if (typeof stats["session_id"] !== "string") {
+            stats["session_id"] = ent.name;
+        }
+        out.push(stats);
+    }
+    return out;
+}
+/**
+ * Session stats derived from a zccache `compile_journal.jsonl` (one JSON
+ * record per compiler invocation). `miss` and `link_miss` are the outcomes
+ * that write a new cache entry, as zccache's own audit counts them; `hit`
+ * and `link_hit` are hits. Malformed lines are skipped. Returns null when
+ * the journal is missing or holds no records.
+ */
+function sessionStatsFromCompileJournal(journalPath, sessionId) {
+    let raw;
+    try {
+        raw = fs.readFileSync(journalPath, "utf8");
+    }
+    catch {
+        return null;
+    }
+    let records = 0;
+    let hits = 0;
+    let misses = 0;
+    for (const line of raw.split(/\r?\n/)) {
+        if (line.trim() === "")
+            continue;
+        let record;
+        try {
+            record = JSON.parse(line);
+        }
+        catch {
+            continue;
+        }
+        if (!record || typeof record !== "object" || Array.isArray(record))
+            continue;
+        records += 1;
+        const outcome = record["outcome"];
+        if (outcome === "miss" || outcome === "link_miss")
+            misses += 1;
+        else if (outcome === "hit" || outcome === "link_hit")
+            hits += 1;
+    }
+    if (records === 0)
+        return null;
+    return { status: "ok", session_id: sessionId, hits, misses, compilations: records, source: "compile_journal" };
+}
+/**
+ * Roll a list of per-session `last-session-stats.json` payloads up into
+ * one aggregate. Entries with `status` != "ok" (e.g. "missing", "invalid")
+ * are skipped — they carry no compilation counters worth summing.
+ */
+function aggregateSessions(statsFiles) {
+    let totalHits = 0;
+    let totalMisses = 0;
+    let totalCompilations = 0;
+    let totalTimeSavedMs = 0;
+    let totalBytesRead = 0;
+    let totalBytesWritten = 0;
+    const sessions = [];
+    for (const raw of statsFiles) {
+        if (!raw || typeof raw !== "object")
+            continue;
+        const status = strField(raw, "status");
+        // Treat a missing `status` as "ok" so callers that hand us a bare
+        // last_session payload (no envelope status field) still aggregate.
+        if (status !== undefined && status !== "ok")
+            continue;
+        const hits = numField(raw, "hits") ?? 0;
+        const misses = numField(raw, "misses") ?? 0;
+        const compilations = numField(raw, "compilations") ?? hits + misses;
+        const timeSavedMs = numField(raw, "time_saved_ms") ?? 0;
+        const bytesRead = numField(raw, "bytes_read") ?? 0;
+        const bytesWritten = numField(raw, "bytes_written") ?? 0;
+        const hitRate = numField(raw, "hit_rate") ?? null;
+        const sessionId = strField(raw, "session_id") ?? `session-${sessions.length + 1}`;
+        totalHits += hits;
+        totalMisses += misses;
+        totalCompilations += compilations;
+        totalTimeSavedMs += timeSavedMs;
+        totalBytesRead += bytesRead;
+        totalBytesWritten += bytesWritten;
+        sessions.push({ sessionId, hits, misses, hitRate, timeSavedMs });
+    }
+    const overallHitRate = totalCompilations > 0 ? totalHits / totalCompilations : null;
+    return {
+        sessionCount: sessions.length,
+        totalHits,
+        totalMisses,
+        totalCompilations,
+        overallHitRate,
+        totalTimeSavedMs,
+        totalBytesRead,
+        totalBytesWritten,
+        sessions,
+    };
+}
+/** ms → "12.4s" / "850 ms" — matches the existing PR1 single-session table. */
+function fmtMsRollup(ms) {
+    if (!Number.isFinite(ms) || ms < 0)
+        return `${ms} ms`;
+    if (ms >= 1000)
+        return `${(ms / 1000).toFixed(1)}s`;
+    return `${ms} ms`;
+}
+/** bytes → "412.0 MB" etc — same scale as post.ts's fmtBytes. */
+function fmtBytesRollup(n) {
+    if (!Number.isFinite(n) || n < 0)
+        return `${n} B`;
+    if (n >= 1_073_741_824)
+        return `${(n / 1_073_741_824).toFixed(1)} GB`;
+    if (n >= 1_048_576)
+        return `${(n / 1_048_576).toFixed(1)} MB`;
+    if (n >= 1_024)
+        return `${(n / 1_024).toFixed(1)} KB`;
+    return `${n} B`;
+}
+/** Percentage formatter with the trailing "%". Null/undefined → "n/a". */
+function fmtPct(rate) {
+    if (rate === null || rate === undefined || !Number.isFinite(rate))
+        return "n/a";
+    return `${(rate * 100).toFixed(1)}%`;
+}
+/** Cell-escape pipes and newlines to keep the Markdown table grid intact. */
+function rollupCell(value) {
+    return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+/**
+ * Render the multi-step roll-up as a Markdown `<details>` block titled
+ * "Multi-step roll-up (N sessions)". Aggregate scalars table sits at the
+ * top, per-session table below. Returns the empty string when the job
+ * only saw one session (or none) — the existing single-session renderer
+ * already covers that case and a roll-up would be redundant noise.
+ */
+function renderMultiSessionRollup(rollup) {
+    if (rollup.sessionCount <= 1)
+        return "";
+    const lines = [];
+    lines.push("<details>");
+    lines.push(`<summary>Multi-step roll-up (${rollup.sessionCount} sessions)</summary>`);
+    lines.push("");
+    lines.push("| Metric | Value |");
+    lines.push("| --- | --- |");
+    lines.push(`| Sessions | ${rollup.sessionCount} |`);
+    lines.push(`| Total compilations | ${rollup.totalCompilations} |`);
+    lines.push(`| Total hits | ${rollup.totalHits} |`);
+    lines.push(`| Total misses | ${rollup.totalMisses} |`);
+    lines.push(`| Overall hit rate | ${fmtPct(rollup.overallHitRate)} |`);
+    if (rollup.totalTimeSavedMs > 0) {
+        lines.push(`| Time saved (est.) | ${fmtMsRollup(rollup.totalTimeSavedMs)} |`);
+    }
+    if (rollup.totalBytesRead > 0) {
+        lines.push(`| Bytes read | ${fmtBytesRollup(rollup.totalBytesRead)} |`);
+    }
+    if (rollup.totalBytesWritten > 0) {
+        lines.push(`| Bytes written | ${fmtBytesRollup(rollup.totalBytesWritten)} |`);
+    }
+    lines.push("");
+    lines.push("| Session | Hits | Misses | Hit rate | Time saved |");
+    lines.push("| --- | --- | --- | --- | --- |");
+    for (const row of rollup.sessions) {
+        lines.push(`| ${rollupCell(row.sessionId)} | ${row.hits} | ${row.misses} | ${fmtPct(row.hitRate)} | ${fmtMsRollup(row.timeSavedMs)} |`);
+    }
+    lines.push("");
+    lines.push("</details>");
+    return lines.join("\n");
+}
+/** True when the cook flag string requests a non-dev (release-ish) profile. */
+function cookFlagsRequestRelease(flags) {
+    const tokens = flags.trim().split(/\s+/).filter((t) => t.length > 0);
+    if (tokens.includes("--release"))
+        return true;
+    const i = tokens.indexOf("--profile");
+    if (i >= 0) {
+        const profile = tokens[i + 1];
+        if (profile && profile !== "dev" && profile !== "test")
+            return true;
+    }
+    return false;
+}
+/**
+ * Detect the "warm/ran cook, zero downstream reuse" fingerprint: cook
+ * supplied dependency artifacts this run, yet the compile-cache session
+ * recorded misses with zero hits. That means none of the cooked artifacts
+ * matched what the job actually compiled — almost always a profile,
+ * toolchain, or emit-kind mismatch between cook and the job's cargo step.
+ *
+ * Pure + tolerant: missing counters (null) yield no signal rather than a
+ * false positive, so a job whose stats couldn't be read stays quiet. Only
+ * the unambiguous `hits === 0 && misses > 0` case fires, to keep CI quiet.
+ */
+function detectCookReuseMismatch(input) {
+    if (!input.cookEnabled || !input.cookProducedDeps) {
+        return { mismatch: false, message: "" };
+    }
+    const { hits, misses } = input;
+    if (hits === null || misses === null)
+        return { mismatch: false, message: "" };
+    if (!(hits === 0 && misses > 0))
+        return { mismatch: false, message: "" };
+    const lead = `soldr cook prebuilt dependencies, but this job's compile cache recorded ` +
+        `${misses} miss(es) and 0 hit(s) — none of the cooked artifacts were reused.`;
+    let cause;
+    if (cookFlagsRequestRelease(input.cookFlags)) {
+        cause =
+            ` cook ran with prebuild-deps-flags='${input.cookFlags.trim()}' (release profile), but ` +
+                `cargo check/clippy/doc/test compile in the dev (debug) profile, which is a different ` +
+                `cache key. Set prebuild-deps-flags: "" to cook in the debug profile so this job reuses ` +
+                `it, or prebuild-deps: none if the job compiles under a different toolchain (build-cache ` +
+                `still carries that work across runs).`;
+    }
+    else {
+        cause =
+            ` This usually means the job compiled under a different rust toolchain or profile than ` +
+                `setup-soldr's cook (for example a nightly dylint/driver pass). cook cannot warm a ` +
+                `different-toolchain compile; rely on the build-cache layer there, or set ` +
+                `prebuild-deps: none to skip the unused cook.`;
+    }
+    return { mismatch: true, message: lead + cause, annotationLevel: "notice" };
+}
+/** Parse the `verify-compile-cache` input into a mode. */
+function parseVerifyCompileCacheMode(value) {
+    const v = value.trim().toLowerCase();
+    if (v === "error" || v === "fail" || v === "true" || v === "1" || v === "yes" || v === "on") {
+        return "error";
+    }
+    if (v === "warn" || v === "warning")
+        return "warn";
+    return "off";
+}
+/**
+ * Verify the compile cache observed cacheable work. Pure: all I/O is hoisted
+ * into the `input` snapshot so this is unit-testable. Returns `skipped` for
+ * every legitimate bypass (mode off, passthrough stub, no build-cache tier,
+ * unreadable report, or null counters) so the guard never fails a job that
+ * wasn't supposed to compile.
+ */
+function verifyCompileCacheActivity(input) {
+    if (input.mode === "off")
+        return { status: "skipped", fail: false, message: "" };
+    if (!input.enabled) {
+        return {
+            status: "skipped",
+            fail: false,
+            message: "verify-compile-cache: skipped (enable:false passthrough — no soldr to measure).",
+        };
+    }
+    if (!input.buildCacheEnabled && !input.remoteTiers) {
+        return {
+            status: "skipped",
+            fail: false,
+            message: "verify-compile-cache: skipped (build-cache disabled — compile caching opted out).",
+        };
+    }
+    if (input.reportStatus !== "ok") {
+        return {
+            status: "skipped",
+            fail: false,
+            message: `verify-compile-cache: skipped (compile-cache report status '${input.reportStatus}' ` +
+                `— stats unavailable, nothing to verify).`,
+        };
+    }
+    if (input.hits === null || input.misses === null) {
+        return {
+            status: "skipped",
+            fail: false,
+            message: "verify-compile-cache: skipped (hit/miss counters unavailable).",
+        };
+    }
+    if (input.hits + input.misses > 0) {
+        return { status: "ok", fail: false, message: "" };
+    }
+    // obs-rust/obs-studio#7335: a verdict hit is a cache hit one level up. Only
+    // when every gated check was replayed and nothing ungated could compile; a
+    // check or build that ran with 0/0 is still a bypass.
+    const v = input.verdicts;
+    if (v && v.hits > 0 && v.misses === 0 && v.ungated === 0) {
+        return {
+            status: "verdict-hit",
+            fail: false,
+            message: `verify-compile-cache: 0 compiles because ${v.hits} soldr verdict replay(s) served every ` +
+                "check this job ran (inputs match a saved passing run); warm, not a bypass.",
+        };
+    }
+    // hits + misses == 0 while compile caching was expected → bypass / invalid.
+    const checks = [];
+    const rw = input.env.rustcWrapper?.trim();
+    checks.push(rw
+        ? `RUSTC_WRAPPER=${rw}`
+        : "RUSTC_WRAPPER is unset (cargo never routed compiles through the cache wrapper)");
+    checks.push(input.env.soldrCacheDir?.trim()
+        ? `SOLDR_CACHE_DIR=${input.env.soldrCacheDir.trim()}`
+        : "SOLDR_CACHE_DIR is unset");
+    checks.push(input.env.zccacheCacheDir?.trim()
+        ? `ZCCACHE_CACHE_DIR=${input.env.zccacheCacheDir.trim()}`
+        : "ZCCACHE_CACHE_DIR is unset");
+    if (input.env.shimsDir?.trim())
+        checks.push(`shims dir: ${input.env.shimsDir.trim()}`);
+    checks.push(input.env.statsPath?.trim()
+        ? `stats file: ${input.env.statsPath.trim()}`
+        : "no per-session stats file was discovered");
+    const message = "verify-compile-cache: compile cache recorded 0 hits and 0 misses, but compile caching " +
+        "was expected this run — the build was NOT routed through zccache (bypassed) or the " +
+        "measurement is invalid. This is treated as a failed cache measurement, not warm-cache " +
+        "evidence. Likely cause — inspect: " +
+        checks.join("; ") +
+        ". If this job intentionally compiles nothing (or runs under enable:false / build-cache:false), " +
+        "set verify-compile-cache: off or leave it unset.";
+    return { status: "invalid-measurement", fail: input.mode === "error", message };
+}
+/** Parse `build-cache-save-min-compiles` (default 1; empty → 1; clamped ≥ 0). */
+function parseMinCompiles(value) {
+    const trimmed = value.trim();
+    if (trimmed === "")
+        return 1;
+    const n = Number.parseInt(trimmed, 10);
+    if (!Number.isFinite(n) || n < 0)
+        return 1;
+    return n;
+}
+/**
+ * Decide whether to skip a layered cache save based on the useful compile
+ * delta. Pure. Skips only when: the gate is enabled (minCompiles > 0), a cache
+ * was restored (so skipping doesn't lose a cold seed), the compile count is
+ * known, and it is below the threshold. `gateName` controls the input name
+ * surfaced in the reason text so the log line matches the action.yml input
+ * the consumer would adjust.
+ */
+function decideCacheSaveGate(input, gateName) {
+    if (input.minCompiles <= 0)
+        return { skip: false, reason: "" };
+    // A run whose Dylint output came from cache did little compilation, so its
+    // store is thin when nothing was restored (the cold-seed exemption below
+    // would otherwise upload it). Skip; a run that misses the output cache
+    // compiles for real and seeds the layer. When this layer WAS restored, the
+    // store is the restored entry plus this run's compiles -- a superset, not
+    // thin -- so the normal min-compiles gate decides (FastLED/fbuild run
+    // 44501733207: 242 new compiles were dropped every run, so the misses
+    // never stopped recurring).
+    if (input.dylintOutputRestored && !input.restored) {
+        return {
+            skip: true,
+            reason: `dylint-output-cache was restored, so this run's store is thin (${input.newCompiles ?? "unknown"} new compile(s)); a thin save would evict the real entry`,
+        };
+    }
+    if (!input.restored)
+        return { skip: false, reason: "" };
+    if (input.newCompiles === null)
+        return { skip: false, reason: "" };
+    if (input.newCompiles < input.minCompiles) {
+        return {
+            skip: true,
+            reason: `${input.newCompiles} new compile(s) < ${gateName}=${input.minCompiles}`,
+        };
+    }
+    return { skip: false, reason: "" };
+}
+/**
+ * Decide whether to skip the build-cache (zccache state) save. See
+ * `decideCacheSaveGate`; this is the build-cache-named wrapper.
+ */
+function decideBuildCacheSave(input) {
+    return decideCacheSaveGate(input, "build-cache-save-min-compiles");
+}
+/**
+ * Decide whether to skip the target-cache (Rust target/ artifact) save. Same
+ * delta-gate semantics as the build-cache, with the target-cache input name in
+ * the reason text. (#255)
+ */
+function decideTargetCacheSave(input) {
+    return decideCacheSaveGate(input, "target-cache-save-min-compiles");
+}
+/**
+ * Pick the key a build-cache save writes, or why it skips (setup-soldr#682).
+ * Runs after `decideBuildCacheSave`, so the #681 thin-store rule has already
+ * refused a cold seed; this only decides where a warm store goes.
+ *
+ * A cold or donor (fallback) restore saves the bare exact key, as before. A
+ * warm restore -- the exact key or one of its generations -- used to be an
+ * `exact-hit-skip`, which froze the first writer's store; it now saves a new
+ * generation when the session compiled at least `max(1, minCompiles)` units.
+ * Zero compiles, or an unknown count, means the restored store already holds
+ * everything, so re-uploading it would only duplicate the entry.
+ */
+function planBuildCacheSaveKey(input) {
+    if (!(0, cache_keys_js_1.isWarmBuildCacheMatch)(input.matchedKey, input.exactKey)) {
+        return { key: input.exactKey, generation: false };
+    }
+    const threshold = Math.max(1, input.minCompiles);
+    if (input.newCompiles === null) {
+        return { skip: `warm hit on ${input.matchedKey}; new-compile count unknown` };
+    }
+    if (input.newCompiles < threshold) {
+        return { skip: `warm hit on ${input.matchedKey}; ${input.newCompiles} new compile(s) < ${threshold}` };
+    }
+    const key = (0, cache_keys_js_1.buildCacheGenerationKey)(input.exactKey, input.runId, input.runAttempt);
+    if (key === null) {
+        return { skip: `warm hit on ${input.matchedKey}; no GITHUB_RUN_ID to name a new generation` };
+    }
+    return { key, generation: true };
+}
+
+
+/***/ }),
+
+/***/ 228:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const { promisify } = __nccwpck_require__(142)
-const Client = __nccwpck_require__(102)
+const { promisify } = __nccwpck_require__(141)
+const Client = __nccwpck_require__(101)
 const { buildMockDispatch } = __nccwpck_require__(9)
 const {
   kDispatches,
@@ -55011,8 +53567,8 @@ const {
   kOrigin,
   kOriginalDispatch,
   kConnected
-} = __nccwpck_require__(546)
-const { MockInterceptor } = __nccwpck_require__(157)
+} = __nccwpck_require__(545)
+const { MockInterceptor } = __nccwpck_require__(156)
 const Symbols = __nccwpck_require__(221)
 const { InvalidArgumentError } = __nccwpck_require__(564)
 
@@ -55061,7 +53617,7 @@ module.exports = MockClient
 
 /***/ }),
 
-/***/ 227:
+/***/ 229:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -55102,7 +53658,7 @@ async function computeSha256Hash(content, encoding) {
 
 /***/ }),
 
-/***/ 228:
+/***/ 230:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -55482,7 +54038,7 @@ exports.BlobQueryResponse = BlobQueryResponse;
 
 /***/ }),
 
-/***/ 229:
+/***/ 231:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -55495,10 +54051,10 @@ exports.streamToBuffer = streamToBuffer;
 exports.streamToBuffer2 = streamToBuffer2;
 exports.streamToBuffer3 = streamToBuffer3;
 exports.readStreamToLocalFile = readStreamToLocalFile;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const node_fs_1 = tslib_1.__importDefault(__nccwpck_require__(288));
 const node_util_1 = tslib_1.__importDefault(__nccwpck_require__(430));
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 /**
  * Reads a readable stream into buffer. Fill the buffer from offset to end.
  *
@@ -55629,7 +54185,7 @@ exports.fsCreateReadStream = node_fs_1.default.createReadStream;
 
 /***/ }),
 
-/***/ 230:
+/***/ 232:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -55911,7 +54467,7 @@ exports.varint32read = varint32read;
 
 /***/ }),
 
-/***/ 231:
+/***/ 233:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -55921,9 +54477,9 @@ exports.varint32read = varint32read;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BlobLeaseClient = void 0;
 const core_util_1 = __nccwpck_require__(17);
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 const tracing_js_1 = __nccwpck_require__(34);
-const utils_common_js_1 = __nccwpck_require__(177);
+const utils_common_js_1 = __nccwpck_require__(176);
 /**
  * A client that manages leases for a {@link ContainerClient} or a {@link BlobClient}.
  */
@@ -56123,14 +54679,14 @@ exports.BlobLeaseClient = BlobLeaseClient;
 
 /***/ }),
 
-/***/ 232:
+/***/ 234:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.reflectionCreate = void 0;
-const reflection_scalar_default_1 = __nccwpck_require__(534);
+const reflection_scalar_default_1 = __nccwpck_require__(533);
 const message_type_contract_1 = __nccwpck_require__(466);
 /**
  * Creates an instance of the generic message, using the field
@@ -56179,7 +54735,7 @@ exports.reflectionCreate = reflectionCreate;
 
 /***/ }),
 
-/***/ 233:
+/***/ 235:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -56191,7 +54747,7 @@ exports.storageBrowserPolicyName = void 0;
 exports.storageBrowserPolicy = storageBrowserPolicy;
 const core_util_1 = __nccwpck_require__(17);
 const constants_js_1 = __nccwpck_require__(39);
-const utils_common_js_1 = __nccwpck_require__(549);
+const utils_common_js_1 = __nccwpck_require__(548);
 /**
  * The programmatic identifier of the StorageBrowserPolicy.
  */
@@ -56221,7 +54777,7 @@ function storageBrowserPolicy() {
 
 /***/ }),
 
-/***/ 234:
+/***/ 236:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -56231,7 +54787,7 @@ const { isBlobLike, toUSVString, makeIterator } = __nccwpck_require__(597)
 const { kState } = __nccwpck_require__(18)
 const { File: UndiciFile, FileLike, isFileLike } = __nccwpck_require__(418)
 const { webidl } = __nccwpck_require__(525)
-const { Blob, File: NativeFile } = __nccwpck_require__(137)
+const { Blob, File: NativeFile } = __nccwpck_require__(136)
 
 /** @type {globalThis['File']} */
 const File = NativeFile ?? UndiciFile
@@ -56494,7 +55050,7 @@ module.exports = { FormData }
 
 /***/ }),
 
-/***/ 235:
+/***/ 237:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -56511,7 +55067,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 
 /***/ }),
 
-/***/ 236:
+/***/ 238:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -57087,7 +55643,7 @@ function buildCacheRestoreRequests(exactKey, fallbackRestoreKeys) {
 
 /***/ }),
 
-/***/ 237:
+/***/ 239:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -57270,7 +55826,7 @@ function buildOperation(method, url, pipeline, options, allowInsecureConnection,
 
 /***/ }),
 
-/***/ 238:
+/***/ 240:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -57484,7 +56040,7 @@ function catalogueValidDigestsFile(soldrRoot) {
 
 /***/ }),
 
-/***/ 239:
+/***/ 241:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -57510,7 +56066,7 @@ __export(httpClientAdapter_exports, {
 });
 module.exports = __toCommonJS(httpClientAdapter_exports);
 var import_response = __nccwpck_require__(472);
-var import_util = __nccwpck_require__(126);
+var import_util = __nccwpck_require__(125);
 function convertHttpClient(requestPolicyClient) {
   return {
     sendRequest: async (request) => {
@@ -57528,7 +56084,7 @@ function convertHttpClient(requestPolicyClient) {
 
 /***/ }),
 
-/***/ 240:
+/***/ 242:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -57833,7 +56389,7 @@ async function runYankAuditWorker(configPath, resultPath) {
 
 /***/ }),
 
-/***/ 241:
+/***/ 243:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -57858,8 +56414,8 @@ __export(retryPolicy_exports, {
   retryPolicy: () => retryPolicy
 });
 module.exports = __toCommonJS(retryPolicy_exports);
-var import_logger = __nccwpck_require__(50);
-var import_constants = __nccwpck_require__(184);
+var import_logger = __nccwpck_require__(49);
+var import_constants = __nccwpck_require__(183);
 var import_policies = __nccwpck_require__(331);
 const retryPolicyLogger = (0, import_logger.createClientLogger)("core-rest-pipeline retryPolicy");
 function retryPolicy(strategies, options = { maxRetries: import_constants.DEFAULT_RETRY_POLICY_COUNT }) {
@@ -57874,7 +56430,7 @@ function retryPolicy(strategies, options = { maxRetries: import_constants.DEFAUL
 
 /***/ }),
 
-/***/ 242:
+/***/ 244:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -57883,7 +56439,7 @@ function retryPolicy(strategies, options = { maxRetries: import_constants.DEFAUL
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getErrorMessage = getErrorMessage;
-const util_1 = __nccwpck_require__(168);
+const util_1 = __nccwpck_require__(167);
 /**
  * Given what is thought to be an error object, return the message if possible.
  * If the message is missing, returns a stringified version of the input.
@@ -57914,7 +56470,7 @@ function getErrorMessage(e) {
 
 /***/ }),
 
-/***/ 243:
+/***/ 245:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -57953,11 +56509,11 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.saveCache = exports.restoreCache = exports.isFeatureAvailable = exports.FinalizeCacheError = exports.ReserveCacheError = exports.ValidationError = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const path = __importStar(__nccwpck_require__(287));
 const utils = __importStar(__nccwpck_require__(85));
 const cacheHttpClient = __importStar(__nccwpck_require__(37));
-const cacheTwirpClient = __importStar(__nccwpck_require__(68));
+const cacheTwirpClient = __importStar(__nccwpck_require__(67));
 const config_1 = __nccwpck_require__(40);
 const tar_1 = __nccwpck_require__(506);
 const http_client_1 = __nccwpck_require__(329);
@@ -58440,7 +56996,7 @@ function saveCacheV2(paths, key, options, enableCrossOsArchive = false) {
 
 /***/ }),
 
-/***/ 244:
+/***/ 246:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -58466,7 +57022,7 @@ __export(extendedClient_exports, {
 });
 module.exports = __toCommonJS(extendedClient_exports);
 var import_disableKeepAlivePolicy = __nccwpck_require__(10);
-var import_core_rest_pipeline = __nccwpck_require__(118);
+var import_core_rest_pipeline = __nccwpck_require__(117);
 var import_core_client = __nccwpck_require__(505);
 var import_response = __nccwpck_require__(472);
 class ExtendedServiceClient extends import_core_client.ServiceClient {
@@ -58517,7 +57073,7 @@ class ExtendedServiceClient extends import_core_client.ServiceClient {
 
 /***/ }),
 
-/***/ 245:
+/***/ 247:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -58525,7 +57081,7 @@ class ExtendedServiceClient extends import_core_client.ServiceClient {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.Context = void 0;
 const fs_1 = __nccwpck_require__(612);
-const os_1 = __nccwpck_require__(107);
+const os_1 = __nccwpck_require__(106);
 class Context {
     /**
      * Hydrate the context from the environment
@@ -58580,7 +57136,7 @@ exports.Context = Context;
 
 /***/ }),
 
-/***/ 246:
+/***/ 248:
 /***/ ((module) => {
 
 /******************************************************************************
@@ -59038,7 +57594,7 @@ var __rewriteRelativeImportExtension;
 
 /***/ }),
 
-/***/ 247:
+/***/ 249:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -59065,7 +57621,7 @@ __export(bearerTokenAuthenticationPolicy_exports, {
   parseChallenges: () => parseChallenges
 });
 module.exports = __toCommonJS(bearerTokenAuthenticationPolicy_exports);
-var import_tokenCycler = __nccwpck_require__(187);
+var import_tokenCycler = __nccwpck_require__(186);
 var import_log = __nccwpck_require__(209);
 var import_restError = __nccwpck_require__(406);
 const bearerTokenAuthenticationPolicyName = "bearerTokenAuthenticationPolicy";
@@ -59257,7 +57813,7 @@ function getCaeChallengeClaims(challenges) {
 
 /***/ }),
 
-/***/ 248:
+/***/ 250:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -59294,7 +57850,7 @@ function systemErrorRetryPolicy(options = {}) {
 
 /***/ }),
 
-/***/ 249:
+/***/ 251:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -59362,7 +57918,7 @@ exports.readSnapshotFile = readSnapshotFile;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
 const node_crypto_1 = __nccwpck_require__(318);
-const normalize_source_mtime_js_1 = __nccwpck_require__(91);
+const normalize_source_mtime_js_1 = __nccwpck_require__(90);
 exports.SNAPSHOT_FILENAME = "setup-soldr-source-mtimes.json";
 async function hashFile(absolute) {
     // sha256 prefix (first 32 hex = 128 bits). Streaming so we don't load
@@ -59531,7 +58087,7 @@ function readSnapshotFile(filePath) {
 
 /***/ }),
 
-/***/ 250:
+/***/ 252:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -59545,10 +58101,10 @@ function readSnapshotFile(filePath) {
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ContainerImpl = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreClient = tslib_1.__importStar(__nccwpck_require__(505));
 const Mappers = tslib_1.__importStar(__nccwpck_require__(205));
-const Parameters = tslib_1.__importStar(__nccwpck_require__(73));
+const Parameters = tslib_1.__importStar(__nccwpck_require__(72));
 /** Class containing Container operations. */
 class ContainerImpl {
     client;
@@ -60259,7 +58815,7 @@ const getAccountInfoOperationSpec = {
 
 /***/ }),
 
-/***/ 251:
+/***/ 253:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -60304,7 +58860,7 @@ function tlsPolicy(tlsSettings) {
 
 /***/ }),
 
-/***/ 252:
+/***/ 254:
 /***/ ((module) => {
 
 module.exports = removeHook;
@@ -60330,7 +58886,7 @@ function removeHook(state, name, method) {
 
 /***/ }),
 
-/***/ 253:
+/***/ 255:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -60535,7 +59091,7 @@ exports.safeTrimTrailingSeparator = safeTrimTrailingSeparator;
 
 /***/ }),
 
-/***/ 254:
+/***/ 256:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -60548,7 +59104,7 @@ module.exports.prettyError = __nccwpck_require__(323)
 
 /***/ }),
 
-/***/ 255:
+/***/ 257:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -60606,7 +59162,7 @@ exports.shouldSeedBuildCacheEntry = shouldSeedBuildCacheEntry;
 exports.seedIsolatedBuildCache = seedIsolatedBuildCache;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
-const cache_compress_js_1 = __nccwpck_require__(47);
+const cache_compress_js_1 = __nccwpck_require__(46);
 const TRANSIENT_SEED_SUFFIXES = [".lock", ".lck", ".sock", ".pid", ".tmp", ".temp", ".part", ".partial"];
 /** Parse the `seed-isolated-build-cache` input into isolated SOLDR_CACHE_DIR roots. */
 function parseIsolatedSeedTargets(value) {
@@ -60753,7 +59309,7 @@ function seedIsolatedBuildCache(opts) {
 
 /***/ }),
 
-/***/ 256:
+/***/ 258:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -60817,21 +59373,21 @@ const fs = __importStar(__nccwpck_require__(288));
 const node_crypto_1 = __nccwpck_require__(318);
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
-const core = __importStar(__nccwpck_require__(531));
-const toolrunner_js_1 = __nccwpck_require__(144);
+const core = __importStar(__nccwpck_require__(530));
+const toolrunner_js_1 = __nccwpck_require__(143);
 const tc = __importStar(__nccwpck_require__(602));
 const fzstd = __importStar(__nccwpck_require__(404));
 const log_utils_js_1 = __nccwpck_require__(293);
-const release_readiness_js_1 = __nccwpck_require__(105);
-const github_api_js_1 = __nccwpck_require__(150);
+const release_readiness_js_1 = __nccwpck_require__(104);
+const github_api_js_1 = __nccwpck_require__(149);
 const verify_soldr_js_1 = __nccwpck_require__(617);
 const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(584);
 const download_mirror_js_1 = __nccwpck_require__(441);
 const optional_attempt_js_1 = __nccwpck_require__(364);
-const pinned_soldr_release_cjs_1 = __nccwpck_require__(110);
+const pinned_soldr_release_cjs_1 = __nccwpck_require__(109);
 const extract_cache_js_1 = __nccwpck_require__(399);
-const forge_node_cache_js_1 = __nccwpck_require__(224);
-const soldr_override_js_1 = __nccwpck_require__(262);
+const forge_node_cache_js_1 = __nccwpck_require__(225);
+const soldr_override_js_1 = __nccwpck_require__(264);
 const CARGO_CHEF_VERSION_BY_SOLDR = {
     "0.9.0": "0.1.73",
     "0.9.1": "0.1.73",
@@ -62403,7 +60959,7 @@ exports._internal = {
 
 /***/ }),
 
-/***/ 257:
+/***/ 259:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -62439,9 +60995,9 @@ exports.HttpProxyAgent = void 0;
 const net = __importStar(__nccwpck_require__(588));
 const tls = __importStar(__nccwpck_require__(582));
 const debug_1 = __importDefault(__nccwpck_require__(594));
-const events_1 = __nccwpck_require__(544);
-const agent_base_1 = __nccwpck_require__(276);
-const url_1 = __nccwpck_require__(98);
+const events_1 = __nccwpck_require__(543);
+const agent_base_1 = __nccwpck_require__(277);
+const url_1 = __nccwpck_require__(97);
 const debug = (0, debug_1.default)('http-proxy-agent');
 /**
  * The `HttpProxyAgent` implements an HTTP Agent subclass that connects
@@ -62558,7 +61114,7 @@ function omit(obj, ...keys) {
 
 /***/ }),
 
-/***/ 258:
+/***/ 260:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -62748,7 +61304,7 @@ exports.getCmdPath = getCmdPath;
 
 /***/ }),
 
-/***/ 259:
+/***/ 261:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -62757,7 +61313,7 @@ exports.getCmdPath = getCmdPath;
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.createHttpPoller = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 var poller_js_1 = __nccwpck_require__(366);
 Object.defineProperty(exports, "createHttpPoller", ({ enumerable: true, get: function () { return poller_js_1.createHttpPoller; } }));
 /**
@@ -62772,14 +61328,14 @@ Object.defineProperty(exports, "createHttpPoller", ({ enumerable: true, get: fun
 // } from "./poller/models";
 // export { buildCreatePoller } from "./poller/poller";
 /** legacy */
-tslib_1.__exportStar(__nccwpck_require__(281), exports);
+tslib_1.__exportStar(__nccwpck_require__(282), exports);
 tslib_1.__exportStar(__nccwpck_require__(84), exports);
 tslib_1.__exportStar(__nccwpck_require__(43), exports);
 //# sourceMappingURL=index.js.map
 
 /***/ }),
 
-/***/ 260:
+/***/ 262:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -62825,7 +61381,7 @@ function apiVersionPolicy(options) {
 
 /***/ }),
 
-/***/ 261:
+/***/ 263:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -63072,7 +61628,7 @@ exports.AbortSignal = AbortSignal;
 
 /***/ }),
 
-/***/ 262:
+/***/ 264:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -63217,7 +61773,7 @@ function copyLocalOverride(override, destination) {
 
 /***/ }),
 
-/***/ 263:
+/***/ 265:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -63234,7 +61790,7 @@ exports.AVRO_SCHEMA_KEY = "avro.schema";
 
 /***/ }),
 
-/***/ 264:
+/***/ 266:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -63248,10 +61804,10 @@ exports.AVRO_SCHEMA_KEY = "avro.schema";
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ServiceImpl = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreClient = tslib_1.__importStar(__nccwpck_require__(505));
 const Mappers = tslib_1.__importStar(__nccwpck_require__(205));
-const Parameters = tslib_1.__importStar(__nccwpck_require__(73));
+const Parameters = tslib_1.__importStar(__nccwpck_require__(72));
 /** Class containing Service operations. */
 class ServiceImpl {
     client;
@@ -63570,7 +62126,7 @@ const filterBlobsOperationSpec = {
 
 /***/ }),
 
-/***/ 265:
+/***/ 267:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -63607,7 +62163,7 @@ function agentPolicy(agent) {
 
 /***/ }),
 
-/***/ 266:
+/***/ 268:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
@@ -63632,13 +62188,13 @@ module.exports = {
 
 /***/ }),
 
-/***/ 267:
+/***/ 269:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const { Transform } = __nccwpck_require__(151)
+const { Transform } = __nccwpck_require__(150)
 const { Console } = __nccwpck_require__(35)
 
 /**
@@ -63680,7 +62236,7 @@ module.exports = class PendingInterceptorsFormatter {
 
 /***/ }),
 
-/***/ 268:
+/***/ 270:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -63751,7 +62307,7 @@ exports.CacheMetadata = new CacheMetadata$Type();
 
 /***/ }),
 
-/***/ 269:
+/***/ 271:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -63776,7 +62332,7 @@ __export(defaultHttpClient_exports, {
   createDefaultHttpClient: () => createDefaultHttpClient
 });
 module.exports = __toCommonJS(defaultHttpClient_exports);
-var import_ts_http_runtime = __nccwpck_require__(103);
+var import_ts_http_runtime = __nccwpck_require__(102);
 var import_wrapAbortSignal = __nccwpck_require__(512);
 function createDefaultHttpClient() {
   const client = (0, import_ts_http_runtime.createDefaultHttpClient)();
@@ -63798,7 +62354,7 @@ function createDefaultHttpClient() {
 
 /***/ }),
 
-/***/ 270:
+/***/ 272:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -63826,249 +62382,7 @@ exports.Deprecation = Deprecation;
 
 /***/ }),
 
-/***/ 271:
-/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
-
-"use strict";
-
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.parseVerdictsInput = parseVerdictsInput;
-exports.soldrRunner = soldrRunner;
-exports.verdictPreflight = verdictPreflight;
-exports.verdictAfterInstall = verdictAfterInstall;
-exports.finishLazySetup = finishLazySetup;
-exports.verdictPost = verdictPost;
-exports.verdictJanitor = verdictJanitor;
-/**
- * Orchestration for the verdict ledger tier (setup-soldr#593/#594). The pure
- * pieces live in `verdict-cache.ts`; this module wires them to the Actions
- * cache, soldr and the action's state.
- */
-const fs = __importStar(__nccwpck_require__(288));
-const core = __importStar(__nccwpck_require__(531));
-const cache = __importStar(__nccwpck_require__(243));
-const exec = __importStar(__nccwpck_require__(21));
-const github = __importStar(__nccwpck_require__(97));
-const verdict_cache_js_1 = __nccwpck_require__(528);
-const save_policy_js_1 = __nccwpck_require__(181);
-const ensure_shims_js_1 = __nccwpck_require__(416);
-const verify_soldr_js_1 = __nccwpck_require__(617);
-function parseVerdictsInput(raw) {
-    const value = (raw ?? "").trim().toLowerCase();
-    if (["off", "false", "0", "no"].includes(value))
-        return "off";
-    if (value === "restore")
-        return "restore";
-    return "auto";
-}
-function soldrRunner(soldrPath) {
-    return async (args, cwd) => {
-        const out = await exec.getExecOutput(soldrPath, args, {
-            cwd,
-            ignoreReturnCode: true,
-            silent: true,
-            env: { ...process.env, SOLDR_VERDICTS: "off" },
-        });
-        return { code: out.exitCode, stdout: out.stdout };
-    };
-}
-/**
- * Restore the previous trusted run's job manifest; when there is one,
- * install soldr now, re-derive its keys and restore those verdicts.
- */
-async function verdictPreflight(opts) {
-    const mode = opts.enabled ? opts.mode : "off";
-    core.saveState("verdictMode", mode);
-    if (mode === "off")
-        return { lazy: false, paths: null, mode };
-    const scope = (0, verdict_cache_js_1.manifestScope)(process.env);
-    const staging = (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp);
-    let manifest;
-    try {
-        manifest = await cache.restoreCache([staging], `${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`, [`${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`]);
-    }
-    catch (err) {
-        opts.log(`verdict: manifest restore failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    if (!manifest || !fs.existsSync(staging)) {
-        opts.log(`verdict: no job manifest for scope ${scope} yet`);
-        return { lazy: false, paths: null, mode };
-    }
-    await opts.installSoldr();
-    const run = soldrRunner(opts.soldrPath);
-    const paths = await (0, verdict_cache_js_1.verdictPaths)(run, opts.workspace);
-    if (!paths) {
-        opts.log("verdict: this soldr has no verdict ledger; skipping");
-        return { lazy: false, paths: null, mode: "off" };
-    }
-    const prediction = await (0, verdict_cache_js_1.predict)(run, staging, opts.workspace);
-    (0, verdict_cache_js_1.resetSeen)(paths);
-    core.saveState("verdictPaths", JSON.stringify(paths));
-    if (!prediction)
-        return { lazy: false, paths, mode };
-    const restored = await (0, verdict_cache_js_1.restoreVerdicts)(prediction.keys, paths, (p, k) => cache.restoreCache(p, k));
-    const lazy = opts.mode === "auto" && opts.shimsEnabled && (0, verdict_cache_js_1.isLazy)(prediction, restored);
-    opts.log(`verdict: manifest ${manifest} predicts ${prediction.keys.length} check(s); ` +
-        `${restored.length} verdict(s) restored; ` +
-        `${prediction.ungated ? "job also builds; " : ""}${lazy ? "LAZY: skipping toolchain and build caches" : "full setup"}`);
-    core.saveState("verdictLazy", lazy ? "true" : "false");
-    return { lazy, paths, mode };
-}
-/** After a normal install: locate the store and start this job's log. */
-async function verdictAfterInstall(preflight, opts) {
-    // core.getState is empty until the post step, so the mode comes from preflight.
-    if (preflight.paths || preflight.mode === "off")
-        return;
-    const paths = await (0, verdict_cache_js_1.verdictPaths)(soldrRunner(opts.soldrPath), opts.workspace);
-    if (!paths) {
-        opts.log?.("verdict: soldr reported no verdict ledger; this job records nothing");
-        return;
-    }
-    (0, verdict_cache_js_1.resetSeen)(paths);
-    core.saveState("verdictPaths", JSON.stringify(paths));
-}
-/** Lazy tail: everything a later step needs from setup-soldr except caches. */
-async function finishLazySetup(opts) {
-    const { result } = opts;
-    core.exportVariable("SOLDR_BINARY", result.soldrPath);
-    core.saveState("setupSoldrPassthrough", "false");
-    if (result.shimsEnabled) {
-        await (0, ensure_shims_js_1.ensureShims)({
-            shimsDir: result.shimsDir,
-            soldrPath: result.soldrPath,
-            isWindows: process.platform === "win32",
-            log: (msg) => opts.logger.log(msg),
-        });
-    }
-    const verify = await (0, verify_soldr_js_1.verifySoldr)({
-        soldrPath: result.soldrPath,
-        buildCacheMode: result.buildCache.mode,
-        requireRustPlan: false,
-    });
-    core.setOutput("soldr-version", verify.soldrVersion);
-    core.setOutput("soldr_version", verify.soldrVersion);
-    core.setOutput("verdict-lazy", "true");
-    core.saveState("soldrRuntimeVersion", verify.soldrVersion);
-    opts.logger.log("setup-soldr: lazy verdict mode — every check this job ran last time already passed with these inputs; " +
-        "toolchain and build caches were not restored (soldr provisions on demand if a check misses).");
-}
-/** Post step: publish this run's verdicts and job manifest. */
-async function verdictPost(opts) {
-    const mode = core.getState("verdictMode");
-    const raw = core.getState("verdictPaths");
-    if (!raw || mode === "off" || mode === "")
-        return;
-    let paths;
-    try {
-        paths = JSON.parse(raw);
-    }
-    catch {
-        return;
-    }
-    if (!(0, save_policy_js_1.allowVerdictSave)(opts.log))
-        return;
-    const save = (p, k) => (0, save_policy_js_1.gatedVerdictSave)(p, k, opts.log);
-    const saved = await (0, verdict_cache_js_1.publishVerdicts)(paths, save, opts.log);
-    const key = (0, verdict_cache_js_1.manifestKey)((0, verdict_cache_js_1.manifestScope)(process.env), process.env["GITHUB_RUN_ID"] ?? "", process.env["GITHUB_RUN_ATTEMPT"] ?? "");
-    let manifestSaved = false;
-    try {
-        manifestSaved = await (0, verdict_cache_js_1.publishManifest)(paths, (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp), key, save);
-    }
-    catch (err) {
-        opts.log(`verdict: manifest not saved: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    opts.log(`verdict: published ${saved} verdict(s)${manifestSaved ? ` and manifest ${key}` : ""}`);
-    await verdictJanitor(opts.log);
-}
-/**
- * Keep the verdict family tiny and fresh: delete verdicts beyond the newest
- * MAX_VERDICT_ENTRIES and manifests superseded within their scope. Needs a
- * token with `actions: write`; best effort.
- */
-async function verdictJanitor(log) {
-    const [owner, repo] = (process.env["GITHUB_REPOSITORY"] ?? "").split("/");
-    const token = (process.env["GITHUB_TOKEN"] ?? "").trim() || (process.env["INPUT_TOKEN"] ?? "").trim();
-    if (!owner || !repo || !token)
-        return;
-    const octokit = github.getOctokit(token);
-    try {
-        const entries = [];
-        for (let page = 1; page <= 10; page += 1) {
-            const response = await octokit.rest.actions.getActionsCacheList({
-                owner,
-                repo,
-                key: "soldr-verdict-",
-                per_page: 100,
-                page,
-            });
-            const items = response.data.actions_caches ?? [];
-            for (const item of items) {
-                if (item.id != null && item.key) {
-                    entries.push({
-                        id: item.id,
-                        key: item.key,
-                        last_accessed_at: item.last_accessed_at ?? undefined,
-                        created_at: item.created_at ?? undefined,
-                    });
-                }
-            }
-            if (items.length < 100)
-                break;
-        }
-        const doomed = (0, verdict_cache_js_1.janitorPlan)(entries);
-        for (const entry of doomed) {
-            try {
-                await octokit.rest.actions.deleteActionsCacheById({ owner, repo, cache_id: entry.id });
-            }
-            catch {
-                // 404 (a sibling job deleted it) and 403 (no actions: write) are fine.
-            }
-        }
-        if (doomed.length > 0)
-            log(`verdict: janitor removed ${doomed.length} superseded entr(ies)`);
-    }
-    catch (err) {
-        log(`verdict: janitor skipped: ${err instanceof Error ? err.message : String(err)}`);
-    }
-}
-
-
-/***/ }),
-
-/***/ 272:
+/***/ 273:
 /***/ ((module) => {
 
 "use strict";
@@ -64076,7 +62390,7 @@ module.exports = require("node:process");
 
 /***/ }),
 
-/***/ 273:
+/***/ 274:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -64320,7 +62634,7 @@ function appendQueryParams(url, queryParams, sequenceParams, noOverwrite = false
 
 /***/ }),
 
-/***/ 274:
+/***/ 275:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -64357,7 +62671,7 @@ function decompressResponsePolicy() {
 
 /***/ }),
 
-/***/ 275:
+/***/ 276:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -64404,7 +62718,7 @@ function ndJsonPolicy() {
 
 /***/ }),
 
-/***/ 276:
+/***/ 277:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -64440,7 +62754,7 @@ exports.Agent = void 0;
 const net = __importStar(__nccwpck_require__(588));
 const http = __importStar(__nccwpck_require__(381));
 const https_1 = __nccwpck_require__(80);
-__exportStar(__nccwpck_require__(186), exports);
+__exportStar(__nccwpck_require__(185), exports);
 const INTERNAL = Symbol('AgentBaseInternalState');
 class Agent extends http.Agent {
     constructor(opts) {
@@ -64589,7 +62903,7 @@ exports.Agent = Agent;
 
 /***/ }),
 
-/***/ 277:
+/***/ 278:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -64632,7 +62946,7 @@ exports.mergeJsonOptions = mergeJsonOptions;
 
 /***/ }),
 
-/***/ 278:
+/***/ 279:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -64657,7 +62971,7 @@ __export(httpHeaders_exports, {
   createHttpHeaders: () => createHttpHeaders
 });
 module.exports = __toCommonJS(httpHeaders_exports);
-var import_ts_http_runtime = __nccwpck_require__(103);
+var import_ts_http_runtime = __nccwpck_require__(102);
 function createHttpHeaders(rawHeaders) {
   return (0, import_ts_http_runtime.createHttpHeaders)(rawHeaders);
 }
@@ -64667,7 +62981,7 @@ function createHttpHeaders(rawHeaders) {
 
 /***/ }),
 
-/***/ 279:
+/***/ 280:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -64842,7 +63156,7 @@ function targetArtifactDirectory(workspace, target) {
 
 /***/ }),
 
-/***/ 280:
+/***/ 281:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -64913,7 +63227,7 @@ exports.publishRustupToolCache = publishRustupToolCache;
 const crypto = __importStar(__nccwpck_require__(318));
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
-const tool_cache_store_js_1 = __nccwpck_require__(71);
+const tool_cache_store_js_1 = __nccwpck_require__(70);
 const toolchain_js_1 = __nccwpck_require__(375);
 const SHARED_DIRS = ["toolchains", "update-hashes"];
 function rustupStoreEntry(store, request) {
@@ -65005,7 +63319,7 @@ function publishRustupToolCache(input) {
 
 /***/ }),
 
-/***/ 281:
+/***/ 282:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -65014,718 +63328,9 @@ function publishRustupToolCache(input) {
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.LroEngine = void 0;
-var lroEngine_js_1 = __nccwpck_require__(203);
+var lroEngine_js_1 = __nccwpck_require__(202);
 Object.defineProperty(exports, "LroEngine", ({ enumerable: true, get: function () { return lroEngine_js_1.LroEngine; } }));
 //# sourceMappingURL=index.js.map
-
-/***/ }),
-
-/***/ 282:
-/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
-
-"use strict";
-
-// setup-soldr#98 PR3 — insights-mode renderer + GitHub annotation builder.
-// setup-soldr#98 PR4 — multi-step session aggregator + roll-up renderer.
-//
-// PR3 surface (insights):
-//   - `renderInsights(payload)` consumes the `diagnoses[]` array shipped by
-//     `soldr cache report --json` (schema defined in zackees/soldr#321) and
-//     produces a Markdown block (per-diagnosis <details> with severity emoji,
-//     headline, evidence tables, suggested_fix blockquote) plus a list of
-//     GitHub workflow-command annotations (::warning::/::notice:: with
-//     optional file= pins) ready to forward to core.warning / core.notice.
-//
-// PR4 surface (multi-step aggregation):
-//   - `collectArchivedSessionStats(archiveDir)` walks
-//     `<cache-dir>/logs/archive/<session-id>/last-session-stats.json`
-//     (the soldr#379 `--archive-logs` layout) and returns one parsed JSON
-//     object per session.
-//   - `aggregateSessions(statsFiles)` rolls every per-session payload up
-//     into a single `MultiSessionRollup` (totals + weighted hit rate +
-//     per-session breakdown).
-//   - `renderMultiSessionRollup(rollup)` emits a collapsed <details>
-//     block titled "Multi-step roll-up (N sessions)" with the aggregate
-//     scalars at the top and a per-session table beneath. Renders the
-//     empty string when sessionCount <= 1 so the existing single-session
-//     surface stays the single source of truth on jobs that only run one
-//     cargo command.
-//
-// All renderers are pure — no I/O, no @actions/* imports — so they stay
-// trivially unit-testable. The post-step wires their output into the
-// step-summary append + the @actions/core annotation surface.
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.renderInsights = renderInsights;
-exports.collectArchivedSessionStats = collectArchivedSessionStats;
-exports.sessionStatsFromCompileJournal = sessionStatsFromCompileJournal;
-exports.aggregateSessions = aggregateSessions;
-exports.renderMultiSessionRollup = renderMultiSessionRollup;
-exports.cookFlagsRequestRelease = cookFlagsRequestRelease;
-exports.detectCookReuseMismatch = detectCookReuseMismatch;
-exports.parseVerifyCompileCacheMode = parseVerifyCompileCacheMode;
-exports.verifyCompileCacheActivity = verifyCompileCacheActivity;
-exports.parseMinCompiles = parseMinCompiles;
-exports.decideBuildCacheSave = decideBuildCacheSave;
-exports.decideTargetCacheSave = decideTargetCacheSave;
-exports.planBuildCacheSaveKey = planBuildCacheSaveKey;
-const fs = __importStar(__nccwpck_require__(288));
-const path = __importStar(__nccwpck_require__(587));
-const cache_keys_js_1 = __nccwpck_require__(236);
-/** Markdown table cell escaping — keeps the table grid intact. */
-function cell(value) {
-    return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
-}
-/**
- * Severity → leading emoji. Maps "high" to a red circle (loudest signal in
- * a step summary), "medium" to yellow, "low" to green. Unknown severities
- * fall back to the medium glyph so the renderer never throws on a typo
- * from a future soldr release.
- */
-function severityEmoji(severity) {
-    switch ((severity ?? "").toLowerCase()) {
-        case "high":
-            return "🔴";
-        case "medium":
-            return "🟡";
-        case "low":
-            return "🟢";
-        default:
-            return "🟡";
-    }
-}
-/**
- * Severity → GitHub workflow-command verb. "high" gets `::warning::` so it
- * surfaces in the PR Files-Changed view; "medium"/"low" get `::notice::`
- * (less intrusive — annotation-tray only). Unknown severities default to
- * notice, the more conservative choice.
- */
-function severityCommand(severity) {
-    return (severity ?? "").toLowerCase() === "high" ? "warning" : "notice";
-}
-/** Human-readable ms → seconds when ≥ 1s, otherwise verbatim ms. */
-function fmtMs(ms) {
-    if (!Number.isFinite(ms) || ms < 0)
-        return `${ms} ms`;
-    if (ms >= 1000)
-        return `${(ms / 1000).toFixed(1)}s`;
-    return `${ms} ms`;
-}
-/**
- * Strip newlines from a string before splicing it into a GitHub workflow
- * command. The `::warning ::<msg>` syntax breaks if `<msg>` contains a
- * literal `\n` (the runner stops parsing at the line break). URL-encoded
- * `%0A` is the documented escape; the actions/core library uses the same
- * transform internally.
- */
-function escapeAnnotationMessage(msg) {
-    return msg.replace(/\r?\n/g, "%0A").replace(/\r/g, "%0D");
-}
-/**
- * Pull the first miss-reason entry that has a file path. Used to pin the
- * workflow annotation to a specific source file when one is available.
- * Falls back to undefined when no entry carries a file (e.g. all misses
- * are flag-driven).
- */
-function pickFile(evidence) {
-    const top = evidence?.miss_reasons_top;
-    if (!Array.isArray(top))
-        return undefined;
-    for (const entry of top) {
-        if (entry && typeof entry.file === "string" && entry.file.length > 0) {
-            return entry.file;
-        }
-    }
-    return undefined;
-}
-function renderMissReasonsTable(rows) {
-    if (rows.length === 0)
-        return [];
-    const out = [];
-    out.push("| Category | File/Flag | Misses |");
-    out.push("| --- | --- | --- |");
-    for (const row of rows) {
-        const category = typeof row.category === "string" ? row.category : "";
-        const fileOrFlag = typeof row.file === "string" && row.file.length > 0
-            ? row.file
-            : typeof row.flag === "string"
-                ? row.flag
-                : "";
-        const misses = typeof row.misses === "number" && Number.isFinite(row.misses)
-            ? String(row.misses)
-            : "";
-        out.push(`| ${cell(category)} | ${cell(fileOrFlag)} | ${misses} |`);
-    }
-    return out;
-}
-function renderSlowestMissesList(rows) {
-    if (rows.length === 0)
-        return [];
-    const out = ["", "**Slowest misses:**", ""];
-    for (const row of rows) {
-        const crateName = typeof row.crate === "string" ? row.crate : "(unknown)";
-        const ms = typeof row.ms === "number" ? row.ms : 0;
-        const reason = typeof row.miss_reason === "string" ? row.miss_reason : "";
-        const reasonText = reason ? ` — ${reason}` : "";
-        out.push(`- ${crateName}: ${fmtMs(ms)} (${ms} ms)${reasonText}`);
-    }
-    return out;
-}
-function renderOneDiagnosis(diag) {
-    const emoji = severityEmoji(diag.severity);
-    const headline = typeof diag.headline === "string" ? diag.headline : "(no headline)";
-    const lines = [];
-    lines.push("<details>");
-    lines.push(`<summary>${emoji} ${headline}</summary>`);
-    lines.push("");
-    const evidence = diag.evidence;
-    const missRows = Array.isArray(evidence?.miss_reasons_top)
-        ? evidence.miss_reasons_top
-        : [];
-    if (missRows.length > 0) {
-        lines.push("**Top miss reasons:**", "");
-        lines.push(...renderMissReasonsTable(missRows));
-    }
-    const slowest = Array.isArray(evidence?.slowest_misses)
-        ? evidence.slowest_misses
-        : [];
-    if (slowest.length > 0) {
-        lines.push(...renderSlowestMissesList(slowest));
-    }
-    if (evidence && typeof evidence.wasted_ms === "number" && Number.isFinite(evidence.wasted_ms)) {
-        lines.push("", `**Wasted compile time:** ${fmtMs(evidence.wasted_ms)}`);
-    }
-    if (typeof diag.suggested_fix === "string" && diag.suggested_fix.length > 0) {
-        lines.push("");
-        // Render the suggested fix as a Markdown blockquote so it stands
-        // out from the evidence body — the user's eye goes straight to the
-        // "what do I do about this" line.
-        lines.push(`> ${diag.suggested_fix}`);
-    }
-    lines.push("");
-    lines.push("</details>");
-    return lines;
-}
-function buildAnnotation(diag) {
-    const verb = severityCommand(diag.severity);
-    const file = pickFile(diag.evidence);
-    const headline = typeof diag.headline === "string" ? diag.headline : "(no headline)";
-    const message = escapeAnnotationMessage(headline);
-    if (file) {
-        return `::${verb} file=${file},line=1::${message}`;
-    }
-    return `::${verb}::${message}`;
-}
-/**
- * Render the insights surface from a parsed `soldr cache report --json`
- * payload. Tolerant of every optional field — a payload from an older
- * soldr (no `diagnoses` array) returns an empty result without throwing.
- */
-function renderInsights(payload) {
-    const raw = payload?.["diagnoses"];
-    if (!Array.isArray(raw) || raw.length === 0) {
-        return { markdown: "", annotations: [] };
-    }
-    const diagnoses = raw;
-    const markdownChunks = [];
-    const annotations = [];
-    for (const diag of diagnoses) {
-        markdownChunks.push(...renderOneDiagnosis(diag));
-        annotations.push(buildAnnotation(diag));
-    }
-    return {
-        markdown: markdownChunks.join("\n"),
-        annotations,
-    };
-}
-/** Number coercion that tolerates undefined / non-finite values. */
-function numField(stats, key) {
-    const value = stats[key];
-    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-function strField(stats, key) {
-    const value = stats[key];
-    return typeof value === "string" && value.length > 0 ? value : undefined;
-}
-/**
- * Walk `<archiveDir>/<session-id>/last-session-stats.json` and return one
- * parsed JSON object per session. Missing dir → empty array (most common
- * case — first run of a job, no archive present yet). Invalid JSON
- * entries are silently skipped so one corrupt file doesn't poison the
- * whole roll-up. Non-object payloads are also skipped.
- */
-function collectArchivedSessionStats(archiveDir, accept = () => true, journalFallback = false) {
-    if (!archiveDir)
-        return [];
-    let entries;
-    try {
-        const stat = fs.statSync(archiveDir);
-        if (!stat.isDirectory())
-            return [];
-        entries = fs.readdirSync(archiveDir, { withFileTypes: true });
-    }
-    catch {
-        return [];
-    }
-    const out = [];
-    for (const ent of entries) {
-        if (!ent.isDirectory())
-            continue;
-        const statsPath = path.join(archiveDir, ent.name, "last-session-stats.json");
-        let raw;
-        try {
-            raw = fs.readFileSync(statsPath, "utf8");
-        }
-        catch {
-            // setup-soldr#816: soldr files a build's history without
-            // `last-session-stats.json` when BuildSessionEnd returns no compile
-            // stats; its build-scoped compile journal tail is then the only record.
-            const journalPath = path.join(archiveDir, ent.name, "compile_journal.jsonl");
-            const fromJournal = journalFallback && accept(journalPath)
-                ? sessionStatsFromCompileJournal(journalPath, ent.name)
-                : null;
-            if (fromJournal)
-                out.push(fromJournal);
-            continue;
-        }
-        if (!accept(statsPath))
-            continue;
-        let parsed;
-        try {
-            parsed = JSON.parse(raw);
-        }
-        catch {
-            continue;
-        }
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-            continue;
-        const stats = parsed;
-        // Default the session_id to the on-disk dir name if the JSON itself
-        // didn't carry one — gives the per-session table something to render
-        // even when older soldr versions skipped writing the field.
-        if (typeof stats["session_id"] !== "string") {
-            stats["session_id"] = ent.name;
-        }
-        out.push(stats);
-    }
-    return out;
-}
-/**
- * Session stats derived from a zccache `compile_journal.jsonl` (one JSON
- * record per compiler invocation). `miss` and `link_miss` are the outcomes
- * that write a new cache entry, as zccache's own audit counts them; `hit`
- * and `link_hit` are hits. Malformed lines are skipped. Returns null when
- * the journal is missing or holds no records.
- */
-function sessionStatsFromCompileJournal(journalPath, sessionId) {
-    let raw;
-    try {
-        raw = fs.readFileSync(journalPath, "utf8");
-    }
-    catch {
-        return null;
-    }
-    let records = 0;
-    let hits = 0;
-    let misses = 0;
-    for (const line of raw.split(/\r?\n/)) {
-        if (line.trim() === "")
-            continue;
-        let record;
-        try {
-            record = JSON.parse(line);
-        }
-        catch {
-            continue;
-        }
-        if (!record || typeof record !== "object" || Array.isArray(record))
-            continue;
-        records += 1;
-        const outcome = record["outcome"];
-        if (outcome === "miss" || outcome === "link_miss")
-            misses += 1;
-        else if (outcome === "hit" || outcome === "link_hit")
-            hits += 1;
-    }
-    if (records === 0)
-        return null;
-    return { status: "ok", session_id: sessionId, hits, misses, compilations: records, source: "compile_journal" };
-}
-/**
- * Roll a list of per-session `last-session-stats.json` payloads up into
- * one aggregate. Entries with `status` != "ok" (e.g. "missing", "invalid")
- * are skipped — they carry no compilation counters worth summing.
- */
-function aggregateSessions(statsFiles) {
-    let totalHits = 0;
-    let totalMisses = 0;
-    let totalCompilations = 0;
-    let totalTimeSavedMs = 0;
-    let totalBytesRead = 0;
-    let totalBytesWritten = 0;
-    const sessions = [];
-    for (const raw of statsFiles) {
-        if (!raw || typeof raw !== "object")
-            continue;
-        const status = strField(raw, "status");
-        // Treat a missing `status` as "ok" so callers that hand us a bare
-        // last_session payload (no envelope status field) still aggregate.
-        if (status !== undefined && status !== "ok")
-            continue;
-        const hits = numField(raw, "hits") ?? 0;
-        const misses = numField(raw, "misses") ?? 0;
-        const compilations = numField(raw, "compilations") ?? hits + misses;
-        const timeSavedMs = numField(raw, "time_saved_ms") ?? 0;
-        const bytesRead = numField(raw, "bytes_read") ?? 0;
-        const bytesWritten = numField(raw, "bytes_written") ?? 0;
-        const hitRate = numField(raw, "hit_rate") ?? null;
-        const sessionId = strField(raw, "session_id") ?? `session-${sessions.length + 1}`;
-        totalHits += hits;
-        totalMisses += misses;
-        totalCompilations += compilations;
-        totalTimeSavedMs += timeSavedMs;
-        totalBytesRead += bytesRead;
-        totalBytesWritten += bytesWritten;
-        sessions.push({ sessionId, hits, misses, hitRate, timeSavedMs });
-    }
-    const overallHitRate = totalCompilations > 0 ? totalHits / totalCompilations : null;
-    return {
-        sessionCount: sessions.length,
-        totalHits,
-        totalMisses,
-        totalCompilations,
-        overallHitRate,
-        totalTimeSavedMs,
-        totalBytesRead,
-        totalBytesWritten,
-        sessions,
-    };
-}
-/** ms → "12.4s" / "850 ms" — matches the existing PR1 single-session table. */
-function fmtMsRollup(ms) {
-    if (!Number.isFinite(ms) || ms < 0)
-        return `${ms} ms`;
-    if (ms >= 1000)
-        return `${(ms / 1000).toFixed(1)}s`;
-    return `${ms} ms`;
-}
-/** bytes → "412.0 MB" etc — same scale as post.ts's fmtBytes. */
-function fmtBytesRollup(n) {
-    if (!Number.isFinite(n) || n < 0)
-        return `${n} B`;
-    if (n >= 1_073_741_824)
-        return `${(n / 1_073_741_824).toFixed(1)} GB`;
-    if (n >= 1_048_576)
-        return `${(n / 1_048_576).toFixed(1)} MB`;
-    if (n >= 1_024)
-        return `${(n / 1_024).toFixed(1)} KB`;
-    return `${n} B`;
-}
-/** Percentage formatter with the trailing "%". Null/undefined → "n/a". */
-function fmtPct(rate) {
-    if (rate === null || rate === undefined || !Number.isFinite(rate))
-        return "n/a";
-    return `${(rate * 100).toFixed(1)}%`;
-}
-/** Cell-escape pipes and newlines to keep the Markdown table grid intact. */
-function rollupCell(value) {
-    return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
-}
-/**
- * Render the multi-step roll-up as a Markdown `<details>` block titled
- * "Multi-step roll-up (N sessions)". Aggregate scalars table sits at the
- * top, per-session table below. Returns the empty string when the job
- * only saw one session (or none) — the existing single-session renderer
- * already covers that case and a roll-up would be redundant noise.
- */
-function renderMultiSessionRollup(rollup) {
-    if (rollup.sessionCount <= 1)
-        return "";
-    const lines = [];
-    lines.push("<details>");
-    lines.push(`<summary>Multi-step roll-up (${rollup.sessionCount} sessions)</summary>`);
-    lines.push("");
-    lines.push("| Metric | Value |");
-    lines.push("| --- | --- |");
-    lines.push(`| Sessions | ${rollup.sessionCount} |`);
-    lines.push(`| Total compilations | ${rollup.totalCompilations} |`);
-    lines.push(`| Total hits | ${rollup.totalHits} |`);
-    lines.push(`| Total misses | ${rollup.totalMisses} |`);
-    lines.push(`| Overall hit rate | ${fmtPct(rollup.overallHitRate)} |`);
-    if (rollup.totalTimeSavedMs > 0) {
-        lines.push(`| Time saved (est.) | ${fmtMsRollup(rollup.totalTimeSavedMs)} |`);
-    }
-    if (rollup.totalBytesRead > 0) {
-        lines.push(`| Bytes read | ${fmtBytesRollup(rollup.totalBytesRead)} |`);
-    }
-    if (rollup.totalBytesWritten > 0) {
-        lines.push(`| Bytes written | ${fmtBytesRollup(rollup.totalBytesWritten)} |`);
-    }
-    lines.push("");
-    lines.push("| Session | Hits | Misses | Hit rate | Time saved |");
-    lines.push("| --- | --- | --- | --- | --- |");
-    for (const row of rollup.sessions) {
-        lines.push(`| ${rollupCell(row.sessionId)} | ${row.hits} | ${row.misses} | ${fmtPct(row.hitRate)} | ${fmtMsRollup(row.timeSavedMs)} |`);
-    }
-    lines.push("");
-    lines.push("</details>");
-    return lines.join("\n");
-}
-/** True when the cook flag string requests a non-dev (release-ish) profile. */
-function cookFlagsRequestRelease(flags) {
-    const tokens = flags.trim().split(/\s+/).filter((t) => t.length > 0);
-    if (tokens.includes("--release"))
-        return true;
-    const i = tokens.indexOf("--profile");
-    if (i >= 0) {
-        const profile = tokens[i + 1];
-        if (profile && profile !== "dev" && profile !== "test")
-            return true;
-    }
-    return false;
-}
-/**
- * Detect the "warm/ran cook, zero downstream reuse" fingerprint: cook
- * supplied dependency artifacts this run, yet the compile-cache session
- * recorded misses with zero hits. That means none of the cooked artifacts
- * matched what the job actually compiled — almost always a profile,
- * toolchain, or emit-kind mismatch between cook and the job's cargo step.
- *
- * Pure + tolerant: missing counters (null) yield no signal rather than a
- * false positive, so a job whose stats couldn't be read stays quiet. Only
- * the unambiguous `hits === 0 && misses > 0` case fires, to keep CI quiet.
- */
-function detectCookReuseMismatch(input) {
-    if (!input.cookEnabled || !input.cookProducedDeps) {
-        return { mismatch: false, message: "" };
-    }
-    const { hits, misses } = input;
-    if (hits === null || misses === null)
-        return { mismatch: false, message: "" };
-    if (!(hits === 0 && misses > 0))
-        return { mismatch: false, message: "" };
-    const lead = `soldr cook prebuilt dependencies, but this job's compile cache recorded ` +
-        `${misses} miss(es) and 0 hit(s) — none of the cooked artifacts were reused.`;
-    let cause;
-    if (cookFlagsRequestRelease(input.cookFlags)) {
-        cause =
-            ` cook ran with prebuild-deps-flags='${input.cookFlags.trim()}' (release profile), but ` +
-                `cargo check/clippy/doc/test compile in the dev (debug) profile, which is a different ` +
-                `cache key. Set prebuild-deps-flags: "" to cook in the debug profile so this job reuses ` +
-                `it, or prebuild-deps: none if the job compiles under a different toolchain (build-cache ` +
-                `still carries that work across runs).`;
-    }
-    else {
-        cause =
-            ` This usually means the job compiled under a different rust toolchain or profile than ` +
-                `setup-soldr's cook (for example a nightly dylint/driver pass). cook cannot warm a ` +
-                `different-toolchain compile; rely on the build-cache layer there, or set ` +
-                `prebuild-deps: none to skip the unused cook.`;
-    }
-    return { mismatch: true, message: lead + cause, annotationLevel: "notice" };
-}
-/** Parse the `verify-compile-cache` input into a mode. */
-function parseVerifyCompileCacheMode(value) {
-    const v = value.trim().toLowerCase();
-    if (v === "error" || v === "fail" || v === "true" || v === "1" || v === "yes" || v === "on") {
-        return "error";
-    }
-    if (v === "warn" || v === "warning")
-        return "warn";
-    return "off";
-}
-/**
- * Verify the compile cache observed cacheable work. Pure: all I/O is hoisted
- * into the `input` snapshot so this is unit-testable. Returns `skipped` for
- * every legitimate bypass (mode off, passthrough stub, no build-cache tier,
- * unreadable report, or null counters) so the guard never fails a job that
- * wasn't supposed to compile.
- */
-function verifyCompileCacheActivity(input) {
-    if (input.mode === "off")
-        return { status: "skipped", fail: false, message: "" };
-    if (!input.enabled) {
-        return {
-            status: "skipped",
-            fail: false,
-            message: "verify-compile-cache: skipped (enable:false passthrough — no soldr to measure).",
-        };
-    }
-    if (!input.buildCacheEnabled && !input.remoteTiers) {
-        return {
-            status: "skipped",
-            fail: false,
-            message: "verify-compile-cache: skipped (build-cache disabled — compile caching opted out).",
-        };
-    }
-    if (input.reportStatus !== "ok") {
-        return {
-            status: "skipped",
-            fail: false,
-            message: `verify-compile-cache: skipped (compile-cache report status '${input.reportStatus}' ` +
-                `— stats unavailable, nothing to verify).`,
-        };
-    }
-    if (input.hits === null || input.misses === null) {
-        return {
-            status: "skipped",
-            fail: false,
-            message: "verify-compile-cache: skipped (hit/miss counters unavailable).",
-        };
-    }
-    if (input.hits + input.misses > 0) {
-        return { status: "ok", fail: false, message: "" };
-    }
-    // hits + misses == 0 while compile caching was expected → bypass / invalid.
-    const checks = [];
-    const rw = input.env.rustcWrapper?.trim();
-    checks.push(rw
-        ? `RUSTC_WRAPPER=${rw}`
-        : "RUSTC_WRAPPER is unset (cargo never routed compiles through the cache wrapper)");
-    checks.push(input.env.soldrCacheDir?.trim()
-        ? `SOLDR_CACHE_DIR=${input.env.soldrCacheDir.trim()}`
-        : "SOLDR_CACHE_DIR is unset");
-    checks.push(input.env.zccacheCacheDir?.trim()
-        ? `ZCCACHE_CACHE_DIR=${input.env.zccacheCacheDir.trim()}`
-        : "ZCCACHE_CACHE_DIR is unset");
-    if (input.env.shimsDir?.trim())
-        checks.push(`shims dir: ${input.env.shimsDir.trim()}`);
-    checks.push(input.env.statsPath?.trim()
-        ? `stats file: ${input.env.statsPath.trim()}`
-        : "no per-session stats file was discovered");
-    const message = "verify-compile-cache: compile cache recorded 0 hits and 0 misses, but compile caching " +
-        "was expected this run — the build was NOT routed through zccache (bypassed) or the " +
-        "measurement is invalid. This is treated as a failed cache measurement, not warm-cache " +
-        "evidence. Likely cause — inspect: " +
-        checks.join("; ") +
-        ". If this job intentionally compiles nothing (or runs under enable:false / build-cache:false), " +
-        "set verify-compile-cache: off or leave it unset.";
-    return { status: "invalid-measurement", fail: input.mode === "error", message };
-}
-/** Parse `build-cache-save-min-compiles` (default 1; empty → 1; clamped ≥ 0). */
-function parseMinCompiles(value) {
-    const trimmed = value.trim();
-    if (trimmed === "")
-        return 1;
-    const n = Number.parseInt(trimmed, 10);
-    if (!Number.isFinite(n) || n < 0)
-        return 1;
-    return n;
-}
-/**
- * Decide whether to skip a layered cache save based on the useful compile
- * delta. Pure. Skips only when: the gate is enabled (minCompiles > 0), a cache
- * was restored (so skipping doesn't lose a cold seed), the compile count is
- * known, and it is below the threshold. `gateName` controls the input name
- * surfaced in the reason text so the log line matches the action.yml input
- * the consumer would adjust.
- */
-function decideCacheSaveGate(input, gateName) {
-    if (input.minCompiles <= 0)
-        return { skip: false, reason: "" };
-    // A run whose Dylint output came from cache did little compilation, so its
-    // store is thin when nothing was restored (the cold-seed exemption below
-    // would otherwise upload it). Skip; a run that misses the output cache
-    // compiles for real and seeds the layer. When this layer WAS restored, the
-    // store is the restored entry plus this run's compiles -- a superset, not
-    // thin -- so the normal min-compiles gate decides (FastLED/fbuild run
-    // 44501733207: 242 new compiles were dropped every run, so the misses
-    // never stopped recurring).
-    if (input.dylintOutputRestored && !input.restored) {
-        return {
-            skip: true,
-            reason: `dylint-output-cache was restored, so this run's store is thin (${input.newCompiles ?? "unknown"} new compile(s)); a thin save would evict the real entry`,
-        };
-    }
-    if (!input.restored)
-        return { skip: false, reason: "" };
-    if (input.newCompiles === null)
-        return { skip: false, reason: "" };
-    if (input.newCompiles < input.minCompiles) {
-        return {
-            skip: true,
-            reason: `${input.newCompiles} new compile(s) < ${gateName}=${input.minCompiles}`,
-        };
-    }
-    return { skip: false, reason: "" };
-}
-/**
- * Decide whether to skip the build-cache (zccache state) save. See
- * `decideCacheSaveGate`; this is the build-cache-named wrapper.
- */
-function decideBuildCacheSave(input) {
-    return decideCacheSaveGate(input, "build-cache-save-min-compiles");
-}
-/**
- * Decide whether to skip the target-cache (Rust target/ artifact) save. Same
- * delta-gate semantics as the build-cache, with the target-cache input name in
- * the reason text. (#255)
- */
-function decideTargetCacheSave(input) {
-    return decideCacheSaveGate(input, "target-cache-save-min-compiles");
-}
-/**
- * Pick the key a build-cache save writes, or why it skips (setup-soldr#682).
- * Runs after `decideBuildCacheSave`, so the #681 thin-store rule has already
- * refused a cold seed; this only decides where a warm store goes.
- *
- * A cold or donor (fallback) restore saves the bare exact key, as before. A
- * warm restore -- the exact key or one of its generations -- used to be an
- * `exact-hit-skip`, which froze the first writer's store; it now saves a new
- * generation when the session compiled at least `max(1, minCompiles)` units.
- * Zero compiles, or an unknown count, means the restored store already holds
- * everything, so re-uploading it would only duplicate the entry.
- */
-function planBuildCacheSaveKey(input) {
-    if (!(0, cache_keys_js_1.isWarmBuildCacheMatch)(input.matchedKey, input.exactKey)) {
-        return { key: input.exactKey, generation: false };
-    }
-    const threshold = Math.max(1, input.minCompiles);
-    if (input.newCompiles === null) {
-        return { skip: `warm hit on ${input.matchedKey}; new-compile count unknown` };
-    }
-    if (input.newCompiles < threshold) {
-        return { skip: `warm hit on ${input.matchedKey}; ${input.newCompiles} new compile(s) < ${threshold}` };
-    }
-    const key = (0, cache_keys_js_1.buildCacheGenerationKey)(input.exactKey, input.runId, input.runAttempt);
-    if (key === null) {
-        return { skip: `warm hit on ${input.matchedKey}; no GITHUB_RUN_ID to name a new generation` };
-    }
-    return { key, generation: true };
-}
-
 
 /***/ }),
 
@@ -65876,7 +63481,7 @@ __export(pipeline_exports, {
   createEmptyPipeline: () => createEmptyPipeline
 });
 module.exports = __toCommonJS(pipeline_exports);
-var import_ts_http_runtime = __nccwpck_require__(103);
+var import_ts_http_runtime = __nccwpck_require__(102);
 function createEmptyPipeline() {
   return (0, import_ts_http_runtime.createEmptyPipeline)();
 }
@@ -65925,7 +63530,7 @@ __export(logger_exports, {
   setLogLevel: () => setLogLevel
 });
 module.exports = __toCommonJS(logger_exports);
-var import_debug = __toESM(__nccwpck_require__(541));
+var import_debug = __toESM(__nccwpck_require__(540));
 const TYPESPEC_RUNTIME_LOG_LEVELS = ["verbose", "info", "warning", "error"];
 const levelMap = {
   verbose: 400,
@@ -66412,9 +64017,9 @@ module.exports = {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BinaryWriter = exports.binaryWriteOptions = void 0;
-const pb_long_1 = __nccwpck_require__(135);
-const goog_varint_1 = __nccwpck_require__(230);
-const assert_1 = __nccwpck_require__(560);
+const pb_long_1 = __nccwpck_require__(134);
+const goog_varint_1 = __nccwpck_require__(232);
+const assert_1 = __nccwpck_require__(559);
 const defaultsWrite = {
     writeUnknownFields: true,
     writerFactory: () => new BinaryWriter(),
@@ -66690,7 +64295,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AvroReadableFromStream = void 0;
 const AvroReadable_js_1 = __nccwpck_require__(443);
 const abort_controller_1 = __nccwpck_require__(572);
-const buffer_1 = __nccwpck_require__(137);
+const buffer_1 = __nccwpck_require__(136);
 const ABORT_ERROR = new abort_controller_1.AbortError("Reading from the avro stream was aborted.");
 class AvroReadableFromStream extends AvroReadable_js_1.AvroReadable {
     _position;
@@ -66829,7 +64434,7 @@ exports.formatLogLine = formatLogLine;
 exports.isTimestampsEnabled = isTimestampsEnabled;
 exports.getTimestampFormat = getTimestampFormat;
 exports.streamExec = streamExec;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const fs = __importStar(__nccwpck_require__(288));
 function makeFileLogger(env) {
     const logPath = (env["SETUP_SOLDR_LOG"] ?? "").trim();
@@ -67001,7 +64606,7 @@ function getTimestampFormat(env) {
  * modules that don't need @actions/exec).
  */
 async function streamExec(command, args, opts = {}) {
-    const { ToolRunner } = await Promise.resolve(/* import() */).then(__nccwpck_require__.t.bind(__nccwpck_require__, 144, 23));
+    const { ToolRunner } = await Promise.resolve(/* import() */).then(__nccwpck_require__.t.bind(__nccwpck_require__, 143, 23));
     const env = process.env;
     const colorEnv = colorForceEnvironment(env);
     const userEnv = opts.env ?? undefined;
@@ -67050,7 +64655,7 @@ async function streamExec(command, args, opts = {}) {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getCachedDefaultHttpClient = getCachedDefaultHttpClient;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 let _defaultHttpClient;
 function getCachedDefaultHttpClient() {
     if (!_defaultHttpClient) {
@@ -67155,7 +64760,7 @@ __export(userAgent_exports, {
 });
 module.exports = __toCommonJS(userAgent_exports);
 var import_userAgentPlatform = __nccwpck_require__(491);
-var import_constants = __nccwpck_require__(54);
+var import_constants = __nccwpck_require__(53);
 function getUserAgentString(telemetryInfo) {
   const parts = [];
   for (const [key, value] of telemetryInfo) {
@@ -67200,8 +64805,8 @@ module.exports = require("stream/web");
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getBodyAsText = getBodyAsText;
 exports.utf8ByteLength = utf8ByteLength;
-const utils_js_1 = __nccwpck_require__(229);
-const constants_js_1 = __nccwpck_require__(170);
+const utils_js_1 = __nccwpck_require__(231);
+const constants_js_1 = __nccwpck_require__(169);
 async function getBodyAsText(batchResponse) {
     let buffer = Buffer.alloc(constants_js_1.BATCH_MAX_PAYLOAD_IN_BYTES);
     const responseLength = await (0, utils_js_1.streamToBuffer2)(batchResponse.readableStreamBody, buffer);
@@ -67358,9 +64963,9 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.retryHttpClientResponse = exports.retryTypedResponse = exports.retry = exports.isRetryableStatusCode = exports.isServerErrorStatusCode = exports.isSuccessStatusCode = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const http_client_1 = __nccwpck_require__(329);
-const constants_1 = __nccwpck_require__(51);
+const constants_1 = __nccwpck_require__(50);
 function isSuccessStatusCode(statusCode) {
     if (!statusCode) {
         return false;
@@ -67529,13 +65134,13 @@ exports.restoreMiniCache = restoreMiniCache;
 exports.saveMiniCache = saveMiniCache;
 exports.isEligibleForMiniCache = isEligibleForMiniCache;
 const fs = __importStar(__nccwpck_require__(288));
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
-const cache = __importStar(__nccwpck_require__(243));
-const forge_node_cache_js_1 = __nccwpck_require__(224);
-const cache_compress_js_1 = __nccwpck_require__(47);
-const save_policy_js_1 = __nccwpck_require__(181);
-const ensure_soldr_js_1 = __nccwpck_require__(256);
+const cache = __importStar(__nccwpck_require__(245));
+const forge_node_cache_js_1 = __nccwpck_require__(225);
+const cache_compress_js_1 = __nccwpck_require__(46);
+const save_policy_js_1 = __nccwpck_require__(180);
+const ensure_soldr_js_1 = __nccwpck_require__(258);
 // Schema segment `v2` (still inside the `soldr-mini-` eviction namespace):
 // v1 entries were archived by setup-soldr <= v0.9.64, whose bundled-payload
 // allowlist dropped `soldr-clang-shim` from the soldr release archive.
@@ -67772,8 +65377,8 @@ function isEligibleForMiniCache(opts) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageSharedKeyCredential = void 0;
 const node_crypto_1 = __nccwpck_require__(318);
-const StorageSharedKeyCredentialPolicy_js_1 = __nccwpck_require__(145);
-const Credential_js_1 = __nccwpck_require__(111);
+const StorageSharedKeyCredentialPolicy_js_1 = __nccwpck_require__(144);
+const Credential_js_1 = __nccwpck_require__(110);
 /**
  * ONLY AVAILABLE IN NODE.JS RUNTIME.
  *
@@ -67867,7 +65472,7 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getDownloadOptions = exports.getUploadOptions = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 /**
  * Returns a copy of the upload options with defaults filled in.
  *
@@ -68329,7 +65934,7 @@ __export(index_exports, {
   Octokit: () => Octokit
 });
 module.exports = __toCommonJS(index_exports);
-var import_universal_user_agent = __nccwpck_require__(96);
+var import_universal_user_agent = __nccwpck_require__(95);
 var import_before_after_hook = __nccwpck_require__(457);
 var import_request = __nccwpck_require__(76);
 var import_graphql = __nccwpck_require__(618);
@@ -68540,7 +66145,7 @@ __export(multipart_exports, {
 });
 module.exports = __toCommonJS(multipart_exports);
 var import_restError = __nccwpck_require__(510);
-var import_httpHeaders = __nccwpck_require__(561);
+var import_httpHeaders = __nccwpck_require__(560);
 var import_bytesEncoding = __nccwpck_require__(332);
 var import_typeGuards = __nccwpck_require__(574);
 function getHeaderValue(descriptor, headerName) {
@@ -69296,27 +66901,27 @@ module.exports = decodeText
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BaseRequestPolicy = exports.getCachedDefaultHttpClient = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 tslib_1.__exportStar(__nccwpck_require__(417), exports);
 var cache_js_1 = __nccwpck_require__(294);
 Object.defineProperty(exports, "getCachedDefaultHttpClient", ({ enumerable: true, get: function () { return cache_js_1.getCachedDefaultHttpClient; } }));
-tslib_1.__exportStar(__nccwpck_require__(94), exports);
-tslib_1.__exportStar(__nccwpck_require__(178), exports);
+tslib_1.__exportStar(__nccwpck_require__(93), exports);
+tslib_1.__exportStar(__nccwpck_require__(177), exports);
 tslib_1.__exportStar(__nccwpck_require__(455), exports);
-tslib_1.__exportStar(__nccwpck_require__(111), exports);
+tslib_1.__exportStar(__nccwpck_require__(110), exports);
 tslib_1.__exportStar(__nccwpck_require__(304), exports);
 tslib_1.__exportStar(__nccwpck_require__(377), exports);
-var RequestPolicy_js_1 = __nccwpck_require__(52);
+var RequestPolicy_js_1 = __nccwpck_require__(51);
 Object.defineProperty(exports, "BaseRequestPolicy", ({ enumerable: true, get: function () { return RequestPolicy_js_1.BaseRequestPolicy; } }));
-tslib_1.__exportStar(__nccwpck_require__(108), exports);
+tslib_1.__exportStar(__nccwpck_require__(107), exports);
 tslib_1.__exportStar(__nccwpck_require__(354), exports);
-tslib_1.__exportStar(__nccwpck_require__(233), exports);
-tslib_1.__exportStar(__nccwpck_require__(535), exports);
-tslib_1.__exportStar(__nccwpck_require__(191), exports);
-tslib_1.__exportStar(__nccwpck_require__(145), exports);
-tslib_1.__exportStar(__nccwpck_require__(88), exports);
+tslib_1.__exportStar(__nccwpck_require__(235), exports);
+tslib_1.__exportStar(__nccwpck_require__(534), exports);
+tslib_1.__exportStar(__nccwpck_require__(190), exports);
+tslib_1.__exportStar(__nccwpck_require__(144), exports);
+tslib_1.__exportStar(__nccwpck_require__(87), exports);
 tslib_1.__exportStar(__nccwpck_require__(490), exports);
-tslib_1.__exportStar(__nccwpck_require__(193), exports);
+tslib_1.__exportStar(__nccwpck_require__(192), exports);
 //# sourceMappingURL=index.js.map
 
 /***/ }),
@@ -69334,10 +66939,10 @@ tslib_1.__exportStar(__nccwpck_require__(193), exports);
  * Changes may cause incorrect behavior and will be lost if the code is regenerated.
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-const tslib_1 = __nccwpck_require__(246);
-tslib_1.__exportStar(__nccwpck_require__(264), exports);
-tslib_1.__exportStar(__nccwpck_require__(250), exports);
-tslib_1.__exportStar(__nccwpck_require__(53), exports);
+const tslib_1 = __nccwpck_require__(248);
+tslib_1.__exportStar(__nccwpck_require__(266), exports);
+tslib_1.__exportStar(__nccwpck_require__(252), exports);
+tslib_1.__exportStar(__nccwpck_require__(52), exports);
 tslib_1.__exportStar(__nccwpck_require__(326), exports);
 tslib_1.__exportStar(__nccwpck_require__(29), exports);
 tslib_1.__exportStar(__nccwpck_require__(408), exports);
@@ -69375,12 +66980,12 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getOctokitOptions = exports.GitHub = exports.defaults = exports.context = void 0;
-const Context = __importStar(__nccwpck_require__(245));
+const Context = __importStar(__nccwpck_require__(247));
 const Utils = __importStar(__nccwpck_require__(330));
 // octokit + plugins
 const core_1 = __nccwpck_require__(311);
-const plugin_rest_endpoint_methods_1 = __nccwpck_require__(536);
-const plugin_paginate_rest_1 = __nccwpck_require__(529);
+const plugin_rest_endpoint_methods_1 = __nccwpck_require__(535);
+const plugin_paginate_rest_1 = __nccwpck_require__(528);
 exports.context = new Context.Context();
 const baseUrl = Utils.getApiBaseUrl();
 exports.defaults = {
@@ -69712,13 +67317,13 @@ var import_pipeline = __nccwpck_require__(284);
 var import_redirectPolicy = __nccwpck_require__(392);
 var import_userAgentPolicy = __nccwpck_require__(445);
 var import_multipartPolicy = __nccwpck_require__(315);
-var import_decompressResponsePolicy = __nccwpck_require__(274);
-var import_defaultRetryPolicy = __nccwpck_require__(61);
+var import_decompressResponsePolicy = __nccwpck_require__(275);
+var import_defaultRetryPolicy = __nccwpck_require__(60);
 var import_formDataPolicy = __nccwpck_require__(312);
 var import_core_util = __nccwpck_require__(17);
-var import_proxyPolicy = __nccwpck_require__(548);
-var import_setClientRequestIdPolicy = __nccwpck_require__(172);
-var import_agentPolicy = __nccwpck_require__(265);
+var import_proxyPolicy = __nccwpck_require__(547);
+var import_setClientRequestIdPolicy = __nccwpck_require__(171);
+var import_agentPolicy = __nccwpck_require__(267);
 var import_tlsPolicy = __nccwpck_require__(433);
 var import_tracingPolicy = __nccwpck_require__(388);
 var import_wrapAbortSignalLikePolicy = __nccwpck_require__(300);
@@ -69769,10 +67374,10 @@ function createPipelineFromOptions(options) {
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.PageBlobImpl = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreClient = tslib_1.__importStar(__nccwpck_require__(505));
 const Mappers = tslib_1.__importStar(__nccwpck_require__(205));
-const Parameters = tslib_1.__importStar(__nccwpck_require__(73));
+const Parameters = tslib_1.__importStar(__nccwpck_require__(72));
 /** Class containing PageBlob operations. */
 class PageBlobImpl {
     client;
@@ -70231,7 +67836,7 @@ const copyIncrementalOperationSpec = {
 "use strict";
 
 
-const { kConstruct } = __nccwpck_require__(179)
+const { kConstruct } = __nccwpck_require__(178)
 const { Cache } = __nccwpck_require__(15)
 const { webidl } = __nccwpck_require__(525)
 const { kEnumerableProperty } = __nccwpck_require__(79)
@@ -70386,8 +67991,8 @@ module.exports = {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.createClientPipeline = createClientPipeline;
-const deserializationPolicy_js_1 = __nccwpck_require__(100);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const deserializationPolicy_js_1 = __nccwpck_require__(99);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const serializationPolicy_js_1 = __nccwpck_require__(565);
 /**
  * Creates a new Pipeline for use with a Service Client.
@@ -70457,7 +68062,7 @@ const http = __importStar(__nccwpck_require__(381));
 const https = __importStar(__nccwpck_require__(80));
 const pm = __importStar(__nccwpck_require__(357));
 const tunnel = __importStar(__nccwpck_require__(600));
-const undici_1 = __nccwpck_require__(188);
+const undici_1 = __nccwpck_require__(187);
 var HttpCodes;
 (function (HttpCodes) {
     HttpCodes[HttpCodes["OK"] = 200] = "OK";
@@ -71112,7 +68717,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getApiBaseUrl = exports.getProxyFetch = exports.getProxyAgentDispatcher = exports.getProxyAgent = exports.getAuthString = void 0;
 const httpClient = __importStar(__nccwpck_require__(329));
-const undici_1 = __nccwpck_require__(188);
+const undici_1 = __nccwpck_require__(187);
 function getAuthString(token, options) {
     if (!token && !options.auth) {
         throw new Error('Parameter token or opts.auth is required');
@@ -71201,7 +68806,7 @@ __export(internal_exports, {
   userAgentPolicyName: () => import_userAgentPolicy.userAgentPolicyName
 });
 module.exports = __toCommonJS(internal_exports);
-var import_agentPolicy = __nccwpck_require__(537);
+var import_agentPolicy = __nccwpck_require__(536);
 var import_decompressResponsePolicy = __nccwpck_require__(409);
 var import_defaultRetryPolicy = __nccwpck_require__(374);
 var import_exponentialRetryPolicy = __nccwpck_require__(603);
@@ -71209,11 +68814,11 @@ var import_retryPolicy = __nccwpck_require__(19);
 var import_systemErrorRetryPolicy = __nccwpck_require__(31);
 var import_throttlingRetryPolicy = __nccwpck_require__(601);
 var import_formDataPolicy = __nccwpck_require__(391);
-var import_logPolicy = __nccwpck_require__(119);
-var import_multipartPolicy = __nccwpck_require__(194);
+var import_logPolicy = __nccwpck_require__(118);
+var import_multipartPolicy = __nccwpck_require__(193);
 var import_proxyPolicy = __nccwpck_require__(42);
 var import_redirectPolicy = __nccwpck_require__(363);
-var import_tlsPolicy = __nccwpck_require__(251);
+var import_tlsPolicy = __nccwpck_require__(253);
 var import_userAgentPolicy = __nccwpck_require__(414);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
@@ -71297,13 +68902,13 @@ function parseString (str) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.generateAccountSASQueryParameters = generateAccountSASQueryParameters;
 exports.generateAccountSASQueryParametersInternal = generateAccountSASQueryParametersInternal;
-const AccountSASPermissions_js_1 = __nccwpck_require__(64);
+const AccountSASPermissions_js_1 = __nccwpck_require__(63);
 const AccountSASResourceTypes_js_1 = __nccwpck_require__(3);
 const AccountSASServices_js_1 = __nccwpck_require__(434);
 const SasIPRange_js_1 = __nccwpck_require__(413);
 const SASQueryParameters_js_1 = __nccwpck_require__(606);
-const constants_js_1 = __nccwpck_require__(170);
-const utils_common_js_1 = __nccwpck_require__(177);
+const constants_js_1 = __nccwpck_require__(169);
+const utils_common_js_1 = __nccwpck_require__(176);
 /**
  * ONLY AVAILABLE IN NODE.JS RUNTIME.
  *
@@ -71697,7 +69302,7 @@ exports.tryDelegateToSoldrDoctorSharedTargetWarning = tryDelegateToSoldrDoctorSh
 exports.detectSharedTargetWarning = detectSharedTargetWarning;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const log_utils_js_1 = __nccwpck_require__(293);
 const soldr_toolchain_client_js_1 = __nccwpck_require__(511);
 const WARNING_MESSAGE = "setup-soldr detected a pre-populated shared target directory; a " +
@@ -71914,8 +69519,8 @@ __export(userAgent_exports, {
   getUserAgentValue: () => getUserAgentValue
 });
 module.exports = __toCommonJS(userAgent_exports);
-var import_userAgentPlatform = __nccwpck_require__(134);
-var import_constants = __nccwpck_require__(184);
+var import_userAgentPlatform = __nccwpck_require__(133);
+var import_constants = __nccwpck_require__(183);
 function getUserAgentString(telemetryInfo) {
   const parts = [];
   for (const [key, value] of telemetryInfo) {
@@ -72052,7 +69657,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.findInPath = exports.which = exports.mkdirP = exports.rmRF = exports.mv = exports.cp = void 0;
 const assert_1 = __nccwpck_require__(607);
 const path = __importStar(__nccwpck_require__(287));
-const ioUtil = __importStar(__nccwpck_require__(258));
+const ioUtil = __importStar(__nccwpck_require__(260));
 /**
  * Copies a file or folder.
  * Based off of shelljs - https://github.com/shelljs/shelljs/blob/9237f66c52e5daa40458f94f9565e18e8132f5a6/src/cp.js
@@ -72328,7 +69933,7 @@ function copyFile(srcFile, destFile, force) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.maskSecretUrls = exports.maskSigUrl = void 0;
-const core_1 = __nccwpck_require__(531);
+const core_1 = __nccwpck_require__(530);
 /**
  * Masks the `sig` parameter in a URL and sets it as a secret.
  *
@@ -72416,11 +70021,11 @@ exports.maskSecretUrls = maskSecretUrls;
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageClient = void 0;
-const tslib_1 = __nccwpck_require__(246);
-tslib_1.__exportStar(__nccwpck_require__(547), exports);
+const tslib_1 = __nccwpck_require__(248);
+tslib_1.__exportStar(__nccwpck_require__(546), exports);
 var storageClient_js_1 = __nccwpck_require__(513);
 Object.defineProperty(exports, "StorageClient", ({ enumerable: true, get: function () { return storageClient_js_1.StorageClient; } }));
-tslib_1.__exportStar(__nccwpck_require__(190), exports);
+tslib_1.__exportStar(__nccwpck_require__(189), exports);
 //# sourceMappingURL=index.js.map
 
 /***/ }),
@@ -72517,7 +70122,7 @@ const channels = {}
 let extractBody
 
 try {
-  const diagnosticsChannel = __nccwpck_require__(164)
+  const diagnosticsChannel = __nccwpck_require__(163)
   channels.create = diagnosticsChannel.channel('undici:request:create')
   channels.bodySent = diagnosticsChannel.channel('undici:request:bodySent')
   channels.headers = diagnosticsChannel.channel('undici:request:headers')
@@ -73295,8 +70900,8 @@ function stringifyComplexTable (prefix, indent, key, value) {
 const { webidl } = __nccwpck_require__(525)
 const { DOMException } = __nccwpck_require__(33)
 const { URLSerializer } = __nccwpck_require__(28)
-const { getGlobalOrigin } = __nccwpck_require__(162)
-const { staticPropertyDescriptors, states, opcodes, emptyBuffer } = __nccwpck_require__(539)
+const { getGlobalOrigin } = __nccwpck_require__(161)
+const { staticPropertyDescriptors, states, opcodes, emptyBuffer } = __nccwpck_require__(538)
 const {
   kWebSocketURL,
   kReadyState,
@@ -73305,14 +70910,14 @@ const {
   kResponse,
   kSentClose,
   kByteParser
-} = __nccwpck_require__(115)
-const { isEstablished, isClosing, isValidSubprotocol, failWebsocketConnection, fireEvent } = __nccwpck_require__(63)
+} = __nccwpck_require__(114)
+const { isEstablished, isClosing, isValidSubprotocol, failWebsocketConnection, fireEvent } = __nccwpck_require__(62)
 const { establishWebSocketConnection } = __nccwpck_require__(419)
 const { WebsocketFrameSend } = __nccwpck_require__(212)
-const { ByteParser } = __nccwpck_require__(557)
+const { ByteParser } = __nccwpck_require__(556)
 const { kEnumerableProperty, isBlobLike } = __nccwpck_require__(79)
 const { getGlobalDispatcher } = __nccwpck_require__(431)
-const { types } = __nccwpck_require__(142)
+const { types } = __nccwpck_require__(141)
 
 let experimentalWarned = false
 
@@ -74421,7 +72026,7 @@ __export(concat_exports, {
   concat: () => concat
 });
 module.exports = __toCommonJS(concat_exports);
-var import_stream = __nccwpck_require__(151);
+var import_stream = __nccwpck_require__(150);
 var import_typeGuards = __nccwpck_require__(574);
 async function* streamAsyncIterator() {
   const reader = this.getReader();
@@ -74624,7 +72229,7 @@ exports.DuplexStreamingCall = DuplexStreamingCall;
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RpcOutputStreamController = void 0;
-const deferred_1 = __nccwpck_require__(58);
+const deferred_1 = __nccwpck_require__(57);
 const runtime_1 = __nccwpck_require__(22);
 /**
  * A `RpcOutputStream` that you control.
@@ -74826,7 +72431,7 @@ exports.enumToMap = enumToMap;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.CredentialPolicy = void 0;
-const RequestPolicy_js_1 = __nccwpck_require__(52);
+const RequestPolicy_js_1 = __nccwpck_require__(51);
 /**
  * Credential policy used to sign HTTP(S) requests before sending. This is an
  * abstract class.
@@ -74866,11 +72471,11 @@ exports.CredentialPolicy = CredentialPolicy;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BatchResponseParser = void 0;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_http_compat_1 = __nccwpck_require__(82);
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 const BatchUtils_js_1 = __nccwpck_require__(299);
-const log_js_1 = __nccwpck_require__(123);
+const log_js_1 = __nccwpck_require__(122);
 const HTTP_HEADER_DELIMITER = ": ";
 const SPACE_DELIMITER = " ";
 const NOT_FOUND = -1;
@@ -75355,8 +72960,8 @@ function flattenResponse(fullResponse, responseSpec) {
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.buildCreatePoller = void 0;
-const operation_js_1 = __nccwpck_require__(163);
-const constants_js_1 = __nccwpck_require__(67);
+const operation_js_1 = __nccwpck_require__(162);
+const constants_js_1 = __nccwpck_require__(66);
 const core_util_1 = __nccwpck_require__(17);
 const createStateProxy = () => ({
     /**
@@ -75536,14 +73141,14 @@ exports.buildCreatePoller = buildCreatePoller;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ServiceClient = void 0;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const pipeline_js_1 = __nccwpck_require__(328);
 const utils_js_1 = __nccwpck_require__(358);
 const httpClientCache_js_1 = __nccwpck_require__(456);
 const operationHelpers_js_1 = __nccwpck_require__(495);
-const urlHelpers_js_1 = __nccwpck_require__(273);
+const urlHelpers_js_1 = __nccwpck_require__(274);
 const interfaceHelpers_js_1 = __nccwpck_require__(458);
-const log_js_1 = __nccwpck_require__(556);
+const log_js_1 = __nccwpck_require__(555);
 /**
  * Initializes a new instance of the ServiceClient.
  */
@@ -75735,7 +73340,7 @@ __export(createPipelineFromOptions_exports, {
   createPipelineFromOptions: () => createPipelineFromOptions
 });
 module.exports = __toCommonJS(createPipelineFromOptions_exports);
-var import_logPolicy = __nccwpck_require__(119);
+var import_logPolicy = __nccwpck_require__(118);
 var import_pipeline = __nccwpck_require__(605);
 var import_redirectPolicy = __nccwpck_require__(363);
 var import_userAgentPolicy = __nccwpck_require__(414);
@@ -75744,9 +73349,9 @@ var import_defaultRetryPolicy = __nccwpck_require__(374);
 var import_formDataPolicy = __nccwpck_require__(391);
 var import_checkEnvironment = __nccwpck_require__(503);
 var import_proxyPolicy = __nccwpck_require__(42);
-var import_agentPolicy = __nccwpck_require__(537);
-var import_tlsPolicy = __nccwpck_require__(251);
-var import_multipartPolicy = __nccwpck_require__(194);
+var import_agentPolicy = __nccwpck_require__(536);
+var import_tlsPolicy = __nccwpck_require__(253);
+var import_multipartPolicy = __nccwpck_require__(193);
 function createPipelineFromOptions(options) {
   const pipeline = (0, import_pipeline.createEmptyPipeline)();
   if (import_checkEnvironment.isNodeLike) {
@@ -75819,7 +73424,7 @@ __export(redirectPolicy_exports, {
   redirectPolicyName: () => redirectPolicyName
 });
 module.exports = __toCommonJS(redirectPolicy_exports);
-var import_log = __nccwpck_require__(174);
+var import_log = __nccwpck_require__(173);
 const redirectPolicyName = "redirectPolicy";
 const allowedRedirect = ["GET", "HEAD"];
 function redirectPolicy(options = {}) {
@@ -75929,7 +73534,7 @@ module.exports = require("worker_threads");
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.createHttpPoller = void 0;
-const operation_js_1 = __nccwpck_require__(57);
+const operation_js_1 = __nccwpck_require__(56);
 const poller_js_1 = __nccwpck_require__(359);
 /**
  * Creates a poller that can be used to poll a long-running operation.
@@ -76161,7 +73766,7 @@ exports.actionsCacheVersion = actionsCacheVersion;
 exports.githubCacheLister = githubCacheLister;
 exports.defaultBranchFromEvent = defaultBranchFromEvent;
 const node_fs_1 = __nccwpck_require__(288);
-const github = __importStar(__nccwpck_require__(97));
+const github = __importStar(__nccwpck_require__(96));
 const cacheUtils = __importStar(__nccwpck_require__(85));
 const short = (version) => version.slice(0, 12);
 function explainCacheMiss(opts) {
@@ -76649,7 +74254,7 @@ module.exports = __toCommonJS(defaultRetryPolicy_exports);
 var import_exponentialRetryStrategy = __nccwpck_require__(453);
 var import_throttlingRetryStrategy = __nccwpck_require__(38);
 var import_retryPolicy = __nccwpck_require__(19);
-var import_constants = __nccwpck_require__(54);
+var import_constants = __nccwpck_require__(53);
 const defaultRetryPolicyName = "defaultRetryPolicy";
 function defaultRetryPolicy(options = {}) {
   return {
@@ -76728,7 +74333,7 @@ const path = __importStar(__nccwpck_require__(587));
 const toml = __importStar(__nccwpck_require__(459));
 const io = __importStar(__nccwpck_require__(340));
 const exec = __importStar(__nccwpck_require__(21));
-const toolrunner_js_1 = __nccwpck_require__(144);
+const toolrunner_js_1 = __nccwpck_require__(143);
 const ROLLING_TOOLCHAIN_ALIASES = ["stable", "beta", "nightly"];
 /**
  * If the supplied channel is one of the rolling aliases (stable, beta,
@@ -77188,8 +74793,8 @@ const fs = __importStar(__nccwpck_require__(288));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
 const optional_attempt_js_1 = __nccwpck_require__(364);
-const cache_compress_js_1 = __nccwpck_require__(47);
-const fleet_cache_js_1 = __nccwpck_require__(154);
+const cache_compress_js_1 = __nccwpck_require__(46);
+const fleet_cache_js_1 = __nccwpck_require__(153);
 const defaultLog = (message) => console.log(message);
 /**
  * Open a session and apply the newest compatible chain to `cacheDir`.
@@ -77350,7 +74955,7 @@ async function publishFleetCache(opts) {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageRetryPolicyFactory = exports.NewRetryPolicyFactory = exports.StorageRetryPolicy = exports.StorageRetryPolicyType = void 0;
-const StorageRetryPolicy_js_1 = __nccwpck_require__(92);
+const StorageRetryPolicy_js_1 = __nccwpck_require__(91);
 Object.defineProperty(exports, "StorageRetryPolicy", ({ enumerable: true, get: function () { return StorageRetryPolicy_js_1.StorageRetryPolicy; } }));
 Object.defineProperty(exports, "NewRetryPolicyFactory", ({ enumerable: true, get: function () { return StorageRetryPolicy_js_1.NewRetryPolicyFactory; } }));
 const StorageRetryPolicyType_js_1 = __nccwpck_require__(479);
@@ -77546,7 +75151,7 @@ exports.summarize = summarize;
 exports.formatJournalSection = formatJournalSection;
 exports.formatRollupsSection = formatRollupsSection;
 const fs = __importStar(__nccwpck_require__(288));
-const diagnostics_js_1 = __nccwpck_require__(538);
+const diagnostics_js_1 = __nccwpck_require__(537);
 const SLOWEST_TOP_N = 20;
 /**
  * Read a `last-session.jsonl` file. Returns `null` if it doesn't exist
@@ -78010,12 +75615,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports._readLinuxVersionFile = exports._getOsVersion = exports._findMatch = void 0;
-const semver = __importStar(__nccwpck_require__(204));
-const core_1 = __nccwpck_require__(531);
+const semver = __importStar(__nccwpck_require__(203));
+const core_1 = __nccwpck_require__(530);
 // needs to be require for core node modules to be mocked
 /* eslint @typescript-eslint/no-require-imports: 0 */
-const os = __nccwpck_require__(107);
-const cp = __nccwpck_require__(189);
+const os = __nccwpck_require__(106);
+const cp = __nccwpck_require__(188);
 const fs = __nccwpck_require__(612);
 function _findMatch(versionSpec, stable, candidates, archFilter) {
     return __awaiter(this, void 0, void 0, function* () {
@@ -78295,15 +75900,15 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BlobBatch = void 0;
 const core_util_1 = __nccwpck_require__(17);
 const core_auth_1 = __nccwpck_require__(593);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_util_2 = __nccwpck_require__(17);
 const storage_common_1 = __nccwpck_require__(320);
 const Clients_js_1 = __nccwpck_require__(210);
 const Mutex_js_1 = __nccwpck_require__(598);
 const Pipeline_js_1 = __nccwpck_require__(208);
-const utils_common_js_1 = __nccwpck_require__(177);
+const utils_common_js_1 = __nccwpck_require__(176);
 const core_xml_1 = __nccwpck_require__(220);
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 const tracing_js_1 = __nccwpck_require__(34);
 const core_client_1 = __nccwpck_require__(505);
 /**
@@ -78614,13 +76219,13 @@ __export(tracingPolicy_exports, {
   tracingPolicyName: () => tracingPolicyName
 });
 module.exports = __toCommonJS(tracingPolicy_exports);
-var import_core_tracing = __nccwpck_require__(93);
-var import_constants = __nccwpck_require__(184);
+var import_core_tracing = __nccwpck_require__(92);
+var import_constants = __nccwpck_require__(183);
 var import_userAgent = __nccwpck_require__(338);
 var import_log = __nccwpck_require__(209);
 var import_core_util = __nccwpck_require__(17);
 var import_restError = __nccwpck_require__(406);
-var import_util = __nccwpck_require__(168);
+var import_util = __nccwpck_require__(167);
 const tracingPolicyName = "tracingPolicy";
 function tracingPolicy(options = {}) {
   const userAgentPromise = (0, import_userAgent.getUserAgentValue)(options.userAgentPrefix);
@@ -78747,7 +76352,7 @@ const {
   kAddClient,
   kGetDispatcher
 } = __nccwpck_require__(422)
-const Client = __nccwpck_require__(102)
+const Client = __nccwpck_require__(101)
 const {
   InvalidArgumentError
 } = __nccwpck_require__(564)
@@ -78930,7 +76535,7 @@ __export(formDataPolicy_exports, {
 module.exports = __toCommonJS(formDataPolicy_exports);
 var import_bytesEncoding = __nccwpck_require__(332);
 var import_checkEnvironment = __nccwpck_require__(503);
-var import_httpHeaders = __nccwpck_require__(561);
+var import_httpHeaders = __nccwpck_require__(560);
 const formDataPolicyName = "formDataPolicy";
 function formDataToFormDataMap(formData) {
   const formDataMap = {};
@@ -79062,10 +76667,10 @@ function redirectPolicy(options = {}) {
 
 
 const { kProxy, kClose, kDestroy, kInterceptors } = __nccwpck_require__(221)
-const { URL } = __nccwpck_require__(98)
+const { URL } = __nccwpck_require__(97)
 const Agent = __nccwpck_require__(7)
 const Pool = __nccwpck_require__(389)
-const DispatcherBase = __nccwpck_require__(69)
+const DispatcherBase = __nccwpck_require__(68)
 const { InvalidArgumentError, RequestAbortedError } = __nccwpck_require__(564)
 const buildConnector = __nccwpck_require__(309)
 
@@ -79262,9 +76867,9 @@ exports.ReflectionJsonReader = void 0;
 const json_typings_1 = __nccwpck_require__(452);
 const base64_1 = __nccwpck_require__(348);
 const reflection_info_1 = __nccwpck_require__(521);
-const pb_long_1 = __nccwpck_require__(135);
-const assert_1 = __nccwpck_require__(560);
-const reflection_long_convert_1 = __nccwpck_require__(182);
+const pb_long_1 = __nccwpck_require__(134);
+const assert_1 = __nccwpck_require__(559);
+const reflection_long_convert_1 = __nccwpck_require__(181);
 /**
  * Reads proto3 messages in canonical JSON format using reflection information.
  *
@@ -79593,7 +77198,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.summary = exports.markdownSummary = exports.SUMMARY_DOCS_URL = exports.SUMMARY_ENV_VAR = void 0;
-const os_1 = __nccwpck_require__(107);
+const os_1 = __nccwpck_require__(106);
 const fs_1 = __nccwpck_require__(612);
 const { access, appendFile, writeFile } = fs_1.promises;
 exports.SUMMARY_ENV_VAR = 'GITHUB_STEP_SUMMARY';
@@ -79944,7 +77549,7 @@ exports.decryptedTempPathFor = decryptedTempPathFor;
 exports._testInMemoryRoundTrip = _testInMemoryRoundTrip;
 const crypto = __importStar(__nccwpck_require__(318));
 const fs = __importStar(__nccwpck_require__(288));
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
 const os = __importStar(__nccwpck_require__(437));
 const promises_1 = __nccwpck_require__(447);
@@ -80284,8 +77889,8 @@ TomlError.wrap = err => {
 module.exports.TomlError = TomlError
 
 const createDateTime = __nccwpck_require__(439)
-const createDateTimeFloat = __nccwpck_require__(195)
-const createDate = __nccwpck_require__(60)
+const createDateTimeFloat = __nccwpck_require__(194)
+const createDate = __nccwpck_require__(59)
 const createTime = __nccwpck_require__(401)
 
 const CTRL_I = 0x09
@@ -81690,12 +79295,12 @@ exports.copyWritableTree = copyWritableTree;
 exports.withExtractedTree = withExtractedTree;
 exports.releaseDigest = releaseDigest;
 exports.rememberReleaseDigest = rememberReleaseDigest;
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 const node_crypto_1 = __nccwpck_require__(318);
 const fs = __importStar(__nccwpck_require__(288));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
-const forge_node_cache_js_1 = __nccwpck_require__(224);
+const forge_node_cache_js_1 = __nccwpck_require__(225);
 const DIGEST = /^[0-9a-f]{64}$/;
 function extractCacheRoot(env = process.env) {
     // Forge nodes are Linux and provide the same flock primitive as soldr.
@@ -82076,7 +79681,7 @@ module.exports = value => {
 "use strict";
 
 
-const { promisify } = __nccwpck_require__(142)
+const { promisify } = __nccwpck_require__(141)
 const Pool = __nccwpck_require__(389)
 const { buildMockDispatch } = __nccwpck_require__(9)
 const {
@@ -82087,8 +79692,8 @@ const {
   kOrigin,
   kOriginalDispatch,
   kConnected
-} = __nccwpck_require__(546)
-const { MockInterceptor } = __nccwpck_require__(157)
+} = __nccwpck_require__(545)
+const { MockInterceptor } = __nccwpck_require__(156)
 const Symbols = __nccwpck_require__(221)
 const { InvalidArgumentError } = __nccwpck_require__(564)
 
@@ -83004,7 +80609,7 @@ __export(restError_exports, {
   isRestError: () => isRestError
 });
 module.exports = __toCommonJS(restError_exports);
-var import_ts_http_runtime = __nccwpck_require__(103);
+var import_ts_http_runtime = __nccwpck_require__(102);
 const RestError = import_ts_http_runtime.RestError;
 function isRestError(e) {
   return (0, import_ts_http_runtime.isRestError)(e);
@@ -83021,7 +80626,7 @@ function isRestError(e) {
 "use strict";
 
 
-const { finished, PassThrough } = __nccwpck_require__(151)
+const { finished, PassThrough } = __nccwpck_require__(150)
 const {
   InvalidArgumentError,
   InvalidReturnValueError,
@@ -83030,7 +80635,7 @@ const {
 const util = __nccwpck_require__(79)
 const { getResolveErrorBodyCallback } = __nccwpck_require__(214)
 const { AsyncResource } = __nccwpck_require__(492)
-const { addSignal, removeSignal } = __nccwpck_require__(120)
+const { addSignal, removeSignal } = __nccwpck_require__(119)
 
 class StreamHandler extends AsyncResource {
   constructor (opts, factory, callback) {
@@ -83257,10 +80862,10 @@ module.exports = stream
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BlockBlobImpl = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreClient = tslib_1.__importStar(__nccwpck_require__(505));
 const Mappers = tslib_1.__importStar(__nccwpck_require__(205));
-const Parameters = tslib_1.__importStar(__nccwpck_require__(73));
+const Parameters = tslib_1.__importStar(__nccwpck_require__(72));
 /** Class containing BlockBlob operations. */
 class BlockBlobImpl {
     client;
@@ -83677,7 +81282,7 @@ function decompressResponsePolicy() {
 // Licensed under the MIT license.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.GenericPollOperation = void 0;
-const operation_js_1 = __nccwpck_require__(57);
+const operation_js_1 = __nccwpck_require__(56);
 const logger_js_1 = __nccwpck_require__(216);
 const createStateProxy = () => ({
     initState: (config) => ({ config, isStarted: true }),
@@ -83829,7 +81434,7 @@ exports.runSnapshotRemoteCapture = runSnapshotRemoteCapture;
  *   skipped to avoid redundant multi-archive roundtrips.
  */
 const optional_attempt_js_1 = __nccwpck_require__(364);
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
 /** Prefix placed on `build-cache` matchedKey when a snapshot restore satisfied it. */
@@ -84678,7 +82283,7 @@ function userAgentPolicy(options = {}) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getUserAgentString = void 0;
 // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
-const packageJson = __nccwpck_require__(543);
+const packageJson = __nccwpck_require__(542);
 /**
  * Ensure that this User Agent String is used in all HTTP calls so that we can monitor telemetry between different versions of this package
  */
@@ -84745,7 +82350,7 @@ exports.tryDelegateToSoldrToolchainLink = tryDelegateToSoldrToolchainLink;
 exports.ensureShims = ensureShims;
 const fs = __importStar(__nccwpck_require__(288));
 const path = __importStar(__nccwpck_require__(587));
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const soldr_toolchain_client_js_1 = __nccwpck_require__(511);
 // Tools that route through `soldr <tool>`:
 const ROUTED_TOOLS = ["cargo", "rustfmt", "clippy-driver", "rustc", "rustdoc"];
@@ -84859,7 +82464,7 @@ async function ensureShims(opts) {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BufferScheduler = void 0;
-const events_1 = __nccwpck_require__(544);
+const events_1 = __nccwpck_require__(543);
 const PooledBuffer_js_1 = __nccwpck_require__(425);
 /**
  * This class accepts a Node.js Readable stream as input, and keeps reading data
@@ -85145,8 +82750,8 @@ exports.BufferScheduler = BufferScheduler;
 "use strict";
 
 
-const { Blob, File: NativeFile } = __nccwpck_require__(137)
-const { types } = __nccwpck_require__(142)
+const { Blob, File: NativeFile } = __nccwpck_require__(136)
+const { types } = __nccwpck_require__(141)
 const { kState } = __nccwpck_require__(18)
 const { isBlobLike } = __nccwpck_require__(597)
 const { webidl } = __nccwpck_require__(525)
@@ -85497,17 +83102,17 @@ module.exports = { File, FileLike, isFileLike }
 "use strict";
 
 
-const diagnosticsChannel = __nccwpck_require__(164)
-const { uid, states } = __nccwpck_require__(539)
+const diagnosticsChannel = __nccwpck_require__(163)
+const { uid, states } = __nccwpck_require__(538)
 const {
   kReadyState,
   kSentClose,
   kByteParser,
   kReceivedClose
-} = __nccwpck_require__(115)
-const { fireEvent, failWebsocketConnection } = __nccwpck_require__(63)
+} = __nccwpck_require__(114)
+const { fireEvent, failWebsocketConnection } = __nccwpck_require__(62)
 const { CloseEvent } = __nccwpck_require__(289)
-const { makeRequest } = __nccwpck_require__(95)
+const { makeRequest } = __nccwpck_require__(94)
 const { fetching } = __nccwpck_require__(517)
 const { Headers } = __nccwpck_require__(595)
 const { getGlobalDispatcher } = __nccwpck_require__(431)
@@ -85832,7 +83437,7 @@ __export(restError_exports, {
 });
 module.exports = __toCommonJS(restError_exports);
 var import_restError = __nccwpck_require__(510);
-var import_httpHeaders = __nccwpck_require__(561);
+var import_httpHeaders = __nccwpck_require__(560);
 function createRestError(messageOrResponse, response) {
   const resp = typeof messageOrResponse === "string" ? response : messageOrResponse;
   const internalError = resp.body?.error ?? resp.body;
@@ -85868,8 +83473,8 @@ function statusCodeToNumber(statusCode) {
 "use strict";
 
 
-const DispatcherBase = __nccwpck_require__(69)
-const FixedQueue = __nccwpck_require__(222)
+const DispatcherBase = __nccwpck_require__(68)
+const FixedQueue = __nccwpck_require__(223)
 const { kConnected, kSize, kRunning, kPending, kQueued, kBusy, kFree, kUrl, kClose, kDestroy, kDispatch } = __nccwpck_require__(221)
 const PoolStats = __nccwpck_require__(25)
 
@@ -86116,8 +83721,8 @@ exports.resolveSetup = resolveSetup;
 exports.applyResolveResult = applyResolveResult;
 exports.parseCargoRegistryCacheScope = parseCargoRegistryCacheScope;
 const dylint_pins_js_1 = __nccwpck_require__(2);
-const forge_node_cache_js_1 = __nccwpck_require__(224);
-const ensure_soldr_js_1 = __nccwpck_require__(256);
+const forge_node_cache_js_1 = __nccwpck_require__(225);
+const ensure_soldr_js_1 = __nccwpck_require__(258);
 const patched_soldr_js_1 = __nccwpck_require__(489);
 // Top-level resolve-setup entry point. Owned by Agent 1.
 //
@@ -86128,17 +83733,17 @@ const scope_lower_js_1 = __nccwpck_require__(412);
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
 const fs = __importStar(__nccwpck_require__(288));
-const node_child_process_1 = __nccwpck_require__(223);
-const core = __importStar(__nccwpck_require__(531));
+const node_child_process_1 = __nccwpck_require__(224);
+const core = __importStar(__nccwpck_require__(530));
 const toml = __importStar(__nccwpck_require__(459));
-const cache_keys_js_1 = __nccwpck_require__(236);
-const blessed_cross_prepare_js_1 = __nccwpck_require__(114);
+const cache_keys_js_1 = __nccwpck_require__(238);
+const blessed_cross_prepare_js_1 = __nccwpck_require__(113);
 const log_utils_js_1 = __nccwpck_require__(293);
 const cache_encrypt_js_1 = __nccwpck_require__(396);
 const dylint_nightly_js_1 = __nccwpck_require__(520);
 const detect_musl_cc_js_1 = __nccwpck_require__(473);
 Object.defineProperty(exports, "detectMuslCcEnv", ({ enumerable: true, get: function () { return detect_musl_cc_js_1.detectMuslCcEnv; } }));
-const build_outputs_js_1 = __nccwpck_require__(89);
+const build_outputs_js_1 = __nccwpck_require__(88);
 Object.defineProperty(exports, "buildOutputs", ({ enumerable: true, get: function () { return build_outputs_js_1.buildOutputs; } }));
 const raw_inputs_js_1 = __nccwpck_require__(283);
 Object.defineProperty(exports, "readRawInputs", ({ enumerable: true, get: function () { return raw_inputs_js_1.readRawInputs; } }));
@@ -86149,12 +83754,12 @@ const input_parsers_js_1 = __nccwpck_require__(217);
 Object.defineProperty(exports, "detectUserLinkerEnv", ({ enumerable: true, get: function () { return input_parsers_js_1.detectUserLinkerEnv; } }));
 Object.defineProperty(exports, "parseCacheShutdownOnIdleSeconds", ({ enumerable: true, get: function () { return input_parsers_js_1.parseCacheShutdownOnIdleSeconds; } }));
 Object.defineProperty(exports, "parseRustBacktrace", ({ enumerable: true, get: function () { return input_parsers_js_1.parseRustBacktrace; } }));
-const fetch_release_js_1 = __nccwpck_require__(173);
-const cargo_registry_archive_js_1 = __nccwpck_require__(127);
+const fetch_release_js_1 = __nccwpck_require__(172);
+const cargo_registry_archive_js_1 = __nccwpck_require__(126);
 const soldr_load_shim_js_1 = __nccwpck_require__(568);
 const python_json_js_1 = __nccwpck_require__(14);
 Object.defineProperty(exports, "pythonDefaultJson", ({ enumerable: true, get: function () { return python_json_js_1.pythonDefaultJson; } }));
-const soldr_override_js_1 = __nccwpck_require__(262);
+const soldr_override_js_1 = __nccwpck_require__(264);
 const toolchain_js_1 = __nccwpck_require__(375);
 const FALSY_VALUES = new Set(["0", "false", "no", "off"]);
 const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
@@ -87937,7 +85542,7 @@ exports.TracingContextImpl = TracingContextImpl;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.PooledBuffer = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const BuffersStream_js_1 = __nccwpck_require__(440);
 const node_buffer_1 = tslib_1.__importDefault(__nccwpck_require__(306));
 /**
@@ -88080,7 +85685,7 @@ function createDefaultHttpClient() {
 const { AsyncResource } = __nccwpck_require__(492)
 const { InvalidArgumentError, RequestAbortedError, SocketError } = __nccwpck_require__(564)
 const util = __nccwpck_require__(79)
-const { addSignal, removeSignal } = __nccwpck_require__(120)
+const { addSignal, removeSignal } = __nccwpck_require__(119)
 
 class ConnectHandler extends AsyncResource {
   constructor (opts, callback) {
@@ -88402,10 +86007,10 @@ exports.seedZccache = seedZccache;
 const fs = __importStar(__nccwpck_require__(288));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const exec = __importStar(__nccwpck_require__(21));
 const tc = __importStar(__nccwpck_require__(602));
-const ensure_soldr_js_1 = __nccwpck_require__(256);
+const ensure_soldr_js_1 = __nccwpck_require__(258);
 const extract_cache_js_1 = __nccwpck_require__(399);
 const download_mirror_js_1 = __nccwpck_require__(441);
 const LOCAL_DIR_ENV = "SOLDR_ZCCACHE_LOCAL_DIR";
@@ -88865,14 +86470,14 @@ const {
   kGetNetConnect,
   kOptions,
   kFactory
-} = __nccwpck_require__(546)
-const MockClient = __nccwpck_require__(226)
+} = __nccwpck_require__(545)
+const MockClient = __nccwpck_require__(228)
 const MockPool = __nccwpck_require__(402)
 const { matchValue, buildMockOptions } = __nccwpck_require__(9)
 const { InvalidArgumentError, UndiciError } = __nccwpck_require__(564)
-const Dispatcher = __nccwpck_require__(553)
+const Dispatcher = __nccwpck_require__(552)
 const Pluralizer = __nccwpck_require__(295)
-const PendingInterceptorsFormatter = __nccwpck_require__(267)
+const PendingInterceptorsFormatter = __nccwpck_require__(269)
 
 class FakeWeakRef {
   constructor (value) {
@@ -89634,7 +87239,7 @@ exports.resolveDownloadMirror = resolveDownloadMirror;
 exports.isMirrorStrict = isMirrorStrict;
 exports.mirrorUrl = mirrorUrl;
 exports.withMirror = withMirror;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const optional_attempt_js_1 = __nccwpck_require__(364);
 exports.MIRROR_ENV = "SOLDR_DOWNLOAD_MIRROR";
 const RUNNER_RELEASE_MIRROR_ENV = "FORGE_PUBLIC_RELEASE_MIRROR_URL";
@@ -90008,7 +87613,7 @@ const util = __nccwpck_require__(79)
 const { kBodyUsed } = __nccwpck_require__(221)
 const assert = __nccwpck_require__(607)
 const { InvalidArgumentError } = __nccwpck_require__(564)
-const EE = __nccwpck_require__(544)
+const EE = __nccwpck_require__(543)
 
 const redirectableStatusCodes = [300, 301, 302, 303, 307, 308]
 
@@ -90305,7 +87910,7 @@ function exponentialRetryPolicy(options = {}) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.runPipe = runPipe;
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 /**
  * Run two processes piped together: producer.stdout -> consumer.stdin.
  * Success is decided by the two exit codes alone.
@@ -90477,7 +88082,7 @@ __export(exponentialRetryStrategy_exports, {
   isSystemError: () => isSystemError
 });
 module.exports = __toCommonJS(exponentialRetryStrategy_exports);
-var import_delay = __nccwpck_require__(550);
+var import_delay = __nccwpck_require__(549);
 var import_throttlingRetryStrategy = __nccwpck_require__(38);
 const DEFAULT_CLIENT_RETRY_INTERVAL = 1e3;
 const DEFAULT_CLIENT_MAX_RETRY_INTERVAL = 1e3 * 64;
@@ -90602,8 +88207,8 @@ exports.CacheScope = new CacheScope$Type();
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AnonymousCredential = void 0;
-const AnonymousCredentialPolicy_js_1 = __nccwpck_require__(108);
-const Credential_js_1 = __nccwpck_require__(111);
+const AnonymousCredentialPolicy_js_1 = __nccwpck_require__(107);
+const Credential_js_1 = __nccwpck_require__(110);
 /**
  * AnonymousCredential provides a credentialPolicyCreator member used to create
  * AnonymousCredentialPolicy objects. AnonymousCredentialPolicy is used with
@@ -90635,7 +88240,7 @@ exports.AnonymousCredential = AnonymousCredential;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getCachedDefaultHttpClient = getCachedDefaultHttpClient;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 let cachedHttpClient;
 function getCachedDefaultHttpClient() {
     if (!cachedHttpClient) {
@@ -90651,8 +88256,8 @@ function getCachedDefaultHttpClient() {
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var register = __nccwpck_require__(291);
-var addHook = __nccwpck_require__(558);
-var removeHook = __nccwpck_require__(252);
+var addHook = __nccwpck_require__(557);
+var removeHook = __nccwpck_require__(254);
 
 // bind with array of arguments: https://stackoverflow.com/a/21792913
 var bind = Function.bind;
@@ -90725,7 +88330,7 @@ module.exports.Collection = Hook.Collection;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getStreamingResponseStatusCodes = getStreamingResponseStatusCodes;
 exports.getPathStringFromParameter = getPathStringFromParameter;
-const serializer_js_1 = __nccwpck_require__(555);
+const serializer_js_1 = __nccwpck_require__(554);
 /**
  * Gets the list of status codes for streaming responses.
  * @internal
@@ -90770,7 +88375,7 @@ function getPathStringFromParameter(parameter) {
 
 "use strict";
 
-exports.parse = __nccwpck_require__(254)
+exports.parse = __nccwpck_require__(256)
 exports.stringify = __nccwpck_require__(345)
 
 
@@ -90784,17 +88389,17 @@ exports.stringify = __nccwpck_require__(345)
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BlobServiceClient = void 0;
 const core_auth_1 = __nccwpck_require__(593);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_util_1 = __nccwpck_require__(17);
 const Pipeline_js_1 = __nccwpck_require__(208);
-const ContainerClient_js_1 = __nccwpck_require__(72);
-const utils_common_js_1 = __nccwpck_require__(177);
+const ContainerClient_js_1 = __nccwpck_require__(71);
+const utils_common_js_1 = __nccwpck_require__(176);
 const storage_common_1 = __nccwpck_require__(320);
-const utils_common_js_2 = __nccwpck_require__(177);
+const utils_common_js_2 = __nccwpck_require__(176);
 const tracing_js_1 = __nccwpck_require__(34);
 const BlobBatchClient_js_1 = __nccwpck_require__(461);
 const StorageClient_js_1 = __nccwpck_require__(523);
-const AccountSASPermissions_js_1 = __nccwpck_require__(64);
+const AccountSASPermissions_js_1 = __nccwpck_require__(63);
 const AccountSASSignatureValues_js_1 = __nccwpck_require__(334);
 const AccountSASServices_js_1 = __nccwpck_require__(434);
 /**
@@ -91505,7 +89110,7 @@ const tracing_js_1 = __nccwpck_require__(34);
 const storage_common_1 = __nccwpck_require__(320);
 const StorageContextClient_js_1 = __nccwpck_require__(310);
 const Pipeline_js_1 = __nccwpck_require__(208);
-const utils_common_js_1 = __nccwpck_require__(177);
+const utils_common_js_1 = __nccwpck_require__(176);
 /**
  * A BlobBatchClient allows you to make batched requests to the Azure Storage Blob service.
  *
@@ -91777,9 +89382,9 @@ module.exports = (d, num) => {
 "use strict";
 
 
-const Decoder = __nccwpck_require__(46)
+const Decoder = __nccwpck_require__(45)
 const decodeText = __nccwpck_require__(319)
-const getLimit = __nccwpck_require__(559)
+const getLimit = __nccwpck_require__(558)
 
 const RE_CHARSET = /^charset$/i
 
@@ -92049,7 +89654,7 @@ exports.createDefaultInstrumenter = createDefaultInstrumenter;
 exports.useInstrumenter = useInstrumenter;
 exports.getInstrumenter = getInstrumenter;
 const tracingContext_js_1 = __nccwpck_require__(424);
-const state_js_1 = __nccwpck_require__(112);
+const state_js_1 = __nccwpck_require__(111);
 function createDefaultTracingSpan() {
     return {
         end: () => {
@@ -92121,8 +89726,8 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ReflectionBinaryReader = void 0;
 const binary_format_contract_1 = __nccwpck_require__(385);
 const reflection_info_1 = __nccwpck_require__(521);
-const reflection_long_convert_1 = __nccwpck_require__(182);
-const reflection_scalar_default_1 = __nccwpck_require__(534);
+const reflection_long_convert_1 = __nccwpck_require__(181);
+const reflection_scalar_default_1 = __nccwpck_require__(533);
 /**
  * Reads proto3 messages in binary format using reflection information.
  *
@@ -92657,8 +90262,8 @@ __export(response_exports, {
   toPipelineResponse: () => toPipelineResponse
 });
 module.exports = __toCommonJS(response_exports);
-var import_core_rest_pipeline = __nccwpck_require__(118);
-var import_util = __nccwpck_require__(126);
+var import_core_rest_pipeline = __nccwpck_require__(117);
+var import_util = __nccwpck_require__(125);
 const originalResponse = /* @__PURE__ */ Symbol("Original FullOperationResponse");
 function toCompatResponse(response, options) {
   let request = (0, import_util.toWebResourceLike)(response.request);
@@ -92989,12 +90594,12 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.restoreHouseActionsCache = restoreHouseActionsCache;
 const node_fs_1 = __nccwpck_require__(288);
-const promises_1 = __nccwpck_require__(125);
+const promises_1 = __nccwpck_require__(124);
 const path = __importStar(__nccwpck_require__(587));
 const node_stream_1 = __nccwpck_require__(493);
 const promises_2 = __nccwpck_require__(447);
-const cache = __importStar(__nccwpck_require__(243));
-const core = __importStar(__nccwpck_require__(531));
+const cache = __importStar(__nccwpck_require__(245));
+const core = __importStar(__nccwpck_require__(530));
 const config_js_1 = __nccwpck_require__(40);
 const cacheUtils = __importStar(__nccwpck_require__(85));
 const tar_js_1 = __nccwpck_require__(506);
@@ -93113,7 +90718,7 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getOptions = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 /**
  * Returns a copy with defaults filled in.
  */
@@ -93212,7 +90817,7 @@ exports.StorageBlobAudience = exports.PremiumPageBlobTier = exports.BlockBlobTie
 exports.toAccessTier = toAccessTier;
 exports.ensureCpkIfSpecified = ensureCpkIfSpecified;
 exports.getBlobServiceAccountAudience = getBlobServiceAccountAudience;
-const constants_js_1 = __nccwpck_require__(170);
+const constants_js_1 = __nccwpck_require__(169);
 /**
  * Represents the access tier on a blob.
  * For detailed information about block blob level tiering see {@link https://learn.microsoft.com/azure/storage/blobs/storage-blob-storage-tiers|Hot, cool and archive storage tiers.}
@@ -93490,7 +91095,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.getDetails = exports.isLinux = exports.isMacOS = exports.isWindows = exports.arch = exports.platform = void 0;
-const os_1 = __importDefault(__nccwpck_require__(107));
+const os_1 = __importDefault(__nccwpck_require__(106));
 const exec = __importStar(__nccwpck_require__(21));
 const getWindowsInfo = () => __awaiter(void 0, void 0, void 0, function* () {
     const { stdout: version } = yield exec.getExecOutput('powershell -command "(Get-CimInstance -ClassName Win32_OperatingSystem).Version"', undefined, {
@@ -93664,7 +91269,7 @@ exports.parseProxyResponse = parseProxyResponse;
 
 module.exports = parseStream
 
-const stream = __nccwpck_require__(151)
+const stream = __nccwpck_require__(150)
 const TOMLParser = __nccwpck_require__(398)
 
 function parseStream (stm) {
@@ -93756,7 +91361,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AvroReader = void 0;
 // TODO: Do a review of non-interfaces
 /* eslint-disable @azure/azure-sdk/ts-use-interface-parameters */
-const AvroConstants_js_1 = __nccwpck_require__(263);
+const AvroConstants_js_1 = __nccwpck_require__(265);
 const AvroParser_js_1 = __nccwpck_require__(347);
 const utils_common_js_1 = __nccwpck_require__(448);
 class AvroReader {
@@ -93882,13 +91487,13 @@ exports.CacheService = exports.GetCacheEntryDownloadURLResponse = exports.GetCac
 // @generated by protobuf-ts 2.9.1 with parameter long_type_string,client_none,generate_dependencies
 // @generated from protobuf file "results/api/v1/cache.proto" (package "github.actions.results.api.v1", syntax proto3)
 // tslint:disable
-const runtime_rpc_1 = __nccwpck_require__(198);
+const runtime_rpc_1 = __nccwpck_require__(197);
 const runtime_1 = __nccwpck_require__(22);
 const runtime_2 = __nccwpck_require__(22);
 const runtime_3 = __nccwpck_require__(22);
 const runtime_4 = __nccwpck_require__(22);
 const runtime_5 = __nccwpck_require__(22);
-const cachemetadata_1 = __nccwpck_require__(268);
+const cachemetadata_1 = __nccwpck_require__(270);
 // @generated message type with reflection information, may provide speed optimized methods
 class CreateCacheEntryRequest$Type extends runtime_5.MessageType {
     constructor() {
@@ -94287,7 +91892,7 @@ exports.CacheService = new runtime_rpc_1.ServiceType("github.actions.results.api
 "use strict";
 
 
-const { maxNameValuePairSize, maxAttributeValueSize } = __nccwpck_require__(146)
+const { maxNameValuePairSize, maxAttributeValueSize } = __nccwpck_require__(145)
 const { isCTLExcludingHtab } = __nccwpck_require__(469)
 const { collectASequenceOfCodePointsFast } = __nccwpck_require__(28)
 const assert = __nccwpck_require__(607)
@@ -95309,7 +92914,7 @@ exports.BlobDownloadResponse = BlobDownloadResponse;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.PATCHED_SOLDR = exports.PATCHED_OPT_OUT_ENV = void 0;
 exports.patchedDefaultOverride = patchedDefaultOverride;
-const default_soldr_version_js_1 = __nccwpck_require__(99);
+const default_soldr_version_js_1 = __nccwpck_require__(98);
 exports.PATCHED_OPT_OUT_ENV = "SETUP_SOLDR_PATCHED";
 // Retired with the move to soldr 0.9.69, which contains afb40697 (the
 // admission stall / Barrier deadlock fixes the last pin carried). The
@@ -95448,7 +93053,7 @@ __export(userAgentPlatform_exports, {
 });
 module.exports = __toCommonJS(userAgentPlatform_exports);
 var import_node_os = __toESM(__nccwpck_require__(437));
-var import_node_process = __toESM(__nccwpck_require__(272));
+var import_node_process = __toESM(__nccwpck_require__(273));
 function getHeaderName() {
   return "User-Agent";
 }
@@ -95541,11 +93146,11 @@ var __asyncGenerator = (this && this.__asyncGenerator) || function (thisArg, _ar
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.DefaultGlobber = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const fs = __importStar(__nccwpck_require__(612));
 const globOptionsHelper = __importStar(__nccwpck_require__(475));
 const path = __importStar(__nccwpck_require__(287));
-const patternHelper = __importStar(__nccwpck_require__(48));
+const patternHelper = __importStar(__nccwpck_require__(47));
 const internal_match_kind_1 = __nccwpck_require__(610);
 const internal_pattern_1 = __nccwpck_require__(579);
 const internal_search_state_1 = __nccwpck_require__(6);
@@ -95843,7 +93448,7 @@ function getOperationRequestInfo(request) {
 const { InvalidArgumentError, RequestAbortedError, SocketError } = __nccwpck_require__(564)
 const { AsyncResource } = __nccwpck_require__(492)
 const util = __nccwpck_require__(79)
-const { addSignal, removeSignal } = __nccwpck_require__(120)
+const { addSignal, removeSignal } = __nccwpck_require__(119)
 const assert = __nccwpck_require__(607)
 
 class UpgradeHandler extends AsyncResource {
@@ -95952,7 +93557,7 @@ module.exports = upgrade
 
 "use strict";
 
-const os = __nccwpck_require__(107);
+const os = __nccwpck_require__(106);
 const tty = __nccwpck_require__(207);
 const hasFlag = __nccwpck_require__(420);
 
@@ -96115,7 +93720,7 @@ __export(checkInsecureConnection_exports, {
   ensureSecureConnection: () => ensureSecureConnection
 });
 module.exports = __toCommonJS(checkInsecureConnection_exports);
-var import_log = __nccwpck_require__(174);
+var import_log = __nccwpck_require__(173);
 let insecureConnectionWarningEmmitted = false;
 function allowInsecureConnection(request, options) {
   if (options.allowInsecureConnection && request.allowInsecureConnection) {
@@ -96275,9 +93880,9 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StatsCollector = void 0;
-const fs = __importStar(__nccwpck_require__(125));
+const fs = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 function fmtBytes(n) {
     if (n === null)
         return "-";
@@ -96729,25 +94334,25 @@ function readDependencyLayerSaveGate(env) {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.authorizeRequestOnTenantChallenge = exports.authorizeRequestOnClaimChallenge = exports.serializationPolicyName = exports.serializationPolicy = exports.deserializationPolicyName = exports.deserializationPolicy = exports.XML_CHARKEY = exports.XML_ATTRKEY = exports.createClientPipeline = exports.ServiceClient = exports.MapperTypeNames = exports.createSerializer = void 0;
-var serializer_js_1 = __nccwpck_require__(555);
+var serializer_js_1 = __nccwpck_require__(554);
 Object.defineProperty(exports, "createSerializer", ({ enumerable: true, get: function () { return serializer_js_1.createSerializer; } }));
 Object.defineProperty(exports, "MapperTypeNames", ({ enumerable: true, get: function () { return serializer_js_1.MapperTypeNames; } }));
 var serviceClient_js_1 = __nccwpck_require__(360);
 Object.defineProperty(exports, "ServiceClient", ({ enumerable: true, get: function () { return serviceClient_js_1.ServiceClient; } }));
 var pipeline_js_1 = __nccwpck_require__(328);
 Object.defineProperty(exports, "createClientPipeline", ({ enumerable: true, get: function () { return pipeline_js_1.createClientPipeline; } }));
-var interfaces_js_1 = __nccwpck_require__(116);
+var interfaces_js_1 = __nccwpck_require__(115);
 Object.defineProperty(exports, "XML_ATTRKEY", ({ enumerable: true, get: function () { return interfaces_js_1.XML_ATTRKEY; } }));
 Object.defineProperty(exports, "XML_CHARKEY", ({ enumerable: true, get: function () { return interfaces_js_1.XML_CHARKEY; } }));
-var deserializationPolicy_js_1 = __nccwpck_require__(100);
+var deserializationPolicy_js_1 = __nccwpck_require__(99);
 Object.defineProperty(exports, "deserializationPolicy", ({ enumerable: true, get: function () { return deserializationPolicy_js_1.deserializationPolicy; } }));
 Object.defineProperty(exports, "deserializationPolicyName", ({ enumerable: true, get: function () { return deserializationPolicy_js_1.deserializationPolicyName; } }));
 var serializationPolicy_js_1 = __nccwpck_require__(565);
 Object.defineProperty(exports, "serializationPolicy", ({ enumerable: true, get: function () { return serializationPolicy_js_1.serializationPolicy; } }));
 Object.defineProperty(exports, "serializationPolicyName", ({ enumerable: true, get: function () { return serializationPolicy_js_1.serializationPolicyName; } }));
-var authorizeRequestOnClaimChallenge_js_1 = __nccwpck_require__(129);
+var authorizeRequestOnClaimChallenge_js_1 = __nccwpck_require__(128);
 Object.defineProperty(exports, "authorizeRequestOnClaimChallenge", ({ enumerable: true, get: function () { return authorizeRequestOnClaimChallenge_js_1.authorizeRequestOnClaimChallenge; } }));
-var authorizeRequestOnTenantChallenge_js_1 = __nccwpck_require__(196);
+var authorizeRequestOnTenantChallenge_js_1 = __nccwpck_require__(195);
 Object.defineProperty(exports, "authorizeRequestOnTenantChallenge", ({ enumerable: true, get: function () { return authorizeRequestOnTenantChallenge_js_1.authorizeRequestOnTenantChallenge; } }));
 //# sourceMappingURL=index.js.map
 
@@ -96797,7 +94402,7 @@ const io = __importStar(__nccwpck_require__(340));
 const fs_1 = __nccwpck_require__(612);
 const path = __importStar(__nccwpck_require__(287));
 const utils = __importStar(__nccwpck_require__(85));
-const constants_1 = __nccwpck_require__(51);
+const constants_1 = __nccwpck_require__(50);
 const IS_WINDOWS = process.platform === 'win32';
 // Returns tar path and type: BSD or GNU
 function getTarPath() {
@@ -97073,10 +94678,10 @@ var import_node_https = __toESM(__nccwpck_require__(444));
 var import_node_zlib = __toESM(__nccwpck_require__(599));
 var import_node_stream = __nccwpck_require__(493);
 var import_AbortError = __nccwpck_require__(12);
-var import_httpHeaders = __nccwpck_require__(561);
+var import_httpHeaders = __nccwpck_require__(560);
 var import_restError = __nccwpck_require__(510);
-var import_log = __nccwpck_require__(174);
-var import_sanitizer = __nccwpck_require__(140);
+var import_log = __nccwpck_require__(173);
+var import_sanitizer = __nccwpck_require__(139);
 const DEFAULT_TLS_SETTINGS = {};
 function isReadableStream(body) {
   return body && typeof body.pipe === "function";
@@ -97502,7 +95107,7 @@ exports.prepareKeyValueMessage = exports.issueFileCommand = void 0;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const crypto = __importStar(__nccwpck_require__(336));
 const fs = __importStar(__nccwpck_require__(612));
-const os = __importStar(__nccwpck_require__(107));
+const os = __importStar(__nccwpck_require__(106));
 const utils_1 = __nccwpck_require__(581);
 function issueFileCommand(command, message) {
     const filePath = process.env[`GITHUB_${command}`];
@@ -97562,9 +95167,9 @@ __export(restError_exports, {
   isRestError: () => isRestError
 });
 module.exports = __toCommonJS(restError_exports);
-var import_error = __nccwpck_require__(176);
+var import_error = __nccwpck_require__(175);
 var import_inspect = __nccwpck_require__(1);
-var import_sanitizer = __nccwpck_require__(140);
+var import_sanitizer = __nccwpck_require__(139);
 const errorSanitizer = new import_sanitizer.Sanitizer();
 class RestError extends Error {
   /**
@@ -97663,7 +95268,7 @@ exports.detectSoldrSupportsToolchainSubcommands = detectSoldrSupportsToolchainSu
 exports.soldrToolchainEnsure = soldrToolchainEnsure;
 exports.soldrToolchainLink = soldrToolchainLink;
 exports.soldrToolchainDoctor = soldrToolchainDoctor;
-const toolrunner_js_1 = __nccwpck_require__(144);
+const toolrunner_js_1 = __nccwpck_require__(143);
 const verify_soldr_js_1 = __nccwpck_require__(617);
 /**
  * Minimum soldr version that exposes the `toolchain ensure/link/doctor`
@@ -97986,7 +95591,7 @@ function wrapAbortSignalLike(abortSignalLike) {
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageClient = void 0;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const coreHttpCompat = tslib_1.__importStar(__nccwpck_require__(82));
 const index_js_1 = __nccwpck_require__(321);
 class StorageClient extends coreHttpCompat.ExtendedServiceClient {
@@ -98054,21 +95659,21 @@ exports.StorageClient = StorageClient;
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.logger = exports.RestError = exports.StorageBrowserPolicyFactory = exports.StorageBrowserPolicy = exports.StorageSharedKeyCredentialPolicy = exports.StorageSharedKeyCredential = exports.StorageRetryPolicyFactory = exports.StorageRetryPolicy = exports.StorageRetryPolicyType = exports.Credential = exports.CredentialPolicy = exports.BaseRequestPolicy = exports.AnonymousCredentialPolicy = exports.AnonymousCredential = exports.StorageOAuthScopes = exports.newPipeline = exports.isPipelineLike = exports.Pipeline = exports.getBlobServiceAccountAudience = exports.StorageBlobAudience = exports.PremiumPageBlobTier = exports.BlockBlobTier = exports.generateBlobSASQueryParameters = exports.generateAccountSASQueryParameters = void 0;
-const tslib_1 = __nccwpck_require__(246);
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const tslib_1 = __nccwpck_require__(248);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 Object.defineProperty(exports, "RestError", ({ enumerable: true, get: function () { return core_rest_pipeline_1.RestError; } }));
 tslib_1.__exportStar(__nccwpck_require__(460), exports);
 tslib_1.__exportStar(__nccwpck_require__(210), exports);
-tslib_1.__exportStar(__nccwpck_require__(72), exports);
-tslib_1.__exportStar(__nccwpck_require__(231), exports);
-tslib_1.__exportStar(__nccwpck_require__(64), exports);
+tslib_1.__exportStar(__nccwpck_require__(71), exports);
+tslib_1.__exportStar(__nccwpck_require__(233), exports);
+tslib_1.__exportStar(__nccwpck_require__(63), exports);
 tslib_1.__exportStar(__nccwpck_require__(3), exports);
 tslib_1.__exportStar(__nccwpck_require__(434), exports);
 var AccountSASSignatureValues_js_1 = __nccwpck_require__(334);
 Object.defineProperty(exports, "generateAccountSASQueryParameters", ({ enumerable: true, get: function () { return AccountSASSignatureValues_js_1.generateAccountSASQueryParameters; } }));
 tslib_1.__exportStar(__nccwpck_require__(386), exports);
 tslib_1.__exportStar(__nccwpck_require__(461), exports);
-tslib_1.__exportStar(__nccwpck_require__(197), exports);
+tslib_1.__exportStar(__nccwpck_require__(196), exports);
 tslib_1.__exportStar(__nccwpck_require__(580), exports);
 var BlobSASSignatureValues_js_1 = __nccwpck_require__(77);
 Object.defineProperty(exports, "generateBlobSASQueryParameters", ({ enumerable: true, get: function () { return BlobSASSignatureValues_js_1.generateBlobSASQueryParameters; } }));
@@ -98098,7 +95703,7 @@ Object.defineProperty(exports, "StorageBrowserPolicy", ({ enumerable: true, get:
 Object.defineProperty(exports, "StorageBrowserPolicyFactory", ({ enumerable: true, get: function () { return storage_common_1.StorageBrowserPolicyFactory; } }));
 tslib_1.__exportStar(__nccwpck_require__(606), exports);
 tslib_1.__exportStar(__nccwpck_require__(371), exports);
-var log_js_1 = __nccwpck_require__(123);
+var log_js_1 = __nccwpck_require__(122);
 Object.defineProperty(exports, "logger", ({ enumerable: true, get: function () { return log_js_1.logger; } }));
 //# sourceMappingURL=index.js.map
 
@@ -98416,8 +96021,8 @@ __export(sendRequest_exports, {
 });
 module.exports = __toCommonJS(sendRequest_exports);
 var import_restError = __nccwpck_require__(510);
-var import_httpHeaders = __nccwpck_require__(561);
-var import_pipelineRequest = __nccwpck_require__(133);
+var import_httpHeaders = __nccwpck_require__(560);
+var import_pipelineRequest = __nccwpck_require__(132);
 var import_clientHelpers = __nccwpck_require__(567);
 var import_typeGuards = __nccwpck_require__(574);
 var import_multipart = __nccwpck_require__(313);
@@ -98589,7 +96194,7 @@ const {
   makeResponse
 } = __nccwpck_require__(44)
 const { Headers } = __nccwpck_require__(595)
-const { Request, makeRequest } = __nccwpck_require__(95)
+const { Request, makeRequest } = __nccwpck_require__(94)
 const zlib = __nccwpck_require__(470)
 const {
   bytesMatch,
@@ -98633,8 +96238,8 @@ const {
   DOMException
 } = __nccwpck_require__(33)
 const { kHeadersList } = __nccwpck_require__(221)
-const EE = __nccwpck_require__(544)
-const { Readable, pipeline } = __nccwpck_require__(151)
+const EE = __nccwpck_require__(543)
+const { Readable, pipeline } = __nccwpck_require__(150)
 const { addAbortListener, isErrored, isReadable, nodeMajor, nodeMinor } = __nccwpck_require__(79)
 const { dataURLProcessor, serializeAMimeType } = __nccwpck_require__(28)
 const { TransformStream } = __nccwpck_require__(298)
@@ -99382,7 +96987,7 @@ function schemeFetch (fetchParams) {
     }
     case 'blob:': {
       if (!resolveObjectURL) {
-        resolveObjectURL = (__nccwpck_require__(137).resolveObjectURL)
+        resolveObjectURL = (__nccwpck_require__(136).resolveObjectURL)
       }
 
       // 1. Let blobURLEntry be request’s current URL’s blob URL entry.
@@ -100920,7 +98525,7 @@ const scope_lower_js_1 = __nccwpck_require__(412);
 const fs = __importStar(__nccwpck_require__(288));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 /** Exported by main for every later step (and the post step) of the job. */
 exports.PERSISTENT_ROOT_ENV = "SETUP_SOLDR_PERSISTENT_ROOT";
 /** Overrides the descriptor search list (tests, unusual hosts). */
@@ -102510,7 +100115,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StorageClient = void 0;
 const StorageContextClient_js_1 = __nccwpck_require__(310);
 const Pipeline_js_1 = __nccwpck_require__(208);
-const utils_common_js_1 = __nccwpck_require__(177);
+const utils_common_js_1 = __nccwpck_require__(176);
 /**
  * A StorageClient represents a based URL class for {@link BlobServiceClient}, {@link ContainerClient}
  * and etc.
@@ -102643,7 +100248,7 @@ function parseHeaderValueAsNumber(response, headerName) {
 "use strict";
 
 
-const { types } = __nccwpck_require__(142)
+const { types } = __nccwpck_require__(141)
 const { hasOwn, toUSVString } = __nccwpck_require__(597)
 
 /** @type {import('../../types/webidl').Webidl} */
@@ -103299,7 +100904,7 @@ module.exports = {
  */
 
 const tty = __nccwpck_require__(207);
-const util = __nccwpck_require__(142);
+const util = __nccwpck_require__(141);
 
 /**
  * This is the Node.js implementation of `debug()`.
@@ -103533,7 +101138,7 @@ function init(debug) {
 	}
 }
 
-module.exports = __nccwpck_require__(165)(exports);
+module.exports = __nccwpck_require__(164)(exports);
 
 const {formatters} = module.exports;
 
@@ -103626,7 +101231,7 @@ exports.formatSoloIdentity = formatSoloIdentity;
 exports.parseSoloIdentity = parseSoloIdentity;
 exports.compareSoloIdentity = compareSoloIdentity;
 exports.planSoloSave = planSoloSave;
-const fsp = __importStar(__nccwpck_require__(125));
+const fsp = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
 const dylint_nightly_js_1 = __nccwpck_require__(520);
 /**
@@ -103882,271 +101487,6 @@ function planSoloSave(opts) {
 /***/ }),
 
 /***/ 528:
-/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
-
-"use strict";
-
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.MAX_MANIFESTS_PER_SCOPE = exports.MAX_VERDICT_ENTRIES = exports.MANIFEST_PREFIX = exports.VERDICT_PREFIX = void 0;
-exports.verdictPaths = verdictPaths;
-exports.manifestScope = manifestScope;
-exports.manifestKey = manifestKey;
-exports.manifestStagingFile = manifestStagingFile;
-exports.parseRekey = parseRekey;
-exports.predict = predict;
-exports.recordPath = recordPath;
-exports.restoreVerdicts = restoreVerdicts;
-exports.isLazy = isLazy;
-exports.spooledKeys = spooledKeys;
-exports.publishVerdicts = publishVerdicts;
-exports.publishManifest = publishManifest;
-exports.resetSeen = resetSeen;
-exports.janitorPlan = janitorPlan;
-/**
- * Verdict ledger remote tier (setup-soldr#593, #594; soldr#3894).
- *
- * soldr keeps a local verdict store: a passing `soldr cargo clippy` /
- * `fmt --check` / `dylint` / `test --doc` / ... writes a few-hundred-byte
- * record keyed on its exact inputs, and the next identical invocation
- * replays it instead of running. This module carries that store across CI
- * runs with no consumer YAML:
- *
- * - main: restore the previous trusted run's *job manifest* (the job's
- *   gated invocations, `seen.jsonl`), ask soldr to re-derive their keys
- *   against this checkout (`soldr verdict rekey`), and restore exactly
- *   those records. When every predicted check already has a verdict and
- *   the job did nothing else, the job is *lazy*: the toolchain install and
- *   the build-cache layers are skipped because nothing will compile.
- * - post: publish the records soldr spooled this run and the job
- *   manifest, through the shared save policy (trusted refs write, pull
- *   requests only read).
- *
- * Keys are soldr's own (`soldr-verdict-v1-<tool>-<scope>-<digest>`), one
- * Actions-cache entry per verdict. Manifests are
- * `soldr-verdict-manifest-v1-<scope>-<run>-<attempt>`, restored by prefix.
- */
-const crypto = __importStar(__nccwpck_require__(318));
-const fs = __importStar(__nccwpck_require__(288));
-const path = __importStar(__nccwpck_require__(587));
-exports.VERDICT_PREFIX = "soldr-verdict-v1-";
-exports.MANIFEST_PREFIX = "soldr-verdict-manifest-v1-";
-/** Verdicts kept repository-wide by the post-step janitor. */
-exports.MAX_VERDICT_ENTRIES = 256;
-/** Manifests kept per job scope. */
-exports.MAX_MANIFESTS_PER_SCOPE = 2;
-/** `soldr verdict paths --json`; null when this soldr predates the ledger. */
-async function verdictPaths(run, cwd) {
-    try {
-        const { code, stdout } = await run(["verdict", "paths", "--json"], cwd);
-        if (code !== 0)
-            return null;
-        const parsed = JSON.parse(stdout.trim().split("\n").pop() ?? "");
-        if (!parsed.root || !parsed.records || !parsed.spool || !parsed.seen)
-            return null;
-        return parsed;
-    }
-    catch {
-        return null;
-    }
-}
-/** Inputs that decide whether a run writes, or name the scope, not what it checks. */
-const SCOPE_FREE_INPUTS = new Set(["INPUT_SAVE-CACHE", "INPUT_SAVE-CACHE-REMOTE", "INPUT_VERDICTS", "INPUT_VERDICT-SCOPE"]);
-/**
- * One job's identity across runs: the workflow file (not its ref), the job
- * id, the runner platform and every action input (a matrix leg normally
- * differs in at least one input, such as the target).
- *
- * The save policy is left out: the run that publishes (`save-cache-remote`
- * true on the default branch) and the runs that only read must share a
- * scope. `verdict-scope` replaces the workflow file, so the callers of one
- * reusable workflow (push.yaml on main, ci.yml on PRs) share it too (#604).
- */
-function manifestScope(env) {
-    const scope = env["INPUT_VERDICT-SCOPE"] ?? "";
-    const workflow = scope
-        ? `verdict-scope:${scope}`
-        : (env["GITHUB_WORKFLOW_REF"] ?? env["GITHUB_WORKFLOW"] ?? "").replace(/@.*$/, "");
-    const inputs = Object.keys(env)
-        // Tokens change every run; hashing them would give every run a new scope.
-        .filter((name) => name.startsWith("INPUT_") && !/TOKEN|SECRET|PASSWORD/.test(name))
-        .filter((name) => !SCOPE_FREE_INPUTS.has(name))
-        .sort()
-        .map((name) => `${name}=${env[name] ?? ""}`);
-    const material = [workflow, env["GITHUB_JOB"] ?? "", env["RUNNER_OS"] ?? "", env["RUNNER_ARCH"] ?? "", ...inputs]
-        .join("\n");
-    return crypto.createHash("sha256").update(material).digest("hex").slice(0, 16);
-}
-function manifestKey(scope, runId, attempt) {
-    return `${exports.MANIFEST_PREFIX}${scope}-${runId || "0"}-${attempt || "1"}`;
-}
-/** Where the manifest lives while it is restored or saved. */
-function manifestStagingFile(runnerTemp) {
-    return path.join(runnerTemp, "soldr-verdict-manifest", "seen.jsonl");
-}
-/** Parse `soldr verdict rekey --json` output. */
-function parseRekey(stdout) {
-    const prediction = { keys: [], unkeyable: 0, ungated: false };
-    for (const line of stdout.split("\n")) {
-        if (!line.trim().startsWith("{"))
-            continue;
-        let row;
-        try {
-            row = JSON.parse(line);
-        }
-        catch {
-            continue;
-        }
-        if (row.ungated)
-            prediction.ungated = true;
-        else if (row.key)
-            prediction.keys.push(row.key);
-        else
-            prediction.unkeyable += 1;
-    }
-    prediction.keys = [...new Set(prediction.keys)];
-    return prediction;
-}
-/** Re-derive a manifest's keys against `workspace`. */
-async function predict(run, manifestFile, workspace) {
-    try {
-        const { code, stdout } = await run(["verdict", "rekey", "--json", manifestFile], workspace);
-        return code === 0 ? parseRekey(stdout) : null;
-    }
-    catch {
-        return null;
-    }
-}
-function recordPath(paths, key) {
-    return path.join(paths.records, `${key}.json`);
-}
-/** Restore each predicted verdict; returns the keys that were found. */
-async function restoreVerdicts(keys, paths, restore) {
-    fs.mkdirSync(paths.records, { recursive: true });
-    const found = await Promise.all(keys.map(async (key) => {
-        try {
-            return (await restore([recordPath(paths, key)], key)) === key ? key : null;
-        }
-        catch {
-            return null;
-        }
-    }));
-    return found.filter((key) => key !== null);
-}
-/**
- * Lazy when the previous run of this job did nothing but gated checks,
- * every one of them keys here, and every key already has a verdict.
- */
-function isLazy(prediction, restored) {
-    if (!prediction || prediction.ungated || prediction.unkeyable > 0 || prediction.keys.length === 0)
-        return false;
-    const have = new Set(restored);
-    return prediction.keys.every((key) => have.has(key));
-}
-/** Verdict keys soldr spooled this run. */
-function spooledKeys(paths) {
-    try {
-        return fs
-            .readdirSync(paths.spool)
-            .filter((name) => name.endsWith(".json") && name.startsWith(exports.VERDICT_PREFIX))
-            .map((name) => name.slice(0, -".json".length));
-    }
-    catch {
-        return [];
-    }
-}
-/** Publish spooled verdicts; returns how many were saved. */
-async function publishVerdicts(paths, save, log) {
-    let saved = 0;
-    for (const key of spooledKeys(paths)) {
-        const record = recordPath(paths, key);
-        if (!fs.existsSync(record))
-            continue;
-        try {
-            if ((await save([record], key)) !== -1)
-                saved += 1;
-        }
-        catch (err) {
-            // An entry that already exists is the common, harmless case.
-            log(`verdict: ${key} not saved: ${err instanceof Error ? err.message : String(err)}`);
-        }
-    }
-    return saved;
-}
-/** Copy this job's `seen.jsonl` to the staging path and publish it. */
-async function publishManifest(paths, stagingFile, key, save) {
-    if (!fs.existsSync(paths.seen) || fs.statSync(paths.seen).size === 0)
-        return false;
-    fs.mkdirSync(path.dirname(stagingFile), { recursive: true });
-    fs.copyFileSync(paths.seen, stagingFile);
-    return (await save([stagingFile], key)) !== -1;
-}
-/** Start this job's invocation log empty so its manifest is this job only. */
-function resetSeen(paths) {
-    try {
-        fs.rmSync(paths.seen, { force: true });
-        fs.rmSync(paths.spool, { recursive: true, force: true });
-    }
-    catch {
-        // Best effort: a stale line only makes the next prediction wider.
-    }
-}
-/**
- * Janitor plan: entries to delete so verdicts stay a tiny, fresh family.
- * Keeps the newest `MAX_VERDICT_ENTRIES` verdicts and the newest
- * `MAX_MANIFESTS_PER_SCOPE` manifests of each scope; a superseded
- * manifest has no reader.
- */
-function janitorPlan(entries) {
-    const newest = (a, b) => Date.parse(b.last_accessed_at ?? b.created_at ?? "") - Date.parse(a.last_accessed_at ?? a.created_at ?? "");
-    const verdicts = entries.filter((e) => e.key.startsWith(exports.VERDICT_PREFIX)).sort(newest);
-    const doomed = verdicts.slice(exports.MAX_VERDICT_ENTRIES);
-    const byScope = new Map();
-    for (const entry of entries.filter((e) => e.key.startsWith(exports.MANIFEST_PREFIX))) {
-        const scope = entry.key.slice(exports.MANIFEST_PREFIX.length).split("-")[0] ?? "";
-        byScope.set(scope, [...(byScope.get(scope) ?? []), entry]);
-    }
-    for (const group of byScope.values())
-        doomed.push(...group.sort(newest).slice(exports.MAX_MANIFESTS_PER_SCOPE));
-    return doomed;
-}
-
-
-/***/ }),
-
-/***/ 529:
 /***/ ((module) => {
 
 "use strict";
@@ -104547,7 +101887,7 @@ paginateRest.VERSION = VERSION;
 
 /***/ }),
 
-/***/ 530:
+/***/ 529:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -104601,7 +101941,7 @@ exports.walkSnapshot = walkSnapshot;
 exports.diffSnapshots = diffSnapshots;
 exports.diffStats = diffStats;
 exports.serializeManifest = serializeManifest;
-const fs = __importStar(__nccwpck_require__(125));
+const fs = __importStar(__nccwpck_require__(124));
 const path = __importStar(__nccwpck_require__(587));
 function entryKey(root, relpath) {
     return `${root}#${relpath}`;
@@ -104713,7 +102053,7 @@ function serializeManifest(diff, stats) {
 
 /***/ }),
 
-/***/ 531:
+/***/ 530:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -104755,9 +102095,9 @@ exports.platform = exports.toPlatformPath = exports.toWin32Path = exports.toPosi
 const command_1 = __nccwpck_require__(614);
 const file_command_1 = __nccwpck_require__(509);
 const utils_1 = __nccwpck_require__(581);
-const os = __importStar(__nccwpck_require__(107));
+const os = __importStar(__nccwpck_require__(106));
 const path = __importStar(__nccwpck_require__(287));
-const oidc_utils_1 = __nccwpck_require__(155);
+const oidc_utils_1 = __nccwpck_require__(154);
 /**
  * The code to exit an action
  */
@@ -105064,7 +102404,7 @@ exports.platform = __importStar(__nccwpck_require__(480));
 
 /***/ }),
 
-/***/ 532:
+/***/ 531:
 /***/ ((module) => {
 
 "use strict";
@@ -105082,7 +102422,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 533:
+/***/ 532:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -105167,7 +102507,7 @@ function repeatedMsgEq(type, a, b) {
 
 /***/ }),
 
-/***/ 534:
+/***/ 533:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -105175,8 +102515,8 @@ function repeatedMsgEq(type, a, b) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.reflectionScalarDefault = void 0;
 const reflection_info_1 = __nccwpck_require__(521);
-const reflection_long_convert_1 = __nccwpck_require__(182);
-const pb_long_1 = __nccwpck_require__(135);
+const reflection_long_convert_1 = __nccwpck_require__(181);
+const pb_long_1 = __nccwpck_require__(134);
 /**
  * Creates the default value for a scalar type.
  */
@@ -105212,7 +102552,7 @@ exports.reflectionScalarDefault = reflectionScalarDefault;
 
 /***/ }),
 
-/***/ 535:
+/***/ 534:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -105250,7 +102590,7 @@ function storageCorrectContentLengthPolicy() {
 
 /***/ }),
 
-/***/ 536:
+/***/ 535:
 /***/ ((module) => {
 
 "use strict";
@@ -107420,7 +104760,7 @@ legacyRestEndpointMethods.VERSION = VERSION;
 
 /***/ }),
 
-/***/ 537:
+/***/ 536:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -107465,7 +104805,7 @@ function agentPolicy(agent) {
 
 /***/ }),
 
-/***/ 538:
+/***/ 537:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -107522,7 +104862,7 @@ exports.captureProcessSnapshot = captureProcessSnapshot;
 exports.dumpDiagnostics = dumpDiagnostics;
 exports.loggingEnabled = loggingEnabled;
 const fs = __importStar(__nccwpck_require__(288));
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 const compile_journal_js_1 = __nccwpck_require__(379);
 const ENV_KEY_PREFIXES = [
     "INPUT_",
@@ -107860,7 +105200,7 @@ function loggingEnabled(value) {
 
 /***/ }),
 
-/***/ 539:
+/***/ 538:
 /***/ ((module) => {
 
 "use strict";
@@ -107919,7 +105259,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 540:
+/***/ 539:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -107975,11 +105315,11 @@ const scope_lower_js_1 = __nccwpck_require__(412);
 const fs = __importStar(__nccwpck_require__(288));
 const os = __importStar(__nccwpck_require__(437));
 const path = __importStar(__nccwpck_require__(587));
-const node_child_process_1 = __nccwpck_require__(223);
+const node_child_process_1 = __nccwpck_require__(224);
 const node_util_1 = __nccwpck_require__(430);
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const exec = __importStar(__nccwpck_require__(21));
-const toolrunner_js_1 = __nccwpck_require__(144);
+const toolrunner_js_1 = __nccwpck_require__(143);
 const io = __importStar(__nccwpck_require__(340));
 const tc = __importStar(__nccwpck_require__(602));
 const toml = __importStar(__nccwpck_require__(459));
@@ -108925,7 +106265,7 @@ async function ensureRustToolchain(opts) {
 
 /***/ }),
 
-/***/ 541:
+/***/ 540:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -108950,7 +106290,7 @@ __export(debug_exports, {
   default: () => debug_default
 });
 module.exports = __toCommonJS(debug_exports);
-var import_log = __nccwpck_require__(563);
+var import_log = __nccwpck_require__(562);
 const debugEnvVariable = typeof process !== "undefined" && process.env && process.env.DEBUG || void 0;
 let enabledString;
 let enabledNamespaces = [];
@@ -109115,7 +106455,7 @@ var debug_default = debugObj;
 
 /***/ }),
 
-/***/ 542:
+/***/ 541:
 /***/ ((module, exports, __nccwpck_require__) => {
 
 /* eslint-env browser */
@@ -109375,7 +106715,7 @@ function localstorage() {
 	}
 }
 
-module.exports = __nccwpck_require__(165)(exports);
+module.exports = __nccwpck_require__(164)(exports);
 
 const {formatters} = module.exports;
 
@@ -109394,7 +106734,7 @@ formatters.j = function (v) {
 
 /***/ }),
 
-/***/ 543:
+/***/ 542:
 /***/ ((module) => {
 
 "use strict";
@@ -109402,7 +106742,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"name":"@actions/cache","version":"4.
 
 /***/ }),
 
-/***/ 544:
+/***/ 543:
 /***/ ((module) => {
 
 "use strict";
@@ -109410,7 +106750,7 @@ module.exports = require("events");
 
 /***/ }),
 
-/***/ 545:
+/***/ 544:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
 "use strict";
@@ -109482,7 +106822,7 @@ exports.syslibToolCacheStore = syslibToolCacheStore;
 exports.decideSyslibToolCache = decideSyslibToolCache;
 exports.linkSyslibToolCache = linkSyslibToolCache;
 const path = __importStar(__nccwpck_require__(587));
-const tool_cache_store_js_1 = __nccwpck_require__(71);
+const tool_cache_store_js_1 = __nccwpck_require__(70);
 exports.SYSLIB_STORE_ENV = "SETUP_SOLDR_SYSLIB_STORE";
 function syslibToolCacheStore(toolCache, platform, arch) {
     return (0, tool_cache_store_js_1.toolCacheStorePath)(toolCache, "syslib", platform, arch);
@@ -109511,7 +106851,7 @@ function linkSyslibToolCache(input) {
 
 /***/ }),
 
-/***/ 546:
+/***/ 545:
 /***/ ((module) => {
 
 "use strict";
@@ -109542,7 +106882,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 547:
+/***/ 546:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -109816,7 +107156,7 @@ var KnownStorageErrorCode;
 
 /***/ }),
 
-/***/ 548:
+/***/ 547:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -109857,7 +107197,7 @@ function proxyPolicy(proxySettings, options) {
 
 /***/ }),
 
-/***/ 549:
+/***/ 548:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -109892,7 +107232,7 @@ exports.attachCredential = attachCredential;
 exports.httpAuthorizationToString = httpAuthorizationToString;
 exports.EscapePath = EscapePath;
 exports.assertResponse = assertResponse;
-const core_rest_pipeline_1 = __nccwpck_require__(118);
+const core_rest_pipeline_1 = __nccwpck_require__(117);
 const core_util_1 = __nccwpck_require__(17);
 const constants_js_1 = __nccwpck_require__(39);
 /**
@@ -110437,7 +107777,7 @@ function assertResponse(response) {
 
 /***/ }),
 
-/***/ 550:
+/***/ 549:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __defProp = Object.defineProperty;
@@ -110476,7 +107816,7 @@ function calculateRetryDelay(retryAttempt, config) {
 
 /***/ }),
 
-/***/ 551:
+/***/ 550:
 /***/ ((module) => {
 
 "use strict";
@@ -110519,7 +107859,7 @@ module.exports = class DecoratorHandler {
 
 /***/ }),
 
-/***/ 552:
+/***/ 551:
 /***/ ((module) => {
 
 "use strict";
@@ -110541,13 +107881,13 @@ module.exports = function basename (path) {
 
 /***/ }),
 
-/***/ 553:
+/***/ 552:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const EventEmitter = __nccwpck_require__(544)
+const EventEmitter = __nccwpck_require__(543)
 
 class Dispatcher extends EventEmitter {
   dispatch () {
@@ -110568,7 +107908,7 @@ module.exports = Dispatcher
 
 /***/ }),
 
-/***/ 554:
+/***/ 553:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -110588,7 +107928,7 @@ exports.ServiceType = ServiceType;
 
 /***/ }),
 
-/***/ 555:
+/***/ 554:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -110598,9 +107938,9 @@ exports.ServiceType = ServiceType;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.MapperTypeNames = void 0;
 exports.createSerializer = createSerializer;
-const tslib_1 = __nccwpck_require__(246);
+const tslib_1 = __nccwpck_require__(248);
 const base64 = tslib_1.__importStar(__nccwpck_require__(502));
-const interfaces_js_1 = __nccwpck_require__(116);
+const interfaces_js_1 = __nccwpck_require__(115);
 const utils_js_1 = __nccwpck_require__(358);
 class SerializerImpl {
     modelMappers;
@@ -111521,7 +108861,7 @@ exports.MapperTypeNames = {
 
 /***/ }),
 
-/***/ 556:
+/***/ 555:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -111530,23 +108870,23 @@ exports.MapperTypeNames = {
 // Licensed under the MIT License.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.logger = void 0;
-const logger_1 = __nccwpck_require__(50);
+const logger_1 = __nccwpck_require__(49);
 exports.logger = (0, logger_1.createClientLogger)("core-client");
 //# sourceMappingURL=log.js.map
 
 /***/ }),
 
-/***/ 557:
+/***/ 556:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 "use strict";
 
 
-const { Writable } = __nccwpck_require__(151)
-const diagnosticsChannel = __nccwpck_require__(164)
-const { parserStates, opcodes, states, emptyBuffer } = __nccwpck_require__(539)
-const { kReadyState, kSentClose, kResponse, kReceivedClose } = __nccwpck_require__(115)
-const { isValidStatusCode, failWebsocketConnection, websocketMessageReceived } = __nccwpck_require__(63)
+const { Writable } = __nccwpck_require__(150)
+const diagnosticsChannel = __nccwpck_require__(163)
+const { parserStates, opcodes, states, emptyBuffer } = __nccwpck_require__(538)
+const { kReadyState, kSentClose, kResponse, kReceivedClose } = __nccwpck_require__(114)
+const { isValidStatusCode, failWebsocketConnection, websocketMessageReceived } = __nccwpck_require__(62)
 const { WebsocketFrameSend } = __nccwpck_require__(212)
 
 // This code was influenced by ws released under the MIT license.
@@ -111888,7 +109228,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 558:
+/***/ 557:
 /***/ ((module) => {
 
 module.exports = addHook;
@@ -111941,7 +109281,7 @@ function addHook(state, kind, name, hook) {
 
 /***/ }),
 
-/***/ 559:
+/***/ 558:
 /***/ ((module) => {
 
 "use strict";
@@ -111965,7 +109305,7 @@ module.exports = function getLimit (limits, name, defaultLimit) {
 
 /***/ }),
 
-/***/ 560:
+/***/ 559:
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -112016,7 +109356,7 @@ exports.assertFloat32 = assertFloat32;
 
 /***/ }),
 
-/***/ 561:
+/***/ 560:
 /***/ ((module) => {
 
 var __defProp = Object.defineProperty;
@@ -112129,11 +109469,11 @@ function createHttpHeaders(rawHeaders) {
 
 /***/ }),
 
-/***/ 562:
+/***/ 561:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var concatMap = __nccwpck_require__(405);
-var balanced = __nccwpck_require__(152);
+var balanced = __nccwpck_require__(151);
 
 module.exports = expandTop;
 
@@ -112339,7 +109679,7 @@ function expand(str, max, isTop) {
 
 /***/ }),
 
-/***/ 563:
+/***/ 562:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 var __create = Object.create;
@@ -112376,13 +109716,2779 @@ __export(log_exports, {
 module.exports = __toCommonJS(log_exports);
 var import_node_os = __nccwpck_require__(437);
 var import_node_util = __toESM(__nccwpck_require__(430));
-var import_node_process = __toESM(__nccwpck_require__(272));
+var import_node_process = __toESM(__nccwpck_require__(273));
 function log(message, ...args) {
   import_node_process.default.stderr.write(`${import_node_util.default.format(message, ...args)}${import_node_os.EOL}`);
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (0);
 //# sourceMappingURL=log.js.map
+
+
+/***/ }),
+
+/***/ 563:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr entry point. Owned by Agent 2.
+//
+// Replaces the composite action's main-phase steps with a single JS
+// orchestrator. Calls the helpers in src/lib/* in the same order the
+// composite's steps fire.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.shouldSkipCargoRegistryExtractionError = shouldSkipCargoRegistryExtractionError;
+exports.resolveRuntimeCacheFlags = resolveRuntimeCacheFlags;
+exports.run = run;
+const fs = __importStar(__nccwpck_require__(288));
+const os = __importStar(__nccwpck_require__(437));
+const path = __importStar(__nccwpck_require__(587));
+const node_child_process_1 = __nccwpck_require__(224);
+const core = __importStar(__nccwpck_require__(530));
+const s3_cache_js_1 = __nccwpck_require__(74);
+const cache = __importStar(__nccwpck_require__(245));
+const persistent_root_js_1 = __nccwpck_require__(519);
+const cache_ledger_js_1 = __nccwpck_require__(608);
+const exec = __importStar(__nccwpck_require__(21));
+const log_utils_js_1 = __nccwpck_require__(293);
+const ancestor_cache_js_1 = __nccwpck_require__(369);
+const ancestor_cache_telemetry_js_1 = __nccwpck_require__(130);
+const ancestor_cache_github_js_1 = __nccwpck_require__(573);
+const cache_keys_js_1 = __nccwpck_require__(238);
+const resolve_setup_js_1 = __nccwpck_require__(423);
+const bootstrap_soldr_js_1 = __nccwpck_require__(148);
+const local_profile_js_1 = __nccwpck_require__(308);
+const zstd_level_js_1 = __nccwpck_require__(356);
+const ci_debuginfo_js_1 = __nccwpck_require__(615);
+const phase_timing_js_1 = __nccwpck_require__(596);
+const ensure_rust_toolchain_js_1 = __nccwpck_require__(539);
+const scope_lower_js_1 = __nccwpck_require__(412);
+const forge_node_cache_js_1 = __nccwpck_require__(225);
+const ensure_soldr_js_1 = __nccwpck_require__(258);
+const download_mirror_js_1 = __nccwpck_require__(441);
+const optional_attempt_js_1 = __nccwpck_require__(364);
+const verdict_setup_js_1 = __nccwpck_require__(222);
+const verify_soldr_js_1 = __nccwpck_require__(617);
+const prepare_dylint_js_1 = __nccwpck_require__(372);
+const install_passthrough_js_1 = __nccwpck_require__(592);
+const normalize_source_mtime_js_1 = __nccwpck_require__(90);
+const detect_shared_target_warning_js_1 = __nccwpck_require__(337);
+const ensure_shims_js_1 = __nccwpck_require__(416);
+const extract_cache_js_1 = __nccwpck_require__(399);
+const zccache_seed_js_1 = __nccwpck_require__(429);
+const cache_compress_js_1 = __nccwpck_require__(46);
+const cargo_registry_archive_js_1 = __nccwpck_require__(126);
+const cache_miss_diagnostic_js_1 = __nccwpck_require__(370);
+const catalogue_cache_js_1 = __nccwpck_require__(240);
+const soldr_toolchain_origins_cjs_1 = __nccwpck_require__(584);
+const seed_isolated_cache_js_1 = __nccwpck_require__(257);
+const syslib_tool_cache_js_1 = __nccwpck_require__(544);
+const bundle_tool_cache_js_1 = __nccwpck_require__(159);
+const rustup_tool_cache_js_1 = __nccwpck_require__(281);
+const stats_collector_js_1 = __nccwpck_require__(501);
+const toolchain_snapshot_js_1 = __nccwpck_require__(529);
+const solo_toolchain_cache_js_1 = __nccwpck_require__(4);
+const solo_poison_js_1 = __nccwpck_require__(527);
+const cook_cache_js_1 = __nccwpck_require__(179);
+const soldr_mini_cache_js_1 = __nccwpck_require__(303);
+const diagnostics_js_1 = __nccwpck_require__(537);
+const fleet_cache_js_1 = __nccwpck_require__(153);
+const fleet_restore_hook_js_1 = __nccwpck_require__(78);
+const build_cache_tiers_js_1 = __nccwpck_require__(586);
+const snapshot_remote_js_1 = __nccwpck_require__(411);
+const shim_bypass_check_js_1 = __nccwpck_require__(182);
+const blessed_cross_prepare_js_1 = __nccwpck_require__(113);
+const target_lifecycle_js_1 = __nccwpck_require__(280);
+const source_mtime_snapshot_js_1 = __nccwpck_require__(251);
+const yank_audit_js_1 = __nccwpck_require__(242);
+/**
+ * Map (hit, matchedKey) → workflow-visible restore-status string.
+ * Mirrors post.ts's `RestoreStatus` so both phases emit the same vocabulary
+ * for the `<layer>-cache-restore-status` outputs declared in action.yml.
+ */
+function deriveRestoreStatus(hit, matchedKey) {
+    if (hit)
+        return "exact-hit";
+    if (matchedKey.trim())
+        return "restore-key-hit";
+    return "miss";
+}
+function shouldSkipCargoRegistryExtractionError(err, format, onFailure) {
+    if (format !== "legacy-v1" || onFailure?.trim().toLowerCase() !== "skip")
+        return false;
+    const code = err?.code;
+    return code === "EAUTHFAIL" || code === "EENCNOKEY";
+}
+function writeCacheKeysManifest(result, runnerTemp, log) {
+    if (!runnerTemp)
+        return;
+    const keys = [
+        result.setupCache.key,
+        result.buildCache.key,
+        result.targetCache.key,
+        result.cargoRegistryCache.key,
+    ].filter((k) => Boolean(k));
+    if (keys.length === 0)
+        return;
+    const outPath = path.join(runnerTemp, "setup-soldr-cache-keys.txt");
+    try {
+        fs.writeFileSync(outPath, keys.join("\n") + "\n", "utf8");
+        log(`cache-keys manifest written to ${outPath} (${keys.length} keys)`);
+    }
+    catch (err) {
+        log(`cache-keys manifest write failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+const TRUTHY = new Set(["1", "true", "yes", "on"]);
+const FALSY = new Set(["0", "false", "no", "off"]);
+function isTruthy(value) {
+    return TRUTHY.has(((value ?? "").trim().toLowerCase()));
+}
+function isFalsy(value) {
+    return FALSY.has(((value ?? "").trim().toLowerCase()));
+}
+function resolveRuntimeCacheFlags(cacheInput, plannedBuildEnabled, miniInput, soloInput) {
+    const setup = !isFalsy(cacheInput.trim() || "true");
+    return {
+        setup,
+        build: setup && plannedBuildEnabled,
+        mini: setup && !isFalsy(miniInput.trim() || "true"),
+        solo: setup && isTruthy(soloInput),
+    };
+}
+function fileExists(p) {
+    try {
+        return fs.statSync(p).isFile();
+    }
+    catch {
+        return false;
+    }
+}
+async function queryTargetPlan(soldrPath, target, log) {
+    const output = await exec.getExecOutput(soldrPath, ["env", "--target", target, "--json"], {
+        silent: true,
+        ignoreReturnCode: true,
+    });
+    if (output.exitCode !== 0) {
+        log(`target-plan: soldr env failed with exit ${output.exitCode}`);
+        return null;
+    }
+    const line = output.stdout.split(/\r?\n/).map((value) => value.trim()).filter(Boolean).at(-1);
+    if (!line)
+        return null;
+    try {
+        return JSON.parse(line);
+    }
+    catch {
+        log("target-plan: soldr env returned non-JSON output");
+        return null;
+    }
+}
+function publishTargetContract(result, contract, logger) {
+    const target = result.blessedPrepareCache.target;
+    if (!target)
+        return;
+    if (!contract.cacheIdentity)
+        throw new Error(`Soldr target plan for ${target} has no cache identity`);
+    (0, target_lifecycle_js_1.assertTargetOperationSupported)(contract, "prepare");
+    result.targetContract = contract;
+    const mergedEnvironment = (0, target_lifecycle_js_1.mergeTargetEnvironment)(process.env, contract.environment);
+    for (const key of Object.keys(contract.environment)) {
+        core.exportVariable(key, mergedEnvironment[key] ?? contract.environment[key]);
+    }
+    const outputs = (0, target_lifecycle_js_1.buildTargetOperationOutputs)(result.workspace, contract);
+    core.setOutput("target-plan-json", JSON.stringify(contract));
+    core.setOutput("target-capabilities-json", JSON.stringify({
+        schemaVersion: contract.schemaVersion,
+        canonicalTarget: contract.canonicalTarget,
+        cacheIdentity: contract.cacheIdentity,
+        supportedOperations: contract.supportedOperations,
+        toolchain: contract.toolchain,
+        platform: contract.platform,
+    }));
+    core.setOutput("target-env-json", JSON.stringify(contract.environment));
+    core.setOutput("target-cache-identity", contract.cacheIdentity);
+    core.setOutput("target-artifact-dir", outputs.artifactDirectory);
+    core.setOutput("target-build-hook", outputs.build);
+    core.setOutput("target-clippy-hook", outputs.clippy);
+    core.setOutput("target-test-hook", outputs.testNoRun);
+    core.setOutput("target-wheel-hook", outputs.pep517Wheel);
+    core.setOutput("target-sdist-hook", outputs.pep517Sdist);
+    core.saveState("targetPlanJson", JSON.stringify(contract));
+    logger.log(`target-plan: canonical=${contract.canonicalTarget} cache=${contract.cacheIdentity} operations=${contract.supportedOperations.join(",")}`);
+}
+function dirHasContent(p) {
+    try {
+        return fs.readdirSync(p).length > 0;
+    }
+    catch {
+        return false;
+    }
+}
+async function runGitCapture(workspace, args) {
+    let stdout = "";
+    let stderr = "";
+    const code = await exec.exec("git", ["-C", workspace, ...args], {
+        silent: true,
+        ignoreReturnCode: true,
+        listeners: {
+            stdout: (data) => { stdout += data.toString("utf8"); },
+            stderr: (data) => { stderr += data.toString("utf8"); },
+        },
+    });
+    return { code, stdout, stderr };
+}
+async function deriveParentSha(workspace, githubSha, logger) {
+    // #365: derive parent SHA so cook-cache-delta + target-cache +
+    // cargo-registry can fall back to the prior commit's saved
+    // entry. Returns "" on any error (no regression from prior
+    // behavior — caller treats "" as "no fallback").
+    //
+    // Strategy: try `git log -1 --format=%P HEAD` first. On a
+    // shallow clone (actions/checkout default fetch-depth=1) this
+    // returns empty for grafted root commits — fall back to
+    // `git cat-file -p HEAD` and parse the `parent` header lines
+    // from the raw commit object, which are preserved even when
+    // the parent commit object isn't present in the local repo.
+    // Pass 1: git log %P (works on full-depth checkouts).
+    try {
+        const { code, stdout, stderr } = await runGitCapture(workspace, [
+            "log", "-1", "--format=%P", "HEAD",
+        ]);
+        if (code === 0) {
+            const first = stdout.trim().split(/\s+/)[0] ?? "";
+            if (/^[0-9a-f]{7,40}$/i.test(first)) {
+                if (first === githubSha)
+                    return "";
+                logger.log(`parent-sha: derived ${first.slice(0, 12)} from git log (#365)`);
+                return first;
+            }
+            // empty / unparseable → fall through to cat-file
+        }
+        else {
+            logger.log(`parent-sha: git log exit=${code} stderr=${stderr.trim().slice(0, 120)}; trying cat-file`);
+        }
+    }
+    catch (err) {
+        logger.log(`parent-sha: git log threw (${err instanceof Error ? err.message : String(err)}); trying cat-file`);
+    }
+    // Pass 2: git cat-file -p HEAD (works on shallow clones — the
+    // commit object's `parent` header is preserved even when the
+    // parent commit isn't fetched).
+    try {
+        const { code, stdout, stderr } = await runGitCapture(workspace, [
+            "cat-file", "-p", "HEAD",
+        ]);
+        if (code !== 0) {
+            logger.log(`parent-sha: cat-file exit=${code} stderr=${stderr.trim().slice(0, 120)}; leaving empty`);
+            return "";
+        }
+        // Raw commit object format:
+        //   tree <sha>
+        //   parent <sha>      ← first parent (mainline)
+        //   parent <sha>      ← second parent (only for merges)
+        //   author ...
+        //   committer ...
+        //
+        //   <message>
+        for (const line of stdout.split("\n")) {
+            if (line.startsWith("parent ")) {
+                const sha = line.slice("parent ".length).trim();
+                if (/^[0-9a-f]{7,40}$/i.test(sha) && sha !== githubSha) {
+                    logger.log(`parent-sha: derived ${sha.slice(0, 12)} from cat-file (#365, shallow-safe)`);
+                    return sha;
+                }
+            }
+            if (line === "")
+                break; // header section ended
+        }
+        logger.log(`parent-sha: cat-file produced no usable parent (root commit?); leaving empty`);
+        return "";
+    }
+    catch (err) {
+        logger.log(`parent-sha: cat-file threw (${err instanceof Error ? err.message : String(err)}); leaving empty`);
+        return "";
+    }
+}
+async function buildActionContext() {
+    const env = process.env;
+    const logger = (0, log_utils_js_1.createLogger)(env);
+    const workspace = env["ACTION_WORKSPACE"]?.trim() || env["GITHUB_WORKSPACE"]?.trim() || process.cwd();
+    const runnerTemp = env["RUNNER_TEMP"]?.trim() || path.join(os.tmpdir(), "setup-soldr-runner");
+    const runnerOs = env["ACTION_OS"]?.trim() || env["RUNNER_OS"]?.trim() || process.platform;
+    const runnerArch = env["ACTION_ARCH"]?.trim() || env["RUNNER_ARCH"]?.trim() || process.arch;
+    const githubSha = env["GITHUB_SHA"]?.trim() || "";
+    const githubToken = env["GITHUB_TOKEN"]?.trim() || env["INPUT_TOKEN"]?.trim() || "";
+    // #365: parentSha enables cook-cache-delta + target-cache + cargo-
+    // registry to share entries across consecutive commits. The env
+    // override (ACTION_PARENT_SHA) lets a workflow set it explicitly;
+    // otherwise we derive it from `git log -1 --format=%P HEAD` so the
+    // fallback works out of the box for any repo with non-shallow
+    // checkout. Without this, every push-event run had the delta key
+    // mismatch the prior save (0% hit rate observed on zccache).
+    let parentSha = env["ACTION_PARENT_SHA"]?.trim() || "";
+    if (!parentSha && githubSha) {
+        parentSha = await deriveParentSha(workspace, githubSha, logger);
+    }
+    return {
+        env: { ...env },
+        workspace,
+        runnerTemp,
+        runnerOs,
+        runnerArch,
+        githubSha,
+        githubToken,
+        parentSha,
+        logger,
+    };
+}
+function actionRoot() {
+    const explicit = process.env["GITHUB_ACTION_PATH"]?.trim() || process.env["SETUP_SOLDR_ACTION_ROOT"]?.trim();
+    if (explicit)
+        return path.resolve(explicit);
+    const moduleDir = typeof __dirname === "string" ? __dirname : process.cwd();
+    return path.resolve(moduleDir, "..");
+}
+async function restoreCacheSafe(paths, key, restoreKeys, logger, opts) {
+    if (paths.length === 0 || !key) {
+        return { hit: false, matchedKey: "" };
+    }
+    // obs-rust/obs-studio#4954: the files persist on this runner. #691: a cold
+    // layer of the root (`seedLayer`) is still read once, never saved.
+    const gateLabel = opts.seedLayer ?? `actions-cache key ${key}`;
+    if ((0, persistent_root_js_1.remoteCacheBypassed)(gateLabel, (msg) => logger.log(msg), process.env, { seedFromActions: Boolean(opts.seedLayer) })) {
+        return { hit: false, matchedKey: "" };
+    }
+    try {
+        const { onMiss, ...restoreOpts } = opts;
+        const matched = await forge_node_cache_js_1.forgeNodeCache.restore({
+            ...restoreOpts, paths, key, restoreKeys, restore: cache.restoreCache, log: (message) => logger.log(message),
+        });
+        if (matched !== key && onMiss)
+            await onMiss(matched ?? "");
+        return { hit: matched === key, matchedKey: matched ?? "" };
+    }
+    catch (err) {
+        logger.log(`cache restore failed for key ${key}: ${err instanceof Error ? err.message : String(err)}`);
+        return { hit: false, matchedKey: "" };
+    }
+}
+async function run() {
+    const ctx = await buildActionContext();
+    const logger = ctx.logger;
+    const optionalBudget = new optional_attempt_js_1.OptionalAttemptBudget();
+    await (0, phase_timing_js_1.markPhase)("action");
+    // ---- resolve ----
+    await (0, phase_timing_js_1.markPhase)("resolve");
+    const inputs = (0, resolve_setup_js_1.readRawInputs)(process.env);
+    // ---- download mirror (forge-ci/setup-soldr#717) ----
+    // Validated here (a public http mirror fails the run), then exported so the
+    // downloads below, later steps and soldr itself all see the same value.
+    const downloadMirror = (0, download_mirror_js_1.resolveDownloadMirror)(inputs.downloadMirror, process.env);
+    if (downloadMirror) {
+        core.exportVariable(download_mirror_js_1.MIRROR_ENV, downloadMirror);
+        logger.log(`${download_mirror_js_1.MIRROR_ENV}: release-asset downloads go through ${downloadMirror}`);
+    }
+    // ---- persistent root (obs-rust/obs-studio#4954) ----
+    // Resolved before resolveSetup so every state root lands under it, and the
+    // session is open (crash recovery done) before anything reads the root.
+    const persistent = (0, persistent_root_js_1.preparePersistentRoot)({
+        input: inputs.persistentRoot,
+        scope: (0, scope_lower_js_1.resolveScope)(inputs.scope, process.env),
+        env: process.env,
+        dryRun: TRUTHY.has((process.env["SETUP_SOLDR_DRY_RUN"] ?? "").trim().toLowerCase()),
+        log: (msg) => logger.log(msg),
+        warn: (msg) => logger.warning(msg),
+    });
+    inputs.persistentRoot = persistent.root ?? "off";
+    if (persistent.root) {
+        // The gates in every cache layer, the cook action and the post step read it.
+        core.exportVariable(persistent_root_js_1.PERSISTENT_ROOT_ENV, persistent.root);
+    }
+    else {
+        delete process.env[persistent_root_js_1.PERSISTENT_ROOT_ENV];
+    }
+    core.setOutput("persistent-root", persistent.root ?? "");
+    forge_node_cache_js_1.forgeNodeCache.captureMounts(ctx.env);
+    const nodeCacheRoot = (0, ensure_soldr_js_1.forgeNodeCacheRoot)(ctx.env);
+    if ((0, resolve_setup_js_1.setupEnabled)(inputs.enable)) {
+        const sharedTrees = (0, extract_cache_js_1.sharedExtractCachePath)(ctx.env);
+        if (sharedTrees) {
+            const readOnly = new Set((ctx.env[scope_lower_js_1.READONLY_PATHS_ENV] ?? "").split(path.delimiter).map((entry) => entry.trim()).filter(Boolean));
+            readOnly.add(path.resolve(sharedTrees));
+            const paths = [...readOnly].join(path.delimiter);
+            ctx.env[scope_lower_js_1.READONLY_PATHS_ENV] = paths;
+            core.exportVariable(scope_lower_js_1.READONLY_PATHS_ENV, paths);
+        }
+        let bootstrap;
+        ctx.getBootstrapSoldr = () => {
+            const toolCache = nodeCacheRoot ??
+                (persistent.root ? path.join(persistent.root, "bootstrap-cache") : undefined) ??
+                (ctx.env["RUNNER_TOOL_CACHE"]?.trim() || path.join(os.homedir(), ".cache", "setup-soldr"));
+            bootstrap ??= (0, bootstrap_soldr_js_1.ensureBootstrap)(ctx.runnerTemp, (0, bootstrap_soldr_js_1.bootstrapAssetFor)(process.platform, process.arch, (0, solo_toolchain_cache_js_1.detectLibc)()), undefined, path.join(toolCache, "bootstrap"), ctx.env["SETUP_SOLDR_BOOTSTRAP_ARCHIVE"]?.trim(), ctx.env, optionalBudget);
+            return bootstrap;
+        };
+    }
+    // zstd-level: fast compression on self-hosted runners, exported so later
+    // steps' zstd/tar and soldr writers follow it. Resolved before resolveSetup,
+    // whose layer levels read the exported value.
+    {
+        const zstd = (0, zstd_level_js_1.resolveZstdLevel)(inputs.zstdLevel, process.env);
+        for (const note of zstd.ignored)
+            logger.warning(`zstd-level: ${note}`);
+        for (const [name, value] of Object.entries((0, zstd_level_js_1.zstdLevelExports)(zstd)))
+            core.exportVariable(name, value);
+        const line = zstd.level === null
+            ? `zstd-level: ${zstd.reason} (source ${zstd.source}); nothing exported`
+            : `zstd-level: ${zstd.level} (source ${zstd.source}: ${zstd.reason}); exported ZSTD_CLEVEL, ZSTD_NBTHREADS=0, SOLDR_ZSTD_LEVEL`;
+        logger.log(line);
+        core.setOutput("zstd-level", zstd.level === null ? "" : String(zstd.level));
+        try {
+            if (process.env["GITHUB_STEP_SUMMARY"])
+                await core.summary.addRaw(`${line}\n`, true).write();
+        }
+        catch {
+            /* the summary is diagnostics only */
+        }
+    }
+    // ci-debuginfo (forge-ci/gh-runner#1459): lean cargo output on forge dyn
+    // runners; only unset variables are exported.
+    {
+        const lean = (0, ci_debuginfo_js_1.resolveCiDebuginfo)(inputs.ciDebuginfo, process.env);
+        for (const note of lean.ignored)
+            logger.warning(`ci-debuginfo: ${note}`);
+        for (const [name, value] of Object.entries(lean.exports))
+            core.exportVariable(name, value);
+        const exported = Object.entries(lean.exports).map(([k, v]) => `${k}=${v}`);
+        logger.log(`ci-debuginfo: ${[...lean.notes, ...(exported.length ? [`exported ${exported.join(" ")}`] : [])].join("; ")}`);
+    }
+    const result = await (0, resolve_setup_js_1.resolveSetup)(ctx, inputs);
+    await (0, resolve_setup_js_1.applyResolveResult)(result);
+    await (0, phase_timing_js_1.finishPhase)("resolve");
+    // zackees/ci.yml#227: ACT=true selects the local-runner cache profile
+    // (no payload cap, fast zstd). One line so users can see which applied.
+    {
+        const localRunner = (0, local_profile_js_1.isLocalRunner)(process.env);
+        logger.log((0, local_profile_js_1.describeCacheProfile)(localRunner, {
+            payloadMaxBytes: (0, local_profile_js_1.resolveCacheProfileInput)("cache-payload-max-bytes", inputs.cachePayloadMaxBytes, localRunner),
+            zstdLevels: {
+                target: result.targetCacheCompressLevel,
+                toolchain: (0, local_profile_js_1.resolveCacheProfileInput)("solo-toolchain-cache-level", inputs.soloToolchainCacheLevel, localRunner),
+                cook: (0, local_profile_js_1.cacheProfileDefault)("cook-base-zstd-level", localRunner || Boolean(persistent.root)),
+            },
+        }));
+    }
+    // Always emit the cache-keys manifest right after resolve so workflow
+    // steps that run between main and post (e.g. actions/upload-artifact)
+    // can read it. The four keys are fully determined by resolveSetup and
+    // never change later in the run.
+    writeCacheKeysManifest(result, ctx.runnerTemp, (msg) => logger.log(msg));
+    const logging = (0, diagnostics_js_1.loggingEnabled)(inputs.logging);
+    if (logging) {
+        (0, diagnostics_js_1.dumpDiagnostics)({
+            phase: "main",
+            env: process.env,
+            rawInputs: inputs,
+            result,
+            logger,
+            stepSummaryPath: process.env["GITHUB_STEP_SUMMARY"]?.trim() || undefined,
+        });
+    }
+    const dryRun = TRUTHY.has((process.env["SETUP_SOLDR_DRY_RUN"] ?? "").trim().toLowerCase());
+    if (dryRun) {
+        logger.log("DRY RUN: setup-soldr dry run — skipping cache, install, and verify");
+        await (0, phase_timing_js_1.finishPhase)("action");
+        return;
+    }
+    // Persist resolve state for the post-job step.
+    core.saveState("resolveResult", JSON.stringify(result));
+    core.saveState("persistentRoot", persistent.root ?? "");
+    core.saveState("persistentMainComplete", "false");
+    core.saveState("buildCacheMode", result.buildCache.mode);
+    // Ledger probes: what the persistent root held before this job touched it.
+    const ledgerDirs = {
+        soldr: path.dirname(result.soldrPath),
+        "rust-toolchain": path.join(result.rustupHome, "toolchains"),
+        "cargo-home": path.join(result.cargoHome, "registry"),
+        zccache: result.buildCache.path,
+    };
+    const ledgerBefore = persistent.root
+        ? Object.fromEntries(Object.entries(ledgerDirs).map(([k, d]) => [k, (0, cache_ledger_js_1.probeDirEntries)(d)]))
+        : null;
+    // #691: ledger layers a cold root filled read-only from the Actions cache.
+    const seededLayers = new Set();
+    const buildSeedLayer = result.persistentRoot && result.buildCache.seedFromActions ? "build-cache" : undefined;
+    const registrySeedLayer = result.persistentRoot && result.cargoRegistryCache.seedFromActions ? "cargo-registry" : undefined;
+    let toolchainPhaseMs = null;
+    let installPhaseMs = null;
+    core.saveState("logging", logging ? "true" : "false");
+    core.saveState("preserveSourceMtimes", isTruthy(inputs.preserveSourceMtimes) ? "true" : "false");
+    const statsMode = result.stats;
+    const debugMode = result.debugMode;
+    const debugLog = debugMode ? (msg) => logger.log(msg) : () => undefined;
+    const statsCollector = new stats_collector_js_1.StatsCollector();
+    const dependencyCacheMatchedKeys = [];
+    // ---- source-mtime-normalize ----
+    if (isTruthy(inputs.sourceMtimeNormalize)) {
+        await (0, normalize_source_mtime_js_1.normalizeSourceMtime)({ workspace: ctx.workspace, enabled: true });
+    }
+    const cacheFlags = resolveRuntimeCacheFlags(inputs.cache, result.buildCache.enabled, inputs.soldrMiniCache, inputs.soloToolchainCache);
+    const cacheEnabled = cacheFlags.setup;
+    const buildCacheEnabled = cacheFlags.build;
+    core.saveState("cacheUmbrellaEnabled", cacheEnabled ? "true" : "false");
+    core.saveState("setupCacheEnabled", cacheEnabled && result.setupCache.paths.length > 0 ? "true" : "false");
+    core.saveState("setupCacheExactHit", "false");
+    core.saveState("setupCacheMatchedKey", "");
+    // setup-soldr#796 item 1: catalogue binaries get a layer that saves. The
+    // shared tools dir is exported now, before anything runs soldr.
+    const catalogueCacheEnabled = cacheEnabled && result.enabled && !result.persistentRoot;
+    const sharedTools = (0, catalogue_cache_js_1.resolveSharedToolsDir)(process.env, result.soldrRoot);
+    if (catalogueCacheEnabled && sharedTools.exportValue) {
+        core.exportVariable(catalogue_cache_js_1.SHARED_TOOLS_ENV, sharedTools.exportValue);
+        process.env[catalogue_cache_js_1.SHARED_TOOLS_ENV] = sharedTools.exportValue;
+    }
+    core.saveState("catalogueCacheEnabled", "false");
+    core.saveState("targetCacheEnabled", result.targetCache.enabled ? "true" : "false");
+    core.saveState("targetCacheExactHit", "false");
+    core.saveState("targetCacheMatchedKey", "");
+    core.saveState("buildCacheEnabled", buildCacheEnabled ? "true" : "false");
+    core.saveState("buildCacheExactHit", "false");
+    core.saveState("buildCacheMatchedKey", "");
+    core.saveState("cargoRegistryCacheEnabled", result.cargoRegistryCache.enabled ? "true" : "false");
+    core.saveState("cargoRegistryCacheExactHit", "false");
+    core.saveState("cargoRegistryCacheMatchedKey", "");
+    core.saveState("dylintCacheEnabled", result.dylintCache.enabled ? "true" : "false");
+    core.saveState("dylintCacheExactHit", "false");
+    core.saveState("dylintCacheMatchedKey", "");
+    core.saveState("dylintOutputCacheEnabled", result.dylintCache.outputCacheEnabled ? "true" : "false");
+    core.saveState("dylintOutputCacheExactHit", "false");
+    core.saveState("dylintOutputCacheMatchedKey", "");
+    core.saveState("blessedPrepareCacheEnabled", result.blessedPrepareCache.enabled ? "true" : "false");
+    core.saveState("blessedPrepareCacheExactHit", "false");
+    core.saveState("blessedPrepareCacheMatchedKey", "");
+    core.saveState("blessedPrepareComplete", "false");
+    // Plan soldr-mini-cache restore now, but perform the extract inside the
+    // install phase. Restoring this layer in the background can rewrite the
+    // install dir while later phases spawn PATH tools, which surfaced as Linux
+    // ETXTBSY on the warm demo after soldr-cook started invoking soldr earlier.
+    const miniEnabled = cacheFlags.mini;
+    const miniInstallDir = path.dirname(result.soldrPath);
+    const miniArchive = `${miniInstallDir}.tar.zst`;
+    let miniHit = false;
+    let miniKey = "";
+    let miniSkipReason = "";
+    let miniRestoreEligible = false;
+    if (miniEnabled) {
+        const eligibility = (0, soldr_mini_cache_js_1.isEligibleForMiniCache)({
+            hasRef: Boolean(result.soldrRef.trim()),
+            ...(result.soldrOverride
+                ? { override: { sha256: result.soldrOverride.sha256, localPath: result.soldrOverride.localPath } }
+                : {}),
+            enable: result.enabled,
+            resolvedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
+        });
+        if (eligibility.eligible) {
+            const version = result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim();
+            miniKey = (0, soldr_mini_cache_js_1.buildMiniCacheKey)({
+                runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
+                runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
+                libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
+                soldrVersion: version,
+                // #796: an override's bytes are named by its pinned digest.
+                ...(result.soldrOverride ? { sha256: result.soldrOverride.sha256 } : {}),
+            });
+            miniRestoreEligible = true;
+            logger.log(`soldr-mini-cache: key=${miniKey} installDir=${miniInstallDir}`);
+        }
+        else {
+            miniSkipReason = eligibility.reason;
+        }
+    }
+    // The install runs once: in the install phase, or earlier when the
+    // verdict preflight needs soldr before the restores (setup-soldr#594).
+    let soldrInstalled = false;
+    const installSoldr = async () => {
+        if (soldrInstalled)
+            return;
+        soldrInstalled = true;
+        const verifiedNodeInstall = result.enabled && Boolean((0, forge_node_cache_js_1.forgeNodeMount)("SOLDR_CACHE_DIR", ctx.env));
+        const ensure = () => (0, ensure_soldr_js_1.ensureSoldr)({
+            resolveResult: result, githubToken: ctx.githubToken,
+            getBootstrapSoldr: ctx.getBootstrapSoldr, nodeCacheRoot: nodeCacheRoot ?? "", budget: optionalBudget,
+        });
+        if (verifiedNodeInstall)
+            await ensure();
+        if (miniRestoreEligible) {
+            // Existing Forge installs verify release checksums. Keep the restored
+            // miniature out of the installed bin directory until that check runs.
+            const restoreDir = verifiedNodeInstall
+                ? path.join(ctx.runnerTemp, "setup-soldr-mini-node", path.basename(miniInstallDir))
+                : miniInstallDir;
+            const miniT0 = Date.now();
+            const restore = await (0, soldr_mini_cache_js_1.restoreMiniCache)({
+                exactKey: miniKey,
+                installDir: restoreDir,
+                archivePath: miniArchive,
+                longWindow: 27,
+                debug: debugMode,
+                log: (msg) => logger.log(msg),
+                warn: (msg) => logger.warning(msg),
+                binaryPath: path.join(restoreDir, path.basename(result.soldrPath)),
+                ...(verifiedNodeInstall ? {
+                    liveReady: () => true,
+                    verifyBinary: async (restoredPath) => {
+                        try {
+                            return fs.readFileSync(restoredPath).equals(fs.readFileSync(result.soldrPath));
+                        }
+                        catch {
+                            return false;
+                        }
+                    },
+                } : {}),
+                expectedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
+            });
+            if (!restore.hit && restore.archiveBytes > 0)
+                forge_node_cache_js_1.forgeNodeCache.reject("soldr-mini-cache");
+            miniHit = restore.hit;
+            statsCollector.record({
+                label: "soldr-mini-cache",
+                operation: "restore",
+                hit: restore.hit,
+                key: miniKey,
+                matchedKey: restore.matchedKey,
+                restoreKeys: [],
+                archiveBytes: restore.archiveBytes || null,
+                inflatedBytes: null,
+                fileCount: null,
+                durationMs: Date.now() - miniT0,
+                timestamp: new Date().toISOString(),
+            });
+        }
+        else if (miniSkipReason) {
+            logger.log(`soldr-mini-cache: skipped — ${miniSkipReason}`);
+        }
+        else if (!miniEnabled) {
+            logger.log("soldr-mini-cache: disabled via soldr-mini-cache=false");
+        }
+        core.saveState("soldrMiniEnabled", miniEnabled ? "true" : "false");
+        core.saveState("soldrMiniExactKey", miniKey);
+        core.saveState("soldrMiniHit", miniHit ? "true" : "false");
+        core.saveState("soldrMiniInstallDir", miniInstallDir);
+        core.saveState("soldrMiniArchive", miniArchive);
+        if (result.enabled) {
+            // On mini-cache hit, ensureSoldr's installedVersion() check sees the
+            // restored binary at the expected path with the expected version and
+            // short-circuits — no GH fetch.
+            if (!verifiedNodeInstall)
+                await ensure();
+        }
+        else {
+            (0, install_passthrough_js_1.installPassthrough)({
+                soldrPath: result.soldrPath,
+                isWindows: process.platform === "win32",
+                log: (msg) => logger.log(msg),
+            });
+            logger.warning("setup-soldr: enable=false — installed a passthrough stub at " +
+                `${result.soldrPath}. \`soldr <tool> <args>\` will run \`<tool> <args>\` ` +
+                "verbatim, and soldr-aware caching/observability is disabled.");
+        }
+        const source = !result.enabled ? "passthrough"
+            : result.soldrSourcePath || result.soldrRef ? "source build"
+                : result.soldrOverride ? result.soldrOverride.source ?? "operator override"
+                    : "release";
+        const line = `Soldr install source: ${source}`;
+        logger.log(line);
+        if (process.env["GITHUB_STEP_SUMMARY"]) {
+            try {
+                await core.summary.addRaw(line, true).write();
+            }
+            catch (error) {
+                logger.warning(`setup-soldr: could not write the install source to the job summary: ${String(error)}`);
+            }
+        }
+    };
+    // ---- verdict preflight (setup-soldr#593/#594, soldr#3894) ----
+    await (0, phase_timing_js_1.markPhase)("verdict-preflight");
+    const verdict = await (0, verdict_setup_js_1.verdictPreflight)({
+        mode: (0, verdict_setup_js_1.parseVerdictsInput)(inputs.verdicts),
+        enabled: result.enabled && cacheEnabled,
+        shimsEnabled: result.shimsEnabled,
+        workspace: result.workspace,
+        soldrPath: result.soldrPath,
+        runnerTemp: ctx.runnerTemp,
+        installSoldr,
+        log: (msg) => logger.log(msg),
+    });
+    await (0, phase_timing_js_1.finishPhase)("verdict-preflight");
+    if (verdict.lazy) {
+        await (0, verdict_setup_js_1.finishLazySetup)({ result, logger });
+        core.saveState("persistentMainComplete", "true");
+        await (0, phase_timing_js_1.finishPhase)("action");
+        return;
+    }
+    // ---- Git-DAG snapshot remote restore (forge-ci/soldr#4708/#4717/#4259) ----
+    // Forge-ci-first: auto-discovers FORGE_SNAPSHOT_REMOTE / FORGE_SNAPSHOT_DIR
+    // on forge-ci nodes (FORGE_CACHE_MODE=node), stays inert on hosted runners
+    // unless explicitly configured. A hit hydrates the embedded compiler store
+    // and short-circuits legacy build-cache archive restores below; misses and
+    // unreachable remotes degrade cleanly without failing the job.
+    const snapshotConfig = (0, snapshot_remote_js_1.resolveSnapshotRemoteConfig)({
+        snapshotRemote: inputs.snapshotRemote,
+        snapshotRestore: inputs.snapshotRestore,
+        snapshotCapture: inputs.snapshotCapture,
+        cacheEnabled,
+        soldrEnabled: result.enabled,
+        env: process.env,
+        warn: (m) => core.warning(m),
+    });
+    let snapshotRestore = null;
+    core.setOutput("snapshot-remote", snapshotConfig.redactedUrl);
+    core.setOutput("snapshot-restore-status", snapshotConfig.restoreEnabled ? "skipped" : "disabled");
+    core.setOutput("snapshot-restore-hit", "false");
+    core.setOutput("snapshot-restore-key", "");
+    core.setOutput("snapshot-restore-json", JSON.stringify({
+        status: snapshotConfig.restoreEnabled ? "skipped" : "disabled",
+        hit: false,
+        remoteUrl: snapshotConfig.redactedUrl,
+        reason: snapshotConfig.disabledReason,
+        shortCircuitedBuildCache: false,
+    }));
+    if (snapshotConfig.restoreEnabled) {
+        await (0, phase_timing_js_1.markPhase)("snapshot-restore");
+        await installSoldr();
+        const snapT0 = Date.now();
+        snapshotRestore = await (0, snapshot_remote_js_1.runSnapshotRemoteRestore)({
+            budget: optionalBudget,
+            soldrPath: result.soldrPath,
+            remoteUrl: snapshotConfig.remoteUrl,
+            workspace: result.workspace,
+            env: process.env,
+            setSecret: (s) => core.setSecret(s),
+            log: (m) => logger.log(m),
+            warn: (m) => logger.warning(m),
+        });
+        const shortCircuitedBuildCache = snapshotRestore.hit && buildCacheEnabled;
+        core.setOutput("snapshot-restore-status", snapshotRestore.status);
+        core.setOutput("snapshot-restore-hit", snapshotRestore.hit ? "true" : "false");
+        core.setOutput("snapshot-restore-key", snapshotRestore.keyId);
+        core.setOutput("snapshot-restore-json", JSON.stringify({
+            status: snapshotRestore.status,
+            hit: snapshotRestore.hit,
+            remoteUrl: snapshotRestore.remoteUrl,
+            keyId: snapshotRestore.keyId,
+            compatKey: snapshotRestore.compatKey,
+            matchKind: snapshotRestore.matchKind,
+            ancestorDistance: snapshotRestore.ancestorDistance,
+            zccacheSeed: snapshotRestore.zccacheSeed,
+            filesMaterialized: snapshotRestore.filesMaterialized,
+            filesReflinked: snapshotRestore.filesReflinked,
+            filesCopied: snapshotRestore.filesCopied,
+            elapsedMs: snapshotRestore.elapsedMs,
+            degraded: snapshotRestore.degraded,
+            reason: snapshotRestore.reason,
+            shortCircuitedBuildCache,
+        }));
+        statsCollector.record({
+            label: "snapshot-remote",
+            operation: "restore",
+            status: snapshotRestore.status,
+            hit: snapshotRestore.hit,
+            key: snapshotConfig.redactedUrl,
+            matchedKey: snapshotRestore.matchedKey,
+            restoreKeys: [],
+            archiveBytes: null,
+            inflatedBytes: null,
+            fileCount: snapshotRestore.hit ? snapshotRestore.filesMaterialized : null,
+            durationMs: Date.now() - snapT0,
+            timestamp: new Date().toISOString(),
+        });
+        await (0, phase_timing_js_1.finishPhase)("snapshot-restore");
+    }
+    else if (snapshotConfig.remoteUrl) {
+        logger.log(`snapshot-remote: restore skipped (${snapshotConfig.disabledReason})`);
+    }
+    const snapshotState = {
+        remoteUrl: snapshotConfig.remoteUrl,
+        captureMode: snapshotConfig.captureMode,
+        restoreStatus: snapshotRestore?.status ?? (snapshotConfig.restoreEnabled ? "skipped" : "disabled"),
+        restoreHit: Boolean(snapshotRestore?.hit),
+        restoreKeyId: snapshotRestore?.keyId ?? "",
+    };
+    core.saveState("snapshotRemote", JSON.stringify(snapshotState));
+    // ---- parallel restores ----
+    // setup-cache, target-cache, build-cache, and cargo-registry write to
+    // disjoint paths and have no inter-dependencies, so they run concurrently.
+    // Sequential previously: ~18s on warm runs (setup 0.2s + target 7.7s +
+    // build 5s + cargo-registry 5s). Parallel: ~max(those) ≈ 8s. Saves ~10s.
+    //
+    // Layers that must stay sequential (wired below): solo-toolchain (writes
+    // RUSTUP_HOME, must precede ensureRustToolchain), soldr-mini (writes
+    // install dir, must precede ensureSoldr), cook (writes target/ and needs
+    // the soldr binary). Cargo-registry was previously after-cook — it's been
+    // moved into this parallel block because nothing the soldr install path
+    // touches depends on its hydrated cargo registry state.
+    await (0, phase_timing_js_1.markPhase)("parallel-restore");
+    let setupCacheExactHit = false;
+    // Capture target-cache match status so we can skip the redundant cook restore.
+    // target-cache (full prior build, ~1.5 GB) contains compiled deps; cook-cache
+    // (~2.5 GB inflated) also contains compiled deps. When target-cache matched
+    // at the lockfile/shape/toolchain level (exact OR parent-SHA OR lock-prefix
+    // fallback), we have target/deps/ already populated with identical content —
+    // cook restore would just overwrite. Skipping saves ~5–10 s per warm run.
+    // A looser restoreKeyLockfile-only match (different shape) is NOT enough to
+    // skip cook, since cook output may differ across shapes.
+    let targetCacheMatchedKey = "";
+    const setupRestorePromise = (async () => {
+        if (!(cacheEnabled && result.setupCache.paths.length > 0))
+            return;
+        const t0 = Date.now();
+        const restore = await restoreCacheSafe(result.setupCache.paths, result.setupCache.key, [result.setupCache.restorePrefix], logger, { layer: "setup-cache", immutable: true });
+        setupCacheExactHit = restore.hit;
+        core.setOutput("cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
+        core.setOutput("setup_cache_hit", restore.hit ? "true" : "false");
+        core.setOutput("setup_cache_matched_key", restore.matchedKey);
+        core.saveState("setupCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("setupCacheMatchedKey", restore.matchedKey);
+        // Expose for ensure_rust_toolchain to read via env. Must be visible by
+        // the time toolchain phase runs — guaranteed by the Promise.all below.
+        process.env["SETUP_SOLDR_SETUP_CACHE_EXACT_HIT"] = restore.hit ? "true" : "false";
+        statsCollector.record({
+            label: "setup-cache", operation: "restore", hit: restore.hit,
+            key: result.setupCache.key, matchedKey: restore.matchedKey,
+            restoreKeys: [result.setupCache.restorePrefix],
+            archiveBytes: null, inflatedBytes: null, fileCount: null,
+            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
+        });
+        if (debugMode)
+            debugLog(`[debug] setup-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
+    })();
+    const catalogueRestorePromise = (async () => {
+        if (!catalogueCacheEnabled)
+            return;
+        const t0 = Date.now();
+        let generation = null;
+        let validDigests = [];
+        try {
+            const file = await (0, soldr_toolchain_origins_cjs_1.fetchToolchainFile)("catalogue.v2.json", { env: process.env, fileTimeoutMs: 10_000, log: (m) => logger.log(m) });
+            const body = file.body.toString("utf8");
+            generation = (0, catalogue_cache_js_1.catalogueGeneration)(body);
+            validDigests = (0, catalogue_cache_js_1.catalogueEntryDigests)(body);
+        }
+        catch (err) {
+            logger.log(`catalogue-cache: generation lookup failed (${err instanceof Error ? err.message : String(err)}); keying on 'unknown'`);
+        }
+        // #819: the bundle is keyed on the digests this job fetched last time,
+        // which its plan names; host and container layouts never share a key.
+        const keyParts = {
+            runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
+            runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
+            libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
+            context: (0, catalogue_cache_js_1.catalogueExecutionContext)({ soldrRoot: result.soldrRoot, dockerenv: fs.existsSync("/.dockerenv") }),
+            soldrVersion: result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim() || "unknown",
+            generation,
+            job: (0, catalogue_cache_js_1.catalogueJobIdentity)(process.env, [(0, ensure_soldr_js_1.detectTarget)().target, ...result.toolchain.targets, ...result.dylintCache.crossTargets]),
+        };
+        const planFile = (0, catalogue_cache_js_1.cataloguePlanFile)(result.soldrRoot);
+        const validFile = (0, catalogue_cache_js_1.catalogueValidDigestsFile)(result.soldrRoot);
+        try {
+            fs.mkdirSync(path.dirname(validFile), { recursive: true });
+            fs.writeFileSync(validFile, JSON.stringify(validDigests));
+        }
+        catch {
+            // Post then keeps every stored digest.
+        }
+        const planLookup = (0, catalogue_cache_js_1.cataloguePlanKeys)(keyParts, null);
+        const planRestore = await restoreCacheSafe([planFile], planLookup.key, planLookup.restoreKeys, logger, {
+            layer: "catalogue-cache", immutable: true,
+        });
+        let planned = [];
+        try {
+            planned = planRestore.matchedKey ? (0, catalogue_cache_js_1.parseCataloguePlan)(fs.readFileSync(planFile, "utf8")) : [];
+        }
+        catch {
+            planned = [];
+        }
+        const bundleKey = planned.length > 0 ? (0, catalogue_cache_js_1.catalogueBundleKey)(keyParts, planned) : "";
+        const bundleRestore = bundleKey
+            ? await restoreCacheSafe((0, catalogue_cache_js_1.catalogueBundlePaths)(result.soldrRoot, planned), bundleKey, [], logger, {
+                layer: "catalogue-cache", immutable: true,
+            })
+            : { hit: false, matchedKey: "" };
+        logger.log(`catalogue-cache: plan=${planRestore.matchedKey || "(none)"} digests=${planned.length} ` +
+            `bundle=${bundleKey || "(none)"} hit=${bundleRestore.hit} context=${keyParts.context}`);
+        core.saveState("catalogueCacheEnabled", "true");
+        core.saveState("catalogueCacheKeyParts", JSON.stringify(keyParts));
+        core.saveState("catalogueCacheSoldrRoot", result.soldrRoot);
+        core.saveState("catalogueCachePlanKey", planRestore.matchedKey);
+        core.saveState("catalogueCacheBundleKey", bundleRestore.hit ? bundleKey : "");
+        statsCollector.record({
+            label: "catalogue-cache", operation: "restore", hit: bundleRestore.hit,
+            key: bundleKey || planLookup.key, matchedKey: bundleRestore.matchedKey || planRestore.matchedKey,
+            restoreKeys: planLookup.restoreKeys,
+            archiveBytes: null, inflatedBytes: null, fileCount: null,
+            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
+        });
+    })();
+    const targetRestorePromise = (async () => {
+        if (!result.targetCache.enabled)
+            return;
+        const targetPaths = result.targetCache.paths
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0);
+        if (targetPaths.length === 0)
+            return;
+        const restoreKeys = [];
+        if (result.targetCache.restoreKeyParent)
+            restoreKeys.push(result.targetCache.restoreKeyParent);
+        if (result.targetCache.restoreKeyLock)
+            restoreKeys.push(result.targetCache.restoreKeyLock);
+        if (result.targetCache.restoreKeyLockfile)
+            restoreKeys.push(result.targetCache.restoreKeyLockfile);
+        const t0 = Date.now();
+        const restore = await restoreCacheSafe(targetPaths, result.targetCache.key, restoreKeys, logger, {
+            layer: "target-cache",
+            mutable: true,
+            selfValidating: false,
+        });
+        core.setOutput("target-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("target-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
+        core.setOutput("target_cache_hit", restore.hit ? "true" : "false");
+        core.setOutput("target_cache_matched_key", restore.matchedKey);
+        core.saveState("targetCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("targetCacheMatchedKey", restore.matchedKey);
+        targetCacheMatchedKey = restore.matchedKey;
+        if (restore.matchedKey)
+            dependencyCacheMatchedKeys.push(restore.matchedKey);
+        statsCollector.record({
+            label: "target-cache", operation: "restore", hit: restore.hit,
+            key: result.targetCache.key, matchedKey: restore.matchedKey, restoreKeys,
+            archiveBytes: null, inflatedBytes: null, fileCount: null,
+            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
+        });
+        if (debugMode)
+            debugLog(`[debug] target-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
+    })();
+    // setup-soldr#797: `build-cache` gates only the Actions transport. The fleet
+    // and S3 tiers exist for the runs the Actions cache cannot serve (merge
+    // queues, the 10 GB repository budget), so they run whenever configured.
+    // #691: a cold root seeds through the normal restore order, S3 first when
+    // configured; allowS3Save refuses the upload on a root.
+    const s3Configured = Boolean((0, s3_cache_js_1.configFromEnv)(process.env));
+    const fleetConfig = (0, fleet_cache_js_1.configFromEnv)(process.env);
+    // The identity must carry the toolchain: `restoreKeyToolchain` is the
+    // toolchain+job prefix the actions/cache key already uses, and without it the
+    // identity would collapse to os/arch, which is the same on both sides of a
+    // rustc bump — a store that then hands a build artifacts from another
+    // compiler. There is no safe fallback, so the tier stays off instead.
+    const fleetToolchain = result.buildCache.restoreKeyToolchain.trim();
+    const buildTiers = (0, build_cache_tiers_js_1.planBuildCacheTiers)({
+        storeEligible: result.buildCache.storeEligible ?? buildCacheEnabled,
+        actions: buildCacheEnabled,
+        fleetConfigured: Boolean(fleetConfig),
+        s3Configured,
+        fleetToolchain,
+        persistentRoot: result.persistentRoot ?? "",
+        seedLayer: Boolean(buildSeedLayer),
+    });
+    for (const line of buildTiers.skipped)
+        logger.log(line);
+    // s3-bucket set but its credentials absent: say so even when the Actions
+    // transport is off, so a configured tier is never silently inert.
+    const s3Off = s3Configured || result.persistentRoot || !(result.buildCache.storeEligible ?? buildCacheEnabled)
+        ? null : (0, s3_cache_js_1.s3OffNotice)(process.env);
+    if (s3Off?.level === "warning")
+        core.warning(s3Off.message);
+    else if (s3Off)
+        logger.log(s3Off.message);
+    if (buildTiers.store && !buildTiers.actions) {
+        logger.log(`build-cache: actions/cache transport off (build-cache=false); remote tiers: ${[
+            buildTiers.fleet ? "fleet" : "", buildTiers.s3 ? "s3" : "",
+        ].filter(Boolean).join(", ")}`);
+    }
+    core.saveState("buildCacheRemoteTiers", buildTiers.fleet || buildTiers.s3 ? "true" : "false");
+    const buildRestorePromise = (async () => {
+        if (!buildTiers.store)
+            return;
+        const buildCachePath = result.buildCache.path;
+        const archivePath = result.buildCache.archivePath ?? `${buildCachePath}.tar.zst`;
+        const restoreKeys = [];
+        if (result.buildCache.restoreKeyParent)
+            restoreKeys.push(result.buildCache.restoreKeyParent);
+        if (result.buildCache.restoreKeyToolchain)
+            restoreKeys.push(result.buildCache.restoreKeyToolchain);
+        if (result.buildCache.restoreKeyOsArch)
+            restoreKeys.push(result.buildCache.restoreKeyOsArch);
+        const explicitKey = (inputs.key ?? "").trim();
+        if (explicitKey && explicitKey !== "auto") {
+            if (explicitKey.length > 512 || explicitKey.includes(","))
+                throw new Error("invalid build-cache key override");
+            result.buildCache.key = explicitKey;
+            restoreKeys.length = 0;
+            core.saveState("resolveResult", JSON.stringify(result));
+        }
+        const legacyKey = result.buildCache.key;
+        let selectedKey = "";
+        let localAncestorKey = false;
+        let selectionTelemetry = null;
+        // The ancestor planner reads the Actions cache index; it has nothing to
+        // choose from when the Actions transport is off.
+        if (buildTiers.actions && (0, ancestor_cache_js_1.autoKeyEnabled)(inputs.key, inputs.autoKey) && !result.persistentRoot) {
+            try {
+                const fine = (0, cache_keys_js_1.shortJsonHash)({
+                    legacyKey, mode: result.buildCache.mode,
+                    profile: result.targetCache.profile, lock: result.targetCache.lockfileHash,
+                    config: await (0, cache_keys_js_1.cargoConfigHash)(result.workspace),
+                    manifests: await (0, cache_keys_js_1.workspaceManifestHash)(result.workspace),
+                    targetEnv: (0, cache_keys_js_1.targetEnvHash)(process.env),
+                });
+                const local = (0, local_profile_js_1.isLocalRunner)(process.env);
+                // setup-soldr#575: on a local runner a Cargo.lock change (a version
+                // bump) used to leave nothing to restore. Prefix the identity with a
+                // lockfile-free family so the newest same-family store is the fallback.
+                const family = local ? (0, cache_keys_js_1.shortJsonHash)({
+                    jobPrefix: result.buildCache.restoreKeyToolchain, mode: result.buildCache.mode,
+                    profile: result.targetCache.profile, targetEnv: (0, cache_keys_js_1.targetEnvHash)(process.env),
+                }) : undefined;
+                const identity = family === undefined ? fine : `${family}${fine}`;
+                const plan = local
+                    ? await (0, ancestor_cache_github_js_1.planLocalAncestorRestore)({ workspace: result.workspace, identity, family, env: process.env })
+                    : await (0, ancestor_cache_github_js_1.planAncestorRestore)({ workspace: result.workspace, identity,
+                        token: ctx.githubToken, env: process.env, trustedWriters: inputs.autoKeyTrustedWriters });
+                if (plan.restorePrefix) {
+                    restoreKeys.unshift(...(plan.familyPrefix ? [plan.restorePrefix, plan.familyPrefix] : [plan.restorePrefix]));
+                    localAncestorKey = true;
+                }
+                selectedKey = plan.selection.entry?.key ?? "";
+                selectionTelemetry = (0, ancestor_cache_telemetry_js_1.ancestorTelemetry)(identity, plan);
+                result.buildCache.key = plan.writeKey;
+                core.saveState("resolveResult", JSON.stringify(result));
+                core.saveState("ancestorBuildWriter", JSON.stringify({ ...plan.writer, ref: plan.ref }));
+                logger.log(`build-cache ancestor: ${plan.selection.reason} key=${selectedKey || "legacy"} cache_id=${plan.selection.entry?.id ?? "none"} identity=${identity} distance=${plan.selection.distance ?? "unknown"} scan_ms=${plan.elapsedMs} api_ms=${plan.apiMs} requests=${plan.requests} rate_limit_remaining=${plan.rateLimitRemaining ?? "unknown"}`);
+                await core.summary.addHeading("Build-cache ancestor pilot", 3).addTable([
+                    ["Choice", "Distance", "Scan ms", "GET requests"],
+                    [selectedKey || plan.selection.reason, String(plan.selection.distance ?? "unknown"), String(plan.elapsedMs), String(plan.requests)],
+                ]).write();
+            }
+            catch (error) {
+                logger.warning(`build-cache ancestor: legacy fallback: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
+        (0, ancestor_cache_telemetry_js_1.publishBuildCachePlan)(result.buildCache.key, selectionTelemetry, core.setOutput);
+        const t0 = Date.now();
+        // @actions/cache hashes the `paths` array into a "version" key — save and
+        // restore MUST pass the same array or the lookup misses even when the
+        // entry exists. post.ts saves `[archivePath]` (just the .tar.zst), so
+        // restore must use the same single-path array. The decompression below
+        // unpacks archivePath → buildCachePath afterwards.
+        // Optional S3 remote cache (off unless s3-bucket + credential env are
+        // set). An S3 or L2-seed hit writes archivePath directly and skips the
+        // actions/cache lookup; a miss falls through to it unchanged.
+        let restore = { hit: false, matchedKey: "" };
+        const s3 = buildTiers.s3 ? (0, s3_cache_js_1.configFromEnv)(process.env) : null;
+        if (s3 && buildSeedLayer)
+            logger.log(`build-cache: seeding cold persistent root from the S3 tier first (#691)`);
+        // Fleet tier (forge-ci/cache): a store a merge_group run may publish to.
+        // It runs before the S3 and Actions tiers and, on a hit, hands the build a
+        // cache dir it can use immediately -- there is no archive to decompress
+        // afterwards, which is what the `fleet:` marker tells the checks below.
+        const snapshotLegacyPlan = (0, snapshot_remote_js_1.planPostSnapshotLegacyLayers)(Boolean(snapshotRestore?.hit), {
+            fleetCache: buildTiers.fleet,
+            s3Cache: Boolean(s3),
+            actionsBuildCache: buildTiers.actions,
+        });
+        if (snapshotLegacyPlan.shortCircuited && snapshotRestore?.matchedKey) {
+            restore = { hit: true, matchedKey: snapshotRestore.matchedKey };
+            logger.log(`build-cache: short-circuited legacy restore tiers via snapshot-remote hit (${snapshotRestore.matchedKey})`);
+        }
+        if (snapshotLegacyPlan.runFleetBuildCache && fleetConfig && fleetToolchain) {
+            const fleet = await (0, fleet_restore_hook_js_1.runFleetRestore)({
+                budget: optionalBudget,
+                config: fleetConfig,
+                repository: process.env["GITHUB_REPOSITORY"] ?? "",
+                identity: (0, fleet_cache_js_1.deriveIdentity)({
+                    platform: process.env["RUNNER_OS"],
+                    architecture: process.env["RUNNER_ARCH"],
+                    toolchain: fleetToolchain,
+                }),
+                cacheDir: result.buildCache.path,
+                persistentRoot: result.persistentRoot,
+                s3Configured: Boolean(s3),
+                log: (m) => logger.log(m),
+            });
+            if (fleet.state)
+                core.saveState("fleetCache", fleet.state);
+            if (fleet.attempted) {
+                logger.log(fleet.hit
+                    ? `fleet-cache: hit, ${fleet.applied} layer(s) applied to ${result.buildCache.path}`
+                    : `fleet-cache: miss (${fleet.reason})`);
+            }
+            else if (fleet.reason !== "fleet tier is off") {
+                logger.log(`fleet-cache: skipped (${fleet.reason})`);
+            }
+            if (fleet.restore && process.env["GITHUB_STEP_SUMMARY"]) {
+                try {
+                    await core.summary.addHeading("Fleet cache", 3)
+                        .addRaw((0, fleet_cache_js_1.fleetRestoreSummary)(fleet.restore), true).write();
+                }
+                catch (error) {
+                    logger.warning(`fleet-cache: could not write step summary: ${String(error)}`);
+                }
+            }
+            if (fleet.hit)
+                restore = { hit: true, matchedKey: fleet.matchedKey };
+        }
+        const snapshotHit = (0, snapshot_remote_js_1.isSnapshotHit)(restore.matchedKey);
+        const fleetHit = (0, fleet_restore_hook_js_1.isFleetHit)(restore.matchedKey);
+        // Both tiers may be configured; the fleet one simply runs first. A fleet hit
+        // means the cache dir is already populated, so S3 must not write an archive
+        // over it -- two sources in one tree is neither.
+        if (snapshotLegacyPlan.runS3BuildCache && s3 && !fleetHit && !snapshotHit) {
+            for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
+                core.setSecret(secret);
+            const s3Restore = await (0, s3_cache_js_1.restoreFamily)(s3.client(), {
+                budget: optionalBudget,
+                family: "build",
+                key: selectedKey || result.buildCache.key,
+                restoreKeys: [...(selectedKey ? [result.buildCache.key] : []), ...restoreKeys],
+                archivePath,
+                l2Root: (0, s3_cache_js_1.l2RootFor)(process.env, result.setupCache.setupCachePath),
+                log: (m) => logger.log(m),
+            });
+            core.saveState("s3BuildState", JSON.stringify(s3Restore.state));
+            restore = { hit: false, matchedKey: s3Restore.matchedKey };
+        }
+        // gh-runner#75: a cold root reads the entry a hosted run saved. The
+        // Actions cache keys an entry's version on the literal path, so ask for
+        // the hosted path and move the archive from where it extracts here.
+        const seedPaths = buildTiers.actions && buildSeedLayer && result.persistentRoot
+            ? (0, persistent_root_js_1.hostedSeedPaths)({
+                archivePath,
+                persistentRoot: result.persistentRoot,
+                workspace: ctx.workspace,
+                repository: process.env["GITHUB_REPOSITORY"] ?? "",
+            })
+            : null;
+        const restorePaths = seedPaths ? [seedPaths.versionPath] : [archivePath];
+        const buildNodeOptions = {
+            seedLayer: buildSeedLayer,
+            layer: "build-cache",
+            deferPublish: true,
+            mutable: true,
+            selfValidating: true,
+            liveReady: () => Boolean(result.buildCache.archivePath) && !(0, persistent_root_js_1.zccacheStoreCold)(buildCachePath),
+        };
+        const actionsRestoreFrom = restore.matchedKey;
+        if (!restore.matchedKey && snapshotLegacyPlan.runActionsBuildCache) {
+            // setup-soldr#682: the legacy key is commit-free. Look up its newest
+            // generation on its own first, then the bare key and the job fallback.
+            const restoreLegacy = async () => {
+                let r = { hit: false, matchedKey: "" };
+                for (const req of (0, cache_keys_js_1.buildCacheRestoreRequests)(legacyKey, restoreKeys)) {
+                    r = await restoreCacheSafe(restorePaths, req.primaryKey, req.restoreKeys, logger, buildNodeOptions);
+                    if (r.matchedKey)
+                        break;
+                }
+                return r;
+            };
+            if (selectedKey) {
+                restore = await restoreCacheSafe(restorePaths, selectedKey, [], logger, buildNodeOptions);
+            }
+            else if (localAncestorKey) {
+                restore = await restoreCacheSafe(restorePaths, result.buildCache.key, restoreKeys, logger, buildNodeOptions);
+            }
+            else {
+                restore = await restoreLegacy();
+            }
+            if (selectedKey && restore.matchedKey !== selectedKey) {
+                restore = await restoreLegacy();
+            }
+        }
+        if (seedPaths && restore.matchedKey && !actionsRestoreFrom && fileExists(seedPaths.landingPath)) {
+            try {
+                (0, persistent_root_js_1.moveSeededArchive)(seedPaths.landingPath, archivePath);
+            }
+            catch (err) {
+                logger.warning(`build-cache: seed archive ${seedPaths.landingPath} could not move to ${archivePath}: ${err instanceof Error ? err.message : String(err)}`);
+                restore = { hit: false, matchedKey: "" };
+            }
+        }
+        // A donor hit is a starting point; only this source's exact write key, or
+        // one of its generations (#682), is warm. Post saves a warm store as a new
+        // generation when the session still compiled, never under the bare key.
+        // A fleet hit already wrote the cache dir itself; there is no archive and no
+        // generation to classify.
+        restore.hit = snapshotHit || fleetHit || (0, cache_keys_js_1.isWarmBuildCacheMatch)(restore.matchedKey, result.buildCache.key);
+        if (restore.matchedKey && restore.matchedKey !== result.buildCache.key && restore.hit && !snapshotHit) {
+            logger.log(`build-cache: restored generation ${restore.matchedKey}`);
+        }
+        let buildArchiveBytes = null;
+        let buildInflatedBytes = null;
+        let buildFileCount = null;
+        const actionsMatchedBuildKey = restore.matchedKey;
+        const nodeBuildWarm = forge_node_cache_js_1.forgeNodeCache.reusesLiveData("build-cache");
+        if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm) {
+            try {
+                buildArchiveBytes = fs.statSync(archivePath).size;
+            }
+            catch {
+                buildArchiveBytes = 0;
+            }
+            if (buildArchiveBytes === 0) {
+                logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
+                    `archive=0B; treating as miss`);
+                restore = { hit: false, matchedKey: "" };
+            }
+        }
+        if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm && fileExists(archivePath)) {
+            const magic = await (0, cache_compress_js_1.detectCompressMagic)(archivePath);
+            const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+            if (magic === "zstd" || magic === "gzip" || haveEncryptKey) {
+                try {
+                    const dr = await (0, cache_compress_js_1.decompressCache)({
+                        archivePath,
+                        targetDir: buildCachePath,
+                        debug: debugMode,
+                        log: debugLog,
+                        cacheKey: restore.matchedKey || result.buildCache.key,
+                    });
+                    buildArchiveBytes = dr.archiveBytes;
+                    buildInflatedBytes = dr.inflatedBytes;
+                    buildFileCount = dr.fileCount;
+                    if (dr.fileCount === 0) {
+                        logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
+                            `archive=${dr.archiveBytes}B extracted_files=0 extracted_bytes=${dr.inflatedBytes}; treating as miss`);
+                        restore = { hit: false, matchedKey: "" };
+                    }
+                }
+                catch (err) {
+                    logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
+                        `archive=${buildArchiveBytes ?? 0}B decompress failed: ${err instanceof Error ? err.message : String(err)}; treating as miss`);
+                    restore = { hit: false, matchedKey: "" };
+                }
+            }
+            else {
+                logger.warning(`build-cache: matched key ${restore.matchedKey} produced an unusable payload: ` +
+                    `archive=${buildArchiveBytes ?? 0}B codec=unknown; treating as miss`);
+                restore = { hit: false, matchedKey: "" };
+            }
+        }
+        if (buildSeedLayer && restore.matchedKey) {
+            seededLayers.add("zccache");
+            logger.log(`build-cache: seeded cold persistent root from ${restore.matchedKey} (read-only, #691)`);
+        }
+        if (!restore.matchedKey && actionsMatchedBuildKey) {
+            forge_node_cache_js_1.forgeNodeCache.reject("build-cache");
+        }
+        else if (restore.matchedKey && !fleetHit && !nodeBuildWarm) {
+            forge_node_cache_js_1.forgeNodeCache.publish("build-cache", (msg) => logger.log(msg));
+        }
+        core.setOutput("build-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("build-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
+        core.setOutput("build_cache_hit", restore.hit ? "true" : "false");
+        core.setOutput("build_cache_matched_key", restore.matchedKey);
+        core.setOutput("build-cache-matched-key", restore.matchedKey);
+        core.saveState("buildCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("buildCacheMatchedKey", restore.matchedKey);
+        // setup-soldr#573: post counts front-door history written after this.
+        core.saveState("buildCacheBaselineMs", String(Date.now()));
+        if (restore.matchedKey)
+            dependencyCacheMatchedKeys.push(restore.matchedKey);
+        // Source-mtime replay (preserve-source-mtimes opt-in). post.ts dropped
+        // a `setup-soldr-source-mtimes.json` sidecar inside the build-cache
+        // dir on the cold side; if it's present after decompress, walk it and
+        // set each matching source file's mtime to what cold saw. The replay
+        // is gated by (size, content-hash) match so we never overwrite a
+        // genuinely modified file's mtime — that would underbuild.
+        if (isTruthy(inputs.preserveSourceMtimes) && restore.hit) {
+            const snapshotPath = path.join(buildCachePath, source_mtime_snapshot_js_1.SNAPSHOT_FILENAME);
+            const snapshot = (0, source_mtime_snapshot_js_1.readSnapshotFile)(snapshotPath);
+            if (snapshot) {
+                const rt0 = Date.now();
+                try {
+                    // Match the project-root selection that post.ts uses when
+                    // writing the snapshot — the parent of the resolved target-dir,
+                    // not the (outer) GITHUB_WORKSPACE.
+                    const projectRoot = path.dirname(result.targetCache.targetPath);
+                    const rr = await (0, source_mtime_snapshot_js_1.replaySourceMtimes)({
+                        workspace: projectRoot,
+                        snapshot,
+                        log: (msg) => logger.log(msg),
+                    });
+                    logger.log(`source-mtime-replay: applied=${rr.applied} skipped_missing=${rr.skipped_missing} ` +
+                        `skipped_modified=${rr.skipped_modified} skipped_size_mismatch=${rr.skipped_size_mismatch} ` +
+                        `total=${rr.total} elapsed_ms=${Date.now() - rt0}`);
+                }
+                catch (err) {
+                    logger.log(`source-mtime-replay: failed: ${err instanceof Error ? err.message : String(err)}`);
+                }
+            }
+            else {
+                logger.log(`source-mtime-replay: snapshot file not found at ${snapshotPath}, skipping`);
+            }
+        }
+        statsCollector.record({
+            label: "build-cache", operation: "restore", hit: restore.hit,
+            key: result.buildCache.key, matchedKey: restore.matchedKey, restoreKeys,
+            archiveBytes: buildArchiveBytes, inflatedBytes: buildInflatedBytes, fileCount: buildFileCount,
+            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
+        });
+        // Seed an isolated SOLDR_CACHE_DIR from the just-restored build-cache
+        // artifact store (issue #240). Opt-in: only fires when the consumer
+        // declares the isolated root(s) it switches its self-test phase to, so a
+        // daemon-isolated coverage/integration phase starts warm instead of cold.
+        const seedTargets = (0, seed_isolated_cache_js_1.parseIsolatedSeedTargets)(inputs.seedIsolatedBuildCache);
+        if (seedTargets.length > 0) {
+            try {
+                (0, seed_isolated_cache_js_1.seedIsolatedBuildCache)({
+                    sourceZccacheDir: buildCachePath,
+                    targetSoldrRoots: seedTargets,
+                    log: (msg) => logger.log(msg),
+                });
+            }
+            catch (err) {
+                logger.log(`seed-isolated-build-cache: failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        }
+    })();
+    let cargoRegistryDownload = null;
+    // Download only. Archive extraction is deliberately deferred until after
+    // ensureSoldr() + runtime verification because soldr-v2 needs the installed
+    // binary and must never race its setup-cache/mini-cache restore.
+    const cargoRegistryRestorePromise = (async () => {
+        if (!result.cargoRegistryCache.enabled)
+            return;
+        const t0 = Date.now();
+        const restore = await restoreCacheSafe(result.cargoRegistryCache.archive.restorePaths, result.cargoRegistryCache.key, [result.cargoRegistryCache.restorePrefix], logger, {
+            seedLayer: registrySeedLayer,
+            layer: "cargo-registry-cache",
+            deferPublish: true,
+            liveReady: () => fileExists(result.cargoRegistryCache.path) && fs.readdirSync(result.cargoRegistryCache.path).length > 0,
+            // setup-soldr#796: @actions/cache logs nothing on a miss; say why.
+            onMiss: async () => {
+                await (0, cache_miss_diagnostic_js_1.diagnoseCacheMiss)({
+                    layer: "cargo-registry-cache",
+                    key: result.cargoRegistryCache.key,
+                    paths: result.cargoRegistryCache.archive.restorePaths,
+                    env: process.env,
+                    defaultBranch: (0, cache_miss_diagnostic_js_1.defaultBranchFromEvent)(process.env),
+                    log: (message) => logger.log(message),
+                    listEntries: (0, cache_miss_diagnostic_js_1.githubCacheLister)(ctx.githubToken, process.env),
+                });
+            },
+        });
+        core.setOutput("cargo-registry-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("cargo_registry_cache_hit", restore.hit ? "true" : "false");
+        core.saveState("cargoRegistryCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("cargoRegistryCacheMatchedKey", restore.matchedKey);
+        cargoRegistryDownload = { hit: restore.hit, matchedKey: restore.matchedKey, startedMs: t0, downloadMs: Date.now() - t0 };
+    })();
+    const blessedPrepareRestorePromise = (async () => {
+        const plan = result.blessedPrepareCache;
+        if (!plan.enabled)
+            return;
+        const t0 = Date.now();
+        const restored = await restoreCacheSafe(plan.archivePaths, plan.key, plan.restoreKeys, logger, {
+            layer: "blessed-prepare-cache",
+            deferPublish: true,
+        });
+        const restore = (0, blessed_cross_prepare_js_1.validateBlessedPrepareRestore)({
+            ...restored,
+            archivePaths: plan.archivePaths,
+            warn: (message) => logger.warning(message),
+        });
+        if (restored.matchedKey && !restore.matchedKey) {
+            forge_node_cache_js_1.forgeNodeCache.reject("blessed-prepare-cache");
+        }
+        else if (restore.matchedKey) {
+            forge_node_cache_js_1.forgeNodeCache.publish("blessed-prepare-cache", (msg) => logger.log(msg));
+        }
+        core.saveState("blessedPrepareCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("blessedPrepareCacheMatchedKey", restore.matchedKey);
+        core.setOutput("blessed-prepare-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("blessed-prepare-cache-key", plan.key);
+        statsCollector.record({
+            label: "blessed-prepare-cache", operation: "restore", hit: restore.hit,
+            key: plan.key, matchedKey: restore.matchedKey, restoreKeys: plan.restoreKeys,
+            archiveBytes: restore.archiveBytes, inflatedBytes: null, fileCount: null,
+            durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
+        });
+    })();
+    const dylintRestorePromise = (async () => {
+        if (!result.dylintCache.enabled)
+            return;
+        const t0 = Date.now();
+        const restore = await restoreCacheSafe(result.dylintCache.paths, result.dylintCache.key, [], logger, { layer: "dylint-cache", immutable: true });
+        core.setOutput("dylint-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("dylint-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
+        core.setOutput("dylint_cache_hit", restore.hit ? "true" : "false");
+        core.setOutput("dylint_cache_matched_key", restore.matchedKey);
+        core.exportVariable("SETUP_SOLDR_DYLINT_CACHE_HIT", restore.hit ? "true" : "false");
+        core.exportVariable("SETUP_SOLDR_DYLINT_CACHE_MATCHED_KEY", restore.matchedKey);
+        core.saveState("dylintCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("dylintCacheMatchedKey", restore.matchedKey);
+        statsCollector.record({
+            label: "dylint-cache",
+            operation: "restore",
+            hit: restore.hit,
+            key: result.dylintCache.key,
+            matchedKey: restore.matchedKey,
+            restoreKeys: [],
+            archiveBytes: null,
+            inflatedBytes: null,
+            fileCount: null,
+            durationMs: Date.now() - t0,
+            timestamp: new Date().toISOString(),
+        });
+        logger.log(`dylint-cache: key=${result.dylintCache.key} hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
+    })();
+    const dylintOutputRestorePromise = (async () => {
+        if (!result.dylintCache.outputCacheEnabled || result.dylintCache.outputPaths.length === 0) {
+            return;
+        }
+        const t0 = Date.now();
+        // setup-soldr#540 / ci.yml#1: restore via the exact (per-Cargo.lock-
+        // generation) key first, falling back to `outputRestoreKeys` (same
+        // toolchain + lint-library identity, any prior Cargo.lock generation)
+        // on a miss. `restore.hit` is only true on an EXACT match (see
+        // `restoreCacheSafe`), so a restore-keys fallback still leaves
+        // `dylintOutputCacheExactHit=false` and the post step still saves a
+        // fresh entry under the new exact key.
+        const restore = await restoreCacheSafe(result.dylintCache.outputPaths, result.dylintCache.outputKey, result.dylintCache.outputRestoreKeys, logger, { layer: "dylint-output-cache" });
+        core.setOutput("dylint-output-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("dylint-output-cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
+        core.saveState("dylintOutputCacheExactHit", restore.hit ? "true" : "false");
+        core.saveState("dylintOutputCacheMatchedKey", restore.matchedKey);
+        statsCollector.record({
+            label: "dylint-output-cache",
+            operation: "restore",
+            hit: restore.hit,
+            key: result.dylintCache.outputKey,
+            matchedKey: restore.matchedKey,
+            restoreKeys: result.dylintCache.outputRestoreKeys,
+            archiveBytes: null,
+            inflatedBytes: null,
+            fileCount: null,
+            durationMs: Date.now() - t0,
+            timestamp: new Date().toISOString(),
+        });
+        logger.log(`dylint-output-cache: key=${result.dylintCache.outputKey} hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
+    })();
+    // Promise.all — each IIFE wraps its own errors via restoreCacheSafe and
+    // try/catches, so this should only see rejections for genuine programming
+    // bugs.
+    await Promise.all([
+        setupRestorePromise,
+        catalogueRestorePromise,
+        targetRestorePromise,
+        buildRestorePromise,
+        cargoRegistryRestorePromise,
+        blessedPrepareRestorePromise,
+        dylintRestorePromise,
+        dylintOutputRestorePromise,
+    ]);
+    await (0, phase_timing_js_1.finishPhase)("parallel-restore");
+    // ---- syslib store in RUNNER_TOOL_CACHE (#553) ----
+    // After setup-cache restore (which may bring back a real bin/syslib dir,
+    // kept as-is) and before any soldr spawn that could install a syslib.
+    if (result.enabled && cacheEnabled) {
+        const syslibDecision = (0, syslib_tool_cache_js_1.decideSyslibToolCache)({
+            env: process.env,
+            platform: process.platform,
+            arch: process.arch,
+            crossPrepareTarget: result.blessedPrepareCache.target,
+        });
+        if (syslibDecision.enabled) {
+            try {
+                const linked = (0, syslib_tool_cache_js_1.linkSyslibToolCache)({
+                    soldrBinDir: result.soldrBinCachePath,
+                    store: syslibDecision.store,
+                });
+                if (linked.status !== "kept-existing-dir") {
+                    core.exportVariable(syslib_tool_cache_js_1.SYSLIB_STORE_ENV, linked.store);
+                }
+                logger.log(`syslib-tool-cache: ${linked.status} ${linked.syslibDir} -> ${linked.store} (${syslibDecision.reason})`);
+            }
+            catch (err) {
+                // Best-effort: without the link soldr downloads into RUNNER_TEMP as before.
+                core.warning(`syslib-tool-cache: could not link ${syslibDecision.store}: ${err.message}`);
+            }
+        }
+        else if (debugMode) {
+            debugLog(`[debug] syslib-tool-cache: off (${syslibDecision.reason})`);
+        }
+    }
+    // ---- soldr tool bundles in RUNNER_TOOL_CACHE (#557) ----
+    // Link stamped installs (LLVM, ...) a previous run published, before the
+    // verify step's first `soldr cargo` would fetch LLVM again. post.ts
+    // publishes what this job installed.
+    const storeLogger = {
+        log: (msg) => logger.log(msg),
+        warn: (msg) => core.warning(msg),
+        debug: (msg) => debugLog(`[debug] ${msg}`),
+    };
+    if (result.enabled && cacheEnabled) {
+        (0, bundle_tool_cache_js_1.adoptBundleToolCache)({
+            env: process.env,
+            soldrBinDir: result.soldrBinCachePath,
+            crossPrepareTarget: result.blessedPrepareCache.target,
+            logger: storeLogger,
+        });
+    }
+    // ---- target-tree-cache (full mode) ----
+    // The bundle path is included in target-cache restore paths above when full
+    // mode is requested, so there's no separate restore here. We keep the phase
+    // marker for parity with the composite step ordering.
+    await (0, phase_timing_js_1.markPhase)("target-tree");
+    await (0, phase_timing_js_1.finishPhase)("target-tree");
+    // Kick off cook restore in the background. It overlaps with the
+    // sequential toolchain + soldr install + shims + verify steps that
+    // follow. By the time the cook phase runs, the restore is done — we
+    // just await the promise. Saves ~5–7 s of warm-build wall clock.
+    //
+    // Why this is safe (vs the disastrous PR #145 which added cook to the
+    // BIG parallel block): cook now races with SMALL ops (rust install
+    // ~1–2 s, soldr install ~2–3 s, shims/verify ~1–2 s). Those don't
+    // contend on disk write bandwidth the way target/build/cargo-registry
+    // restores did. Cook's 2.5 GB tar write becomes the long pole and
+    // hides behind the small ops.
+    //
+    // SAFETY: when target-cache writes to target/ (build-cache-mode: full),
+    // cook restore would race with target-cache restore on the same dir.
+    // The parallel-restore block above already finished target-cache, but
+    // we still want a runtime gate just in case the mode changes.
+    const cookGate = (0, cook_cache_js_1.decideCookGate)({
+        prebuildDeps: inputs.prebuildDeps,
+        cacheUmbrella: cacheEnabled,
+        lockfilePath: result.targetCache.lockfilePath,
+        plannedLockfileAvailable: result.targetCache.lockfileHash !== "no-lock",
+    });
+    const cookActive = cookGate.enabled && result.enabled;
+    let cookFlags = [];
+    let cookRecipes = [];
+    let cookKey = "";
+    let cookBaseKey = "";
+    let cookDeltaKey = "";
+    let cookDeltaParentKey = "";
+    let cookDeltaRestoreKeys = [];
+    let cookProjectRoot = "";
+    let cookTargetDir = "";
+    let cookArchive = "";
+    let cookBaseArchive = "";
+    let cookDeltaArchive = "";
+    let cookBaseManifest = "";
+    let cookLayered = false;
+    let cookDeltaEnabled = false;
+    core.setOutput("cook-cache-hit", "false");
+    core.setOutput("cook-cache-base-hit", "false");
+    core.setOutput("cook-cache-delta-hit", "false");
+    core.setOutput("cook-cache-status", cookActive ? "miss" : "disabled");
+    core.setOutput("cook-cache-load-report-json", "{}");
+    core.setOutput("cook-cache-save-report-json", "{}");
+    let cookRestoreT0 = Date.now();
+    let cookRestorePromise = null;
+    let cookLayeredRestorePromise = null;
+    // Skip cook restore when target-cache matched at the lockfile/shape level.
+    // restoreKeyLock = `${prefix}-${targetInputsHash}-${suffix}-` where
+    // targetInputsHash = sha256(toolchain, lockfile, manifest, shape). A
+    // matchedKey starting with restoreKeyLock means the cached entry was built
+    // with the same toolchain + lockfile + shape — its target/deps/ matches
+    // what cook would restore. Covers:
+    //   - exact hit  (matchedKey === current key, also startsWith restoreKeyLock)
+    //   - parent-SHA hit (matchedKey === restoreKeyParent, also startsWith)
+    //   - lock-prefix fallback (any saved entry with same lockfile+shape)
+    // Does NOT cover restoreKeyLockfile fallback (shorter prefix that drops
+    // shape) — different shape may mean different cook output, so cook still
+    // runs there as the safety net.
+    const targetCacheLockMatch = !!targetCacheMatchedKey &&
+        !!result.targetCache.restoreKeyLock &&
+        targetCacheMatchedKey.startsWith(result.targetCache.restoreKeyLock);
+    const cookSkippedDueToTargetHit = cookActive && targetCacheLockMatch;
+    if (cookActive && !cookSkippedDueToTargetHit) {
+        cookFlags = (0, cook_cache_js_1.canonicalizeCookFlags)((0, cook_cache_js_1.parseCookFlags)(inputs.prebuildDepsFlags));
+        const cookExtraRecipes = (0, cook_cache_js_1.parseCookRecipes)(inputs.prebuildDepsRecipes);
+        cookRecipes = [cookFlags, ...cookExtraRecipes];
+        const flagsHash = (0, cook_cache_js_1.hashCookRecipes)(cookFlags, cookExtraRecipes);
+        if (cookExtraRecipes.length > 0) {
+            logger.log(`cook: ${cookRecipes.length} recipes (#675): ${cookRecipes.map((r) => `[${r.join(" ")}]`).join(" ")} flags-hash=${flagsHash}`);
+        }
+        const lockHash = result.targetCache.lockfileHash || "no-lock";
+        const cookKeyParts = {
+            runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
+            runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
+            libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
+            rustcRelease: result.toolchain.cacheChannel.trim() || result.toolchain.channel.trim(),
+            flagsHash,
+            lockHash,
+            soldrVersion: result.soldrSourceIdentity.trim() ||
+                result.soldrVersionResolved.trim() ||
+                result.soldrVersionRequested.trim() ||
+                "unset",
+            keySuffix: inputs.cacheKeySuffix.trim(),
+        };
+        cookProjectRoot = path.dirname(result.targetCache.targetPath);
+        cookTargetDir = result.targetCache.targetPath;
+        cookRestoreT0 = Date.now();
+        const deltaInput = inputs.prebuildDepsDeltaCache.trim() || "true";
+        const deltaRequested = !isFalsy(deltaInput);
+        const soldrVersionForCook = result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim();
+        cookLayered = deltaRequested && (0, cook_cache_js_1.supportsLayeredCookCache)(soldrVersionForCook);
+        // #528: the delta layer is opt-in; the base layer is unaffected.
+        cookDeltaEnabled = isTruthy(inputs.cookDelta.trim() || "false");
+        if (cookLayered) {
+            const shapeHash = (0, cook_cache_js_1.hashCookBuildShape)(result.targetCache.restoreKeyLock || result.targetCache.key);
+            cookBaseKey = (0, cook_cache_js_1.buildCookBaseCacheKey)(cookKeyParts);
+            cookDeltaKey = (0, cook_cache_js_1.buildCookDeltaCacheKey)({
+                ...cookKeyParts,
+                buildShapeHash: shapeHash,
+                githubSha: ctx.githubSha || "nosha",
+            });
+            if (ctx.parentSha && ctx.parentSha !== ctx.githubSha) {
+                cookDeltaParentKey = (0, cook_cache_js_1.buildCookDeltaCacheKey)({
+                    ...cookKeyParts,
+                    buildShapeHash: shapeHash,
+                    githubSha: ctx.parentSha,
+                });
+            }
+            cookDeltaRestoreKeys = cookDeltaParentKey ? [cookDeltaParentKey] : [];
+            cookDeltaRestoreKeys.push((0, cook_cache_js_1.buildCookDeltaCacheRestorePrefix)({
+                ...cookKeyParts,
+                buildShapeHash: shapeHash,
+            }));
+            cookBaseArchive = `${cookTargetDir}.soldr-base.tar.zst`;
+            cookDeltaArchive = `${cookTargetDir}.soldr-delta.tar.zst`;
+            cookBaseManifest = `${cookTargetDir}.soldr-base-manifest.pb`;
+            logger.log(`cook: layered keys base=${cookBaseKey} delta=${cookDeltaKey}` +
+                (cookDeltaParentKey ? ` delta-fallback=${cookDeltaParentKey}` : ` (no parent-fallback — parentSha unavailable, #365)`) +
+                ` delta-prefix=${cookDeltaRestoreKeys.at(-1)}` +
+                ` cook-delta=${cookDeltaEnabled ? "true" : "false"}` +
+                ` starting archive restore concurrent with install`);
+            cookLayeredRestorePromise = (0, cook_cache_js_1.restoreLayeredCookCacheArchives)({
+                baseKey: cookBaseKey,
+                // #625: fall back to the previous soldr release's base layer.
+                baseRestoreKeys: [(0, cook_cache_js_1.buildCookBaseCacheRestorePrefix)(cookKeyParts)],
+                deltaKey: cookDeltaKey,
+                deltaRestoreKeys: cookDeltaRestoreKeys,
+                baseArchivePath: cookBaseArchive,
+                deltaArchivePath: cookDeltaArchive,
+                persistentCookPeerRoot: inputs.persistentCookPeerRoot,
+                deltaEnabled: cookDeltaEnabled,
+                log: (msg) => logger.log(msg),
+                warn: (msg) => logger.warning(msg),
+            });
+        }
+        else {
+            if (deltaRequested) {
+                logger.log(`cook: layered cache requires soldr >=0.7.38; ` +
+                    `version=${soldrVersionForCook || "unknown"} falling back to legacy cook cache`);
+            }
+            else {
+                logger.log("cook: layered cache disabled via prebuild-deps-delta-cache=false");
+            }
+            cookKey = (0, cook_cache_js_1.buildCookCacheKey)(cookKeyParts);
+            cookArchive = `${cookTargetDir}.tar.zst`;
+            logger.log(`cook: key=${cookKey} starting background restore concurrent with install`);
+            cookRestorePromise = (0, cook_cache_js_1.restoreCookCache)({
+                exactKey: cookKey,
+                archivePath: cookArchive,
+                targetDir: cookTargetDir,
+                longWindow: 27,
+                debug: debugMode,
+                log: (msg) => logger.log(msg),
+                warn: (msg) => logger.warning(msg),
+            });
+        }
+    }
+    // ---- toolchain ----
+    // When solo-toolchain-cache is on, snapshot $RUSTUP_HOME/toolchains/ +
+    // $CARGO_HOME/bin/ around the toolchain install so we can see which
+    // inodes setup-soldr added on top of the runner image. A third
+    // snapshot is taken *before* the cache restore so the saved tarball
+    // captures the full above-runner state — not just the post-restore
+    // delta. See CLAUDE.md "Detect-then-cache" + "Cache-lifetime axis".
+    // With the cache off nothing reads the snapshots, so none are taken
+    // and nothing is written: on images with a populated RUSTUP_HOME each
+    // walk costs 5-16 s (#525 T8/E7).
+    await (0, phase_timing_js_1.markPhase)("toolchain");
+    const publicToolchain = await (0, ensure_rust_toolchain_js_1.provisionForgePublicToolchain)(result);
+    const snapshotRoots = [
+        path.join(result.rustupHome, "toolchains"),
+        path.join(result.cargoHome, "bin"),
+    ];
+    const soloRootMap = {
+        "rustup-toolchains": snapshotRoots[0],
+        "cargo-bin": snapshotRoots[1],
+    };
+    const nodeRustup = (0, forge_node_cache_js_1.forgeNodeMount)("RUSTUP_HOME", ctx.env) === result.rustupHome;
+    const soloEnabled = !publicToolchain && cacheFlags.solo && (result.rustupStrategy === "managed" || nodeRustup);
+    if (cacheFlags.solo && !soloEnabled && !publicToolchain) {
+        logger.log(`solo-toolchain-cache: disabled for ${result.rustupStrategy} RUSTUP_HOME to avoid overwriting a user-owned toolchain`);
+    }
+    // #310: default-changed from "19" → "9". Measured first-save cost
+    // dropped from ~104s → ~12s on 140 MB toolchain delta; restore stays
+    // bandwidth-bound either way.
+    // Empty input -> runner profile default (GitHub 9, local/ACT 1).
+    const soloLevel = (0, local_profile_js_1.resolveCacheProfileInput)("solo-toolchain-cache-level", inputs.soloToolchainCacheLevel, (0, local_profile_js_1.isLocalRunner)(process.env));
+    let soloKeys = null;
+    // #794: dated channels (`nightly-YYYY-MM-DD`) verify by rustc commit.
+    const soloChannelResolver = (0, solo_poison_js_1.channelIdentityResolver)(process.env, (msg) => logger.log(msg));
+    let soloMatchedKey = "";
+    let soloExactHit = false;
+    let forceToolchainRepair = false;
+    let soloRestoreInvalid = false;
+    let soloRestoredBytes = 0;
+    // Pre-restore snapshot — only needed when solo cache is enabled, so
+    // we can compute the full save-diff (post-install vs runner-image,
+    // not vs post-restore baseline). (#302: timed as sub-phase.)
+    const preRestoreSnapshot = soloEnabled
+        ? await (0, phase_timing_js_1.timeSubPhase)("toolchain", "snapshot-pre", () => (0, toolchain_snapshot_js_1.walkSnapshot)(snapshotRoots))
+        : null;
+    if (soloEnabled) {
+        soloKeys = (0, solo_toolchain_cache_js_1.buildSoloCacheKeys)({
+            runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
+            runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
+            libc: (0, solo_toolchain_cache_js_1.detectLibc)(),
+            rustcRelease: result.toolchain.cacheChannel.trim() || result.toolchain.channel.trim(),
+            componentsHash: (0, solo_toolchain_cache_js_1.hashStringArray)(result.toolchain.components),
+            targetsHash: (0, solo_toolchain_cache_js_1.hashStringArray)(result.toolchain.targets),
+            soldrVersion: result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim() || "unset",
+        });
+        // #633: a poisoned key this job's token could not delete is tombstoned;
+        // skip it and use the repaired key instead of restoring it again.
+        const tombstoneKey = (0, solo_poison_js_1.soloTombstoneKey)(soloKeys.exact);
+        const soloArchive = (0, solo_toolchain_cache_js_1.soloCacheArchivePath)(ctx.runnerTemp);
+        const nodeSoloWarm = forge_node_cache_js_1.forgeNodeCache.hasExactMarker("solo-toolchain-cache", [soloArchive], soloKeys.exact);
+        const tombstoned = !nodeSoloWarm && await cache
+            .restoreCache([(0, solo_poison_js_1.soloTombstonePath)(ctx.runnerTemp)], tombstoneKey, [], { lookupOnly: true })
+            .then((hit) => hit === tombstoneKey, () => false);
+        if (tombstoned) {
+            core.warning(`solo-toolchain-cache: key=${soloKeys.exact} is tombstoned as poisoned; using ${soloKeys.exact}-repaired (#633)`);
+        }
+        soloKeys = { ...soloKeys, ...(0, solo_poison_js_1.planSoloRestoreKeys)({ keys: soloKeys, tombstoned }) };
+        logger.log(`solo-toolchain-cache: key=${soloKeys.exact}`);
+        const restoreT0 = Date.now();
+        const stagingDir = path.join(ctx.runnerTemp, "setup-soldr-solo-cache");
+        const restored = await (0, phase_timing_js_1.timeSubPhase)("toolchain", "solo-restore", () => (0, solo_toolchain_cache_js_1.restoreSoloCache)({
+            keys: soloKeys,
+            rootMap: soloRootMap,
+            stagingDir,
+            log: (msg) => logger.log(msg),
+            // #316 follow-up: pass canonical archive path explicitly so
+            // save and restore agree regardless of stagingDir layout.
+            cacheArchivePath: soloArchive,
+            nodeRustup,
+        }));
+        soloMatchedKey = restored.matchedKey;
+        soloRestoredBytes = restored.restoredBytes;
+        let verifiedMatch = true;
+        if (restored.verified && restored.matchedKey) {
+            const expected = result.toolchain.cacheChannel.trim();
+            const verify = await (0, solo_toolchain_cache_js_1.verifyRestoredToolchain)({
+                expectedRelease: expected,
+                resolveChannel: soloChannelResolver,
+                expectedTargets: result.toolchain.targets,
+                expectedComponents: result.toolchain.components,
+                checkRegisteredTargets: true,
+                checkRegisteredComponents: true,
+                channel: result.toolchain.channel,
+                rustupCommand: process.platform === "win32" ? "rustup.exe" : "rustup",
+                bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
+                allowUnmanagedProbe: !result.enabled,
+                log: (msg) => logger.log(msg),
+            });
+            verifiedMatch = verify.match;
+            if (verifiedMatch) {
+                // #636: entries saved with an identity must also match its commit.
+                const identityPath = (0, solo_poison_js_1.soloIdentityPath)(ctx.runnerTemp);
+                const identityKey = (0, solo_poison_js_1.soloIdentityKey)(restored.matchedKey);
+                const recorded = forge_node_cache_js_1.forgeNodeCache.isWarm("solo-toolchain-cache") ? null : await cache
+                    .restoreCache([identityPath], identityKey, [])
+                    .then((hit) => (hit === identityKey ? (0, solo_poison_js_1.parseSoloIdentity)(fs.readFileSync(identityPath, "utf8")) : null), () => null);
+                const identityVerdict = (0, solo_poison_js_1.compareSoloIdentity)(recorded, verify.observedRelease
+                    ? { release: verify.observedRelease, commitHash: verify.observedCommit ?? null }
+                    : null);
+                logger.log(`solo-toolchain-cache: identity ${identityVerdict} recorded=${recorded?.commitHash ?? "none"} observed=${verify.observedCommit ?? "none"}`);
+                if (identityVerdict === "mismatch")
+                    verifiedMatch = false;
+            }
+        }
+        soloRestoreInvalid = Boolean(restored.matchedKey) && (!restored.verified || !verifiedMatch);
+        if (soloRestoreInvalid) {
+            forge_node_cache_js_1.forgeNodeCache.reject("solo-toolchain-cache");
+        }
+        else if (restored.matchedKey && restored.verified && verifiedMatch) {
+            forge_node_cache_js_1.forgeNodeCache.publish("solo-toolchain-cache", (msg) => logger.log(msg));
+        }
+        if (soloRestoreInvalid && nodeRustup) {
+            logger.warning("solo-toolchain-cache: node restore failed validation; provisioning with rustup");
+            soloRestoreInvalid = false;
+            soloMatchedKey = "";
+        }
+        if (soloRestoreInvalid && result.rustupStrategy !== "managed") {
+            throw new Error(`solo-toolchain-cache: restored toolchain failed validation in ${result.rustupStrategy} RUSTUP_HOME; refusing automatic repair of a user-owned toolchain`);
+        }
+        forceToolchainRepair = soloRestoreInvalid;
+        if (soloRestoreInvalid) {
+            core.warning(`solo-toolchain-cache: restored entry failed validation; key=${restored.matchedKey} ` +
+                `archive=${restored.restoredBytes}B. The requested toolchain and targets will be repaired, ` +
+                `then the poisoned cache entry will be deleted and replaced (#473).`);
+        }
+        soloExactHit = restored.hit && restored.verified && verifiedMatch;
+        core.saveState("soloToolchainEnabled", "true");
+        core.saveState("soloToolchainExactKey", soloKeys.exact);
+        core.saveState("soloToolchainMatchedKey", soloMatchedKey);
+        core.saveState("soloToolchainExactHit", soloExactHit ? "true" : "false");
+        core.saveState("soloToolchainRestoreInvalid", soloRestoreInvalid ? "true" : "false");
+        core.saveState("soloToolchainInvalidMatchedKey", soloRestoreInvalid ? soloMatchedKey : "");
+        core.saveState("soloToolchainRestoredBytes", String(soloRestoredBytes));
+        core.saveState("soloToolchainLevel", soloLevel);
+        core.saveState("soloToolchainChannel", result.toolchain.channel);
+        statsCollector.record({
+            label: "solo-toolchain-cache",
+            operation: "restore",
+            hit: soloExactHit,
+            key: soloKeys.exact,
+            matchedKey: soloMatchedKey,
+            restoreKeys: soloKeys.fallbacks,
+            archiveBytes: restored.restoredBytes || null,
+            inflatedBytes: null,
+            fileCount: null,
+            durationMs: Date.now() - restoreT0,
+            timestamp: new Date().toISOString(),
+        });
+    }
+    else {
+        core.saveState("soloToolchainEnabled", "false");
+        core.saveState("soloToolchainRestoreInvalid", "false");
+    }
+    const baselineSnapshot = soloEnabled
+        ? await (0, phase_timing_js_1.timeSubPhase)("toolchain", "snapshot-base", () => (0, toolchain_snapshot_js_1.walkSnapshot)(snapshotRoots))
+        : null;
+    // #323: when solo-cache exact-hit AND verifyRestoredToolchain
+    // passed, the requested toolchain is already on disk from the
+    // restore. `rustup toolchain install` would be a no-op but still
+    // costs ~8s on hosted runners (self-update check, metadata fetch,
+    // profile diff). Skip the install entirely on the verified
+    // exact-hit path. The snapshot still runs so cache-save logic
+    // downstream sees an unchanged tree (install-delta empty).
+    if (publicToolchain) {
+        core.setOutput("toolchain", result.toolchain.channel.trim() || "stable");
+    }
+    else if ((0, scope_lower_js_1.provisionProvidedToolchain)(result, {
+        log: (msg) => logger.log(msg),
+        addPath: (p) => core.addPath(p),
+        exportVariable: (name, value) => core.exportVariable(name, value),
+    })) {
+        // #713: the image provides this toolchain read-only; nothing to fetch.
+    }
+    else if (soloExactHit) {
+        logger.log("toolchain: solo-cache exact-hit + verified — skipping rustup install (#323)");
+        // The restored tree is already valid, but the skipped installer is also
+        // where ensureRustToolchain normally exports the selected channel. Keep
+        // cache-hit jobs explicit so rustup proxies used by later probes never
+        // depend on a runner-global default toolchain.
+        core.exportVariable("RUSTUP_TOOLCHAIN", result.toolchain.channel);
+        process.env["RUSTUP_TOOLCHAIN"] = result.toolchain.channel;
+    }
+    else {
+        // #557: on act/self-hosted runners, reuse the toolchain a previous run
+        // kept in RUNNER_TOOL_CACHE instead of reinstalling it every job.
+        const rustupStore = cacheEnabled ? (0, rustup_tool_cache_js_1.adoptRustupToolCache)({
+            env: process.env,
+            rustupHome: result.rustupHome,
+            request: {
+                channel: result.toolchain.channel.trim(),
+                profile: result.toolchain.profile.trim() || "minimal",
+                components: result.toolchain.components,
+                targets: result.toolchain.targets,
+            },
+            offReason: (0, rustup_tool_cache_js_1.rustupStoreOffReason)({
+                strategy: result.rustupStrategy,
+                soloToolchainCache: soloEnabled,
+                dylint: result.dylintCache.cacheIdentity !== "",
+                channel: result.toolchain.channel,
+            }),
+            logger: storeLogger,
+        }) : null;
+        await (0, phase_timing_js_1.timeSubPhase)("toolchain", "rustup-install", async () => (0, ensure_rust_toolchain_js_1.ensureRustToolchain)({
+            resolveResult: result,
+            setupCacheExactHit,
+            getBootstrapSoldr: ctx.getBootstrapSoldr,
+            forceRepair: forceToolchainRepair,
+            reuseNodeToolchain: Boolean(nodeCacheRoot && nodeRustup && result.rustupStrategy === "explicit"),
+            skipVersionSmokeProbe: result.enabled,
+        }));
+        if (rustupStore)
+            (0, rustup_tool_cache_js_1.publishRustupToolCache)({ rustupHome: result.rustupHome, plan: rustupStore, logger: storeLogger });
+        if (forceToolchainRepair) {
+            const repaired = await (0, solo_toolchain_cache_js_1.verifyRestoredToolchain)({
+                expectedRelease: result.toolchain.cacheChannel.trim(),
+                resolveChannel: soloChannelResolver,
+                expectedTargets: result.toolchain.targets,
+                expectedComponents: result.toolchain.components,
+                checkRegisteredTargets: true,
+                checkRegisteredComponents: true,
+                channel: result.toolchain.channel,
+                rustupCommand: process.platform === "win32" ? "rustup.exe" : "rustup",
+                bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
+                allowUnmanagedProbe: !result.enabled,
+                log: (msg) => logger.log(msg),
+            });
+            if (!repaired.match) {
+                // #2342: the in-place repair could not displace the restored
+                // toolchain. Discard it and install from scratch rather than
+                // turning one bad cache entry into a CI outage.
+                await (0, solo_poison_js_1.coldInstallAfterFailedRepair)({
+                    rustupHome: result.rustupHome,
+                    channel: result.toolchain.channel,
+                    key: soloMatchedKey,
+                    warn: (msg) => core.warning(msg),
+                    reinstall: async () => (0, ensure_rust_toolchain_js_1.ensureRustToolchain)({
+                        resolveResult: result,
+                        setupCacheExactHit: false,
+                        getBootstrapSoldr: ctx.getBootstrapSoldr,
+                        forceRepair: true,
+                        skipVersionSmokeProbe: result.enabled,
+                    }),
+                    verify: async () => (0, solo_toolchain_cache_js_1.verifyRestoredToolchain)({
+                        expectedRelease: result.toolchain.cacheChannel.trim(),
+                        resolveChannel: soloChannelResolver,
+                        expectedTargets: result.toolchain.targets,
+                        expectedComponents: result.toolchain.components,
+                        channel: result.toolchain.channel,
+                        rustupCommand: process.platform === "win32" ? "rustup.exe" : "rustup",
+                        bootstrapSoldr: await ctx.getBootstrapSoldr?.(),
+                        allowUnmanagedProbe: !result.enabled,
+                        log: (msg) => logger.log(msg),
+                    }),
+                });
+            }
+            logger.log(`solo-toolchain-cache: repaired toolchain and requested targets verified for key=${soloMatchedKey}`);
+        }
+    }
+    if (soloEnabled && preRestoreSnapshot && baselineSnapshot) {
+        const postInstallSnapshot = await (0, phase_timing_js_1.timeSubPhase)("toolchain", "snapshot-post", () => (0, toolchain_snapshot_js_1.walkSnapshot)(snapshotRoots));
+        const toolchainDiff = (0, toolchain_snapshot_js_1.diffSnapshots)(baselineSnapshot, postInstallSnapshot);
+        const toolchainDiffStats = (0, toolchain_snapshot_js_1.diffStats)(toolchainDiff);
+        // Also compute the save-diff (post-install vs pre-restore) so post.ts
+        // has the full above-runner manifest to tar.
+        if (ctx.runnerTemp) {
+            const saveDiff = (0, toolchain_snapshot_js_1.diffSnapshots)(preRestoreSnapshot, postInstallSnapshot);
+            const saveDiffStats = (0, toolchain_snapshot_js_1.diffStats)(saveDiff);
+            const saveDiffPath = path.join(ctx.runnerTemp, "setup-soldr-solo-save-diff.json");
+            try {
+                await fs.promises.writeFile(saveDiffPath, (0, toolchain_snapshot_js_1.serializeManifest)(saveDiff, saveDiffStats), "utf8");
+                core.saveState("soloToolchainSaveDiffPath", saveDiffPath);
+                // The post step compares the toolchain against this setup-time tree
+                // so changes made by later steps are saved with their files.
+                const setupTreePath = path.join(ctx.runnerTemp, "setup-soldr-solo-setup-tree.json");
+                await fs.promises.writeFile(setupTreePath, (0, solo_toolchain_cache_js_1.serializeSetupTree)(postInstallSnapshot, soloRootMap["rustup-toolchains"]), "utf8");
+                core.saveState("soloToolchainSetupTreePath", setupTreePath);
+                core.saveState("soloToolchainIncrementalEmpty", toolchainDiff.added.length === 0 ? "true" : "false");
+                logger.log(`solo-toolchain-cache: save-diff added=${saveDiffStats.addedFiles} files (${saveDiffStats.addedBytes < 1024 * 1024
+                    ? `${(saveDiffStats.addedBytes / 1024).toFixed(1)}KB`
+                    : `${(saveDiffStats.addedBytes / 1024 / 1024).toFixed(1)}MB`}) ` +
+                    `incremental-empty=${toolchainDiff.added.length === 0}`);
+            }
+            catch (err) {
+                logger.log(`solo-toolchain-cache: save-diff write failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        }
+        const fmtMB = (bytes) => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+        logger.log(`toolchain-snapshot: added=${toolchainDiffStats.addedFiles} files (${fmtMB(toolchainDiffStats.addedBytes)}) ` +
+            `changed=${toolchainDiffStats.changedFiles} removed=${toolchainDiffStats.removedFiles}`);
+        if (ctx.runnerTemp) {
+            const manifestPath = path.join(ctx.runnerTemp, "setup-soldr-toolchain-diff.json");
+            try {
+                await fs.promises.writeFile(manifestPath, (0, toolchain_snapshot_js_1.serializeManifest)(toolchainDiff, toolchainDiffStats), "utf8");
+                logger.log(`toolchain-snapshot: manifest at ${manifestPath}`);
+            }
+            catch (err) {
+                logger.log(`toolchain-snapshot: manifest write failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        }
+    }
+    else {
+        logger.log("toolchain: solo-toolchain-cache off — skipping toolchain snapshots (#525)");
+    }
+    toolchainPhaseMs = Math.round((await (0, phase_timing_js_1.finishPhase)("toolchain")) * 1000);
+    // ---- install soldr ----
+    // Restore soldr-mini-cache synchronously so the install dir is quiescent
+    // before ensureSoldr's installedVersion() check or any later soldr spawn.
+    await (0, phase_timing_js_1.markPhase)("install");
+    await installSoldr();
+    await (0, verdict_setup_js_1.verdictAfterInstall)(verdict, { soldrPath: result.soldrPath, workspace: result.workspace, log: (m) => logger.log(m) });
+    installPhaseMs = Math.round((await (0, phase_timing_js_1.finishPhase)("install")) * 1000);
+    // ---- zccache-seed ----
+    // Pin setup-soldr's zccache before user workflow steps. The pinned
+    // install is home-anchored inside soldr, so later self-tests can isolate
+    // SOLDR_CACHE_DIR without repeating release lookup or cargo-install fallback.
+    await (0, phase_timing_js_1.markPhase)("zccache-seed");
+    await (0, zccache_seed_js_1.seedZccache)({
+        budget: optionalBudget,
+        soldrPath: result.soldrPath,
+        actionRoot: actionRoot(),
+        enabled: result.enabled,
+        strict: isTruthy(inputs.zccacheSeedStrict),
+        log: (msg) => logger.log(msg),
+        warn: (msg) => logger.warning(msg),
+    });
+    await (0, phase_timing_js_1.finishPhase)("zccache-seed");
+    // Export SOLDR_BINARY so shims can exec it directly
+    core.exportVariable("SOLDR_BINARY", result.soldrPath);
+    core.saveState("setupSoldrPassthrough", result.enabled ? "false" : "true");
+    // ---- shims ----
+    if (result.shimsEnabled) {
+        await (0, ensure_shims_js_1.ensureShims)({
+            shimsDir: result.shimsDir,
+            soldrPath: result.soldrPath,
+            isWindows: process.platform === "win32",
+            log: (msg) => logger.log(msg),
+        });
+    }
+    // ---- verify ----
+    await (0, phase_timing_js_1.markPhase)("verify");
+    let soldrRuntimeVersion = "passthrough";
+    if (result.enabled) {
+        const verify = await (0, verify_soldr_js_1.verifySoldr)({
+            soldrPath: result.soldrPath,
+            buildCacheMode: result.buildCache.mode,
+            requireRustPlan: result.targetCache.enabled,
+            minimumVersion: result.blessedPrepareCache.target ? "0.8.43" : undefined,
+        });
+        core.setOutput("soldr-version", verify.soldrVersion);
+        core.setOutput("soldr_version", verify.soldrVersion);
+        soldrRuntimeVersion = verify.soldrVersion;
+        core.saveState("soldrRuntimeVersion", verify.soldrVersion);
+    }
+    else {
+        core.setOutput("soldr-version", "passthrough");
+        core.setOutput("soldr_version", "passthrough");
+    }
+    await (0, phase_timing_js_1.finishPhase)("verify");
+    // ---- Dylint foundation ----
+    // Dylint mode is a complete setup contract: Soldr fetches and verifies its
+    // pinned command binaries, dated nightly/components, and matching driver.
+    // Direct Dylint UI tests also need the managed linker directory on PATH.
+    await (0, phase_timing_js_1.markPhase)("dylint-prepare");
+    if (result.dylintCache.cacheIdentity !== "" && result.dylintCache.toolchain) {
+        await (0, ensure_rust_toolchain_js_1.provisionForgePublicDylintToolchain)({
+            workspace: result.workspace,
+            rustupHome: result.rustupHome,
+            dylintToolchain: result.dylintCache.toolchain,
+            crossTargets: result.dylintCache.crossTargets,
+        });
+    }
+    await (0, prepare_dylint_js_1.prepareDylint)({
+        // cacheIdentity exists for Dylint mode even when every cache layer is
+        // disabled; preparation is functionality, not a cache side effect.
+        enabled: result.dylintCache.cacheIdentity !== "",
+        soldrPath: result.soldrPath,
+        soldrRoot: result.soldrRoot,
+        workspace: result.workspace,
+        cargoDylintVersion: result.dylintCache.cargoDylintVersion,
+        dylintLinkVersion: result.dylintCache.dylintLinkVersion,
+        crossTargets: result.dylintCache.crossTargets,
+        addPath: (directory) => core.addPath(directory),
+    });
+    await (0, phase_timing_js_1.finishPhase)("dylint-prepare");
+    // ---- cargo-registry extraction ----
+    // Network download overlapped other layers in parallel-restore. Extraction
+    // starts only after the Soldr binary has been installed and runtime-verified.
+    await (0, phase_timing_js_1.markPhase)("cargo-registry-extract");
+    const registryDownload = cargoRegistryDownload;
+    const registryExtractStartedMs = Date.now();
+    if (registryDownload) {
+        let archiveBytes = null;
+        let restoredBytes = null;
+        let restoredFiles = null;
+        let restoredHit = registryDownload.hit;
+        let matched = registryDownload.matchedKey;
+        const markRegistryMiss = () => {
+            forge_node_cache_js_1.forgeNodeCache.reject("cargo-registry-cache");
+            restoredHit = false;
+            matched = "";
+            core.setOutput("cargo-registry-cache-hit", "false");
+            core.setOutput("cargo_registry_cache_hit", "false");
+            core.saveState("cargoRegistryCacheExactHit", "false");
+            core.saveState("cargoRegistryCacheMatchedKey", "");
+        };
+        if (matched && !forge_node_cache_js_1.forgeNodeCache.reusesLiveData("cargo-registry-cache")) {
+            try {
+                const archiveResult = await (0, cargo_registry_archive_js_1.restoreCargoRegistryArchive)({
+                    budget: optionalBudget,
+                    plan: result.cargoRegistryCache.archive,
+                    cargoHome: result.cargoHome,
+                    soldrPath: result.soldrPath,
+                    soldrVersion: soldrRuntimeVersion,
+                    cacheKey: matched,
+                    autoDefenderExclude: process.platform === "win32",
+                    debug: debugMode,
+                    log: debugLog,
+                });
+                if (!archiveResult.used) {
+                    logger.log(`cargo-registry: ${archiveResult.codecPath} unavailable for runtime Soldr ${soldrRuntimeVersion}; treating restored entry as a miss`);
+                    markRegistryMiss();
+                }
+                else {
+                    archiveBytes = archiveResult.archiveBytes;
+                    restoredBytes = archiveResult.restoredBytes;
+                    restoredFiles = archiveResult.restoredFiles;
+                    if (archiveBytes === 0 || restoredFiles === 0) {
+                        logger.warning(`cargo-registry: matched key ${matched} produced an unusable payload: ` +
+                            `archive=${archiveBytes}B extracted_files=${restoredFiles} ` +
+                            `extracted_bytes=${restoredBytes}; treating as miss`);
+                        markRegistryMiss();
+                    }
+                    else {
+                        forge_node_cache_js_1.forgeNodeCache.publish("cargo-registry-cache", (msg) => logger.log(msg));
+                        dependencyCacheMatchedKeys.push(matched);
+                        if (registrySeedLayer) {
+                            seededLayers.add("cargo-home");
+                            logger.log(`cargo-registry: seeded cold persistent root from ${matched} (read-only, #691)`);
+                        }
+                        logger.log(`cargo-registry: extracted format=${archiveResult.codecPath} archive_bytes=${archiveBytes} restored_bytes=${restoredBytes} files=${restoredFiles} duration_ms=${archiveResult.durationMs}`);
+                    }
+                }
+            }
+            catch (err) {
+                const errorCode = err?.code;
+                const encryptionFailure = errorCode === "EAUTHFAIL" || errorCode === "EENCNOKEY";
+                const skipEncryptionFailure = shouldSkipCargoRegistryExtractionError(err, result.cargoRegistryCache.archive.format, process.env["SETUP_SOLDR_CACHE_ENCRYPT_ON_FAILURE"]);
+                if (skipEncryptionFailure) {
+                    core.warning(`cargo-registry encrypted archive could not be restored; cache-encrypt-on-failure=skip treats it as a cold miss: ${err instanceof Error ? err.message : String(err)}`);
+                    markRegistryMiss();
+                }
+                else if (encryptionFailure) {
+                    throw new Error(`cargo-registry archive extraction failed for ${registryDownload.hit ? "exact-hit" : "fallback-hit"} ${matched}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+                }
+                else {
+                    logger.warning(`cargo-registry: matched key ${matched} produced an unusable payload: ` +
+                        `${err instanceof Error ? err.message : String(err)}; treating as miss`);
+                    markRegistryMiss();
+                }
+            }
+        }
+        statsCollector.record({
+            label: `cargo-registry-${result.cargoRegistryCache.archive.format}`,
+            operation: "restore",
+            hit: restoredHit,
+            key: result.cargoRegistryCache.key,
+            matchedKey: matched,
+            restoreKeys: [result.cargoRegistryCache.restorePrefix],
+            archiveBytes,
+            inflatedBytes: restoredBytes,
+            fileCount: restoredFiles,
+            // #796: the download plus the extraction, not the install in between.
+            durationMs: (0, cargo_registry_archive_js_1.cargoRegistryRestoreMs)(registryDownload, registryDownload.matchedKey
+                ? { extractStartedMs: registryExtractStartedMs, nowMs: Date.now() }
+                : null),
+            timestamp: new Date().toISOString(),
+        });
+    }
+    await (0, phase_timing_js_1.finishPhase)("cargo-registry-extract");
+    // ---- cross-prepare ----
+    await (0, phase_timing_js_1.markPhase)("cross-prepare");
+    const preparePlan = result.blessedPrepareCache;
+    if (preparePlan.target) {
+        if (!result.enabled)
+            throw new Error("cross-targets requires enable: true");
+        const installedVersion = result.soldrVersionResolved || result.soldrVersionRequested;
+        (0, blessed_cross_prepare_js_1.assertMinimumSoldrVersion)(installedVersion);
+        const exactHit = core.getState("blessedPrepareCacheExactHit") === "true";
+        const matchedKey = core.getState("blessedPrepareCacheMatchedKey");
+        const prepareTargets = (0, blessed_cross_prepare_js_1.prepareTargetsFor)(preparePlan.target);
+        const archivesExist = preparePlan.archivePaths.length === prepareTargets.length
+            && preparePlan.archivePaths.every((archivePath) => fs.existsSync(archivePath) && fs.statSync(archivePath).size > 0);
+        const cacheUse = (0, blessed_cross_prepare_js_1.decideBlessedPrepareCacheUse)({
+            enabled: preparePlan.enabled,
+            exactHit,
+            matchedKey,
+            archivesExist,
+        });
+        const { effectiveExactHit, fallbackHit } = cacheUse;
+        if (exactHit && !archivesExist) {
+            logger.log("cross-prepare: exact cache key restored without every prepared archive; reseeding");
+            core.saveState("blessedPrepareCacheExactHit", "false");
+            core.setOutput("blessed-prepare-cache-hit", "false");
+        }
+        logger.log(`cross-prepare: target=${preparePlan.target} cache=${preparePlan.enabled ? (effectiveExactHit ? "hit" : fallbackHit ? "fallback-hit" : "miss") : "disabled"}`);
+        const contracts = [];
+        for (const [index, target] of prepareTargets.entries()) {
+            const prepared = await (0, blessed_cross_prepare_js_1.executeBlessedPrepare)({
+                soldrPath: result.soldrPath,
+                target,
+                githubEnv: process.env["GITHUB_ENV"],
+                archivePath: preparePlan.archivePaths[index],
+                // Fallback archives are intentionally replayed across Soldr releases.
+                // Soldr always validates expected versioned paths after restore and
+                // downloads only missing/current assets before saving the exact key.
+                restore: cacheUse.restore,
+                save: cacheUse.save,
+            });
+            if (cacheUse.save && !prepared.archiveSaved) {
+                logger.log(`cross-prepare: soldr had nothing to save for ${target} (toolchain served from a read-only layer); the post step skips this cache save`);
+            }
+            const targetPlan = await queryTargetPlan(result.soldrPath, target, (message) => logger.log(message));
+            if (!targetPlan) {
+                throw new Error(`Soldr did not report a machine-readable target plan for ${target}; target capability is unavailable`);
+            }
+            contracts.push((0, target_lifecycle_js_1.normalizeTargetPlan)(target, targetPlan));
+        }
+        const contract = preparePlan.target === "universal2-apple-darwin"
+            ? (0, target_lifecycle_js_1.buildUniversal2TargetContract)(contracts)
+            : contracts[0];
+        publishTargetContract(result, contract, logger);
+        core.saveState("blessedPrepareComplete", "true");
+    }
+    await (0, phase_timing_js_1.finishPhase)("cross-prepare");
+    // ---- cook (prebuild-deps via soldr-cook) ----
+    // The RESTORE was kicked off as a background promise right after the
+    // parallel-restore block above — we just await its result here. The
+    // RUN (`soldr cook`) still happens in this phase if
+    // the restore missed.
+    // Failures here are logged but never fail the action — the user's
+    // own cargo build will still work without the cooked deps.
+    await (0, phase_timing_js_1.markPhase)("cook");
+    if (cookActive && cookLayeredRestorePromise) {
+        const restore = await cookLayeredRestorePromise;
+        const loaded = await (0, cook_cache_js_1.loadLayeredCookCache)({
+            soldrBinary: result.soldrPath,
+            projectRoot: cookProjectRoot,
+            targetDir: cookTargetDir,
+            baseArchivePath: cookBaseArchive,
+            deltaArchivePath: cookDeltaArchive,
+            baseManifestPath: cookBaseManifest,
+            restore,
+            log: (msg) => logger.log(msg),
+            warn: (msg) => logger.warning(msg),
+        });
+        const baseReady = (0, cook_cache_js_1.layeredCookBaseReady)(restore, loaded);
+        const deltaReady = (0, cook_cache_js_1.layeredCookDeltaReady)(restore, loaded);
+        const cookPersistentRoot = (0, persistent_root_js_1.activePersistentRoot)();
+        const cookDeltaActive = cookDeltaEnabled && !cookPersistentRoot;
+        const cookReady = (0, cook_cache_js_1.layeredCookReady)({
+            baseReady,
+            deltaReady,
+            deltaEnabled: cookDeltaEnabled,
+            persistentRoot: cookPersistentRoot,
+        });
+        if (baseReady && restore.base.matchedKey) {
+            dependencyCacheMatchedKeys.push(restore.base.matchedKey);
+        }
+        if (deltaReady && restore.delta.matchedKey) {
+            dependencyCacheMatchedKeys.push(restore.delta.matchedKey);
+        }
+        core.setOutput("cook-cache-base-hit", baseReady ? "true" : "false");
+        core.setOutput("cook-cache-delta-hit", deltaReady ? "true" : "false");
+        core.setOutput("cook-cache-hit", baseReady ? "true" : "false");
+        core.setOutput("cook-cache-status", deltaReady ? "hit" : baseReady ? "base-hit" : "miss");
+        core.setOutput("cook-cache-load-report-json", JSON.stringify({
+            base: loaded.baseReport,
+            delta: loaded.deltaReport,
+        }));
+        statsCollector.record({
+            label: "cook-cache-base",
+            operation: "restore",
+            hit: baseReady,
+            key: cookBaseKey,
+            matchedKey: restore.base.matchedKey,
+            restoreKeys: [],
+            archiveBytes: restore.base.archiveBytes || null,
+            inflatedBytes: null,
+            fileCount: loaded.baseReport?.cacheFilesRestored ?? null,
+            durationMs: Date.now() - cookRestoreT0,
+            timestamp: new Date().toISOString(),
+        });
+        if (cookDeltaActive)
+            statsCollector.record({
+                label: "cook-cache-delta",
+                operation: "restore",
+                hit: deltaReady,
+                key: cookDeltaKey,
+                matchedKey: restore.delta.matchedKey,
+                restoreKeys: cookDeltaRestoreKeys,
+                archiveBytes: restore.delta.archiveBytes || null,
+                inflatedBytes: null,
+                fileCount: loaded.deltaReport?.cacheFilesRestored ?? null,
+                durationMs: Date.now() - cookRestoreT0,
+                timestamp: new Date().toISOString(),
+            });
+        let cookRan = false;
+        if (!cookReady) {
+            const runRes = await (0, cook_cache_js_1.runCookRecipes)({
+                soldrBinary: result.soldrPath,
+                projectRoot: cookProjectRoot,
+                recipes: cookRecipes,
+                log: (msg) => logger.log(msg),
+            });
+            cookRan = runRes.exitCode === 0;
+        }
+        else {
+            logger.log(cookDeltaActive
+                ? "cook: base+delta cache hit - skipping cook run, target/deps already warm"
+                : "cook: base cache hit - skipping cook run, target/deps already warm");
+        }
+        const cookSaveLayer = (0, cook_cache_js_1.selectCookSaveLayer)(cookRan, baseReady, cookDeltaEnabled);
+        core.saveState("cookEnabled", "true");
+        core.saveState("cookLayered", "true");
+        core.saveState("cookBaseExactKey", cookBaseKey);
+        core.saveState("cookDeltaExactKey", cookDeltaKey);
+        core.saveState("cookBaseMatchedKey", restore.base.matchedKey);
+        core.saveState("cookDeltaMatchedKey", restore.delta.matchedKey);
+        core.saveState("cookBaseHit", baseReady ? "true" : "false");
+        core.saveState("cookDeltaHit", deltaReady ? "true" : "false");
+        core.saveState("cookHit", cookReady ? "true" : "false");
+        core.saveState("cookRan", cookRan ? "true" : "false");
+        core.saveState("cookSaveLayer", cookSaveLayer);
+        core.saveState("cookProjectRoot", cookProjectRoot);
+        core.saveState("cookTargetDir", cookTargetDir);
+        core.saveState("cookBaseArchive", cookBaseArchive);
+        core.saveState("cookDeltaArchive", cookDeltaArchive);
+        core.saveState("cookBaseManifest", cookBaseManifest);
+        core.saveState("cookSoldrBinary", result.soldrPath);
+        // #268/#358: cook-cache-base previously used zstd-level 19, but
+        // production observation showed 165s of compress wall-clock per
+        // matrix job for ~224 MB output. In a 5-way matrix where 1 job
+        // wins the cache reservation and 4 lose the race, that's 660s
+        // of post-step CPU wasted per CI cycle. Lowering to -9 cuts the
+        // compress wall-clock ~4× (target ~40s) at the cost of ~25%
+        // larger archive (~280 MB) and ~1s extra upload wall-clock per
+        // save. zstd decompression speed is level-independent, so warm
+        // restores are unaffected. Net: ~125s win per save-attempt, big
+        // multiplier on race-loss scenarios.
+        //
+        // zackees/ci.yml#227 & #752: those are the GitHub levels; a local runner
+        // (ACT=true) or local-only persistent-root cook-store has no WAN upload
+        // budget and compresses at -1.
+        const localCookCompression = (0, local_profile_js_1.isLocalRunner)(process.env) || Boolean(cookPersistentRoot);
+        core.saveState("cookCompressLevel", (0, local_profile_js_1.cacheProfileDefault)("cook-base-zstd-level", localCookCompression));
+        core.saveState("cookDeltaCompressLevel", (0, local_profile_js_1.cacheProfileDefault)("cook-delta-zstd-level", localCookCompression));
+        // #513: capture the dependency closure NOW, before the consumer's
+        // first-party build mutates target/. The old deferred (post-step) save
+        // snapshotted post-build state — that is how cook-base entries reached
+        // ~1 GB in this repository's self-test lane (first-party soldr-cli
+        // artifacts rode along). The inventory measured immediately after cook
+        // is also the ceiling any later fallback save may upload.
+        core.saveState("cookSavedEarly", "false");
+        if (cookRan && cookSaveLayer !== "none") {
+            const saveLayer = cookSaveLayer === "delta" ? "delta" : "base";
+            const saveKey = saveLayer === "delta" ? cookDeltaKey : cookBaseKey;
+            const archivePath = saveLayer === "delta" ? cookDeltaArchive : cookBaseArchive;
+            const zstdLevel = (0, local_profile_js_1.cacheProfileDefault)(saveLayer === "delta" ? "cook-delta-zstd-level" : "cook-base-zstd-level", localCookCompression);
+            let inventory = { fileCount: 0, bytes: 0 };
+            try {
+                inventory = await (0, cook_cache_js_1.measureDirInventory)(cookTargetDir);
+            }
+            catch (err) {
+                logger.warning(`cook-cache: inventory measurement failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+            core.saveState("cookInventoryFileCount", String(inventory.fileCount));
+            core.saveState("cookInventoryBytes", String(inventory.bytes));
+            const maxFileCount = Math.ceil(inventory.fileCount * 1.05);
+            logger.log(`cook-cache: capturing ${saveLayer} immediately after cook (#513): ` +
+                `inventory files=${inventory.fileCount} bytes=${inventory.bytes} ` +
+                `upload ceiling=${maxFileCount}`);
+            const saveStart = Date.now();
+            let saveReportJson = JSON.stringify({
+                layer: saveLayer,
+                status: "failed",
+                fileCount: null,
+                archiveBytes: null,
+                inventoryFileCount: inventory.fileCount,
+                inventoryBytes: inventory.bytes,
+                ratio: null,
+                durationMs: 0,
+            });
+            try {
+                const saveResult = await (0, cook_cache_js_1.saveLayeredCookCache)({
+                    soldrBinary: result.soldrPath,
+                    projectRoot: cookProjectRoot,
+                    targetDir: cookTargetDir,
+                    exactKey: saveKey,
+                    archivePath,
+                    layer: saveLayer,
+                    zstdLevel,
+                    baseManifestPath: cookBaseManifest,
+                    maxFileCount,
+                    log: (msg) => logger.log(msg),
+                });
+                const ratio = saveResult.fileCount && inventory.fileCount > 0
+                    ? saveResult.fileCount / inventory.fileCount
+                    : null;
+                saveReportJson = JSON.stringify({
+                    layer: saveLayer,
+                    status: saveResult.status,
+                    fileCount: saveResult.fileCount ?? null,
+                    archiveBytes: saveResult.archiveBytes ?? null,
+                    inventoryFileCount: inventory.fileCount,
+                    inventoryBytes: inventory.bytes,
+                    ratio,
+                    durationMs: Date.now() - saveStart,
+                });
+                statsCollector.record({
+                    label: `cook-cache-${saveLayer}`,
+                    operation: "save",
+                    status: saveResult.status,
+                    hit: false,
+                    key: saveKey,
+                    matchedKey: "",
+                    restoreKeys: [],
+                    archiveBytes: (saveResult.status === "saved" || saveResult.status === "saved-local") ? (saveResult.archiveBytes ?? null) : null,
+                    inflatedBytes: null,
+                    fileCount: (saveResult.status === "saved" || saveResult.status === "saved-local") ? (saveResult.fileCount ?? null) : null,
+                    durationMs: Date.now() - saveStart,
+                    compressMs: saveResult.compressMs,
+                    uploadMs: saveResult.uploadMs,
+                    timestamp: new Date().toISOString(),
+                });
+                if (saveResult.status !== "saved" && saveResult.status !== "saved-local") {
+                    logger.warning(`cook-cache-${saveLayer}: early save status=${saveResult.status} ` +
+                        `error=${saveResult.error ?? "none"}; the post step will retry ` +
+                        `under the cook-time inventory ceiling`);
+                }
+                const earlyHandled = saveResult.status === "saved" ||
+                    saveResult.status === "saved-local" ||
+                    saveResult.status === "skipped-race" ||
+                    saveResult.status === "skipped-race-precheck";
+                core.saveState("cookSavedEarly", earlyHandled ? "true" : "false");
+            }
+            catch (err) {
+                logger.warning(`cook-cache-${saveLayer}: early save failed: ` +
+                    `${err instanceof Error ? err.message : String(err)}; the post step ` +
+                    `will retry under the cook-time inventory ceiling`);
+            }
+            core.saveState("cookSaveReport", saveReportJson);
+            core.setOutput("cook-cache-save-report-json", saveReportJson);
+        }
+    }
+    else if (cookActive && cookRestorePromise) {
+        const restore = await cookRestorePromise;
+        core.setOutput("cook-cache-hit", restore.hit ? "true" : "false");
+        core.setOutput("cook-cache-status", restore.hit ? "hit" : "miss");
+        statsCollector.record({
+            label: "cook-cache",
+            operation: "restore",
+            hit: restore.hit,
+            key: cookKey,
+            matchedKey: restore.matchedKey,
+            restoreKeys: [],
+            archiveBytes: restore.archiveBytes || null,
+            inflatedBytes: null,
+            fileCount: null,
+            durationMs: Date.now() - cookRestoreT0,
+            timestamp: new Date().toISOString(),
+        });
+        let cookRan = false;
+        if (!restore.hit) {
+            const runRes = await (0, cook_cache_js_1.runCookRecipes)({
+                soldrBinary: result.soldrPath,
+                projectRoot: cookProjectRoot,
+                recipes: cookRecipes,
+                log: (msg) => logger.log(msg),
+            });
+            cookRan = runRes.exitCode === 0;
+        }
+        else {
+            logger.log("cook: cache hit - skipping cook run, target/deps already warm");
+        }
+        core.saveState("cookEnabled", "true");
+        core.saveState("cookLayered", "false");
+        core.saveState("cookExactKey", cookKey);
+        core.saveState("cookMatchedKey", restore.matchedKey);
+        if (restore.hit && restore.matchedKey)
+            dependencyCacheMatchedKeys.push(restore.matchedKey);
+        core.saveState("cookHit", restore.hit ? "true" : "false");
+        core.saveState("cookRan", cookRan ? "true" : "false");
+        core.saveState("cookTargetDir", cookTargetDir);
+        core.saveState("cookLongWindow", "27");
+        // #268/#358: see the layered cookCompressLevel saveState above for
+        // rationale on lowering from -19. Same logic applies to the
+        // non-layered path, including the local-runner -1. --long=27 is kept
+        // at every level because restore needs the window.
+        core.saveState("cookCompressLevel", (0, local_profile_js_1.cacheProfileDefault)("cook-base-zstd-level", (0, local_profile_js_1.isLocalRunner)(process.env) || Boolean((0, persistent_root_js_1.activePersistentRoot)())));
+    }
+    else if (cookSkippedDueToTargetHit) {
+        core.setOutput("cook-cache-status", "covered-by-target-cache");
+        logger.log(`cook: skipped - target-cache matched at lockfile/shape level (matched=${targetCacheMatchedKey}); cook output would be redundant`);
+        core.saveState("cookEnabled", "false");
+        core.saveState("cookLayered", "false");
+    }
+    else {
+        logger.log(`cook: skipped - ${cookGate.reason}`);
+        core.saveState("cookEnabled", "false");
+        core.saveState("cookLayered", "false");
+    }
+    await (0, phase_timing_js_1.finishPhase)("cook");
+    // #476: content-addressed keys cannot observe a later registry yank. Start
+    // the network check only after every dependency-bearing restore has been
+    // validated, then let it run concurrently with the consumer's build. The
+    // post action joins this result before any cache save can report success.
+    const poisonedCandidates = [...new Set(dependencyCacheMatchedKeys.filter(Boolean))];
+    core.saveState("yankAuditStarted", "false");
+    if (poisonedCandidates.length > 0) {
+        const resultPath = path.join(ctx.runnerTemp, "setup-soldr-yank-audit", "result.json");
+        const configPath = path.join(ctx.runnerTemp, "setup-soldr-yank-audit", "config.json");
+        try {
+            if (!result.targetCache.lockfilePath) {
+                throw new Error("restored dependency cache has no Cargo.lock path");
+            }
+            const lockfilePath = path.isAbsolute(result.targetCache.lockfilePath)
+                ? result.targetCache.lockfilePath
+                : path.resolve(ctx.workspace, result.targetCache.lockfilePath);
+            const dependencies = (0, yank_audit_js_1.readRegistryDependencies)(lockfilePath);
+            const config = {
+                dependencies,
+                requestTimeoutMs: 30_000,
+                // Finish before post's 60s join ceiling even if every registry
+                // request stalls. The worker aborts all in-flight requests together.
+                overallTimeoutMs: 45_000,
+            };
+            fs.mkdirSync(path.dirname(configPath), { recursive: true });
+            fs.writeFileSync(configPath, `${JSON.stringify(config)}\n`, "utf8");
+            (0, yank_audit_js_1.writeYankAuditResult)(resultPath, { status: "pending" });
+            core.saveState("yankAuditStarted", "true");
+            core.saveState("yankAuditResultPath", resultPath);
+            core.saveState("yankAuditConfigPath", configPath);
+            core.saveState("yankAuditStartedAtMs", String(Date.now()));
+            core.saveState("yankAuditCacheKeys", JSON.stringify(poisonedCandidates));
+            if (dependencies.length === 0) {
+                (0, yank_audit_js_1.writeYankAuditResult)(resultPath, {
+                    status: "clean",
+                    checkedAt: new Date().toISOString(),
+                    dependencyCount: 0,
+                    checkedCount: 0,
+                    yanked: [],
+                    errors: [],
+                });
+            }
+            else {
+                const entrypoint = process.argv[1];
+                if (!entrypoint)
+                    throw new Error("Node action entrypoint is unavailable");
+                const stderrPath = path.join(path.dirname(resultPath), "worker-stderr.log");
+                const stderrFd = fs.openSync(stderrPath, "w");
+                let child;
+                try {
+                    child = (0, node_child_process_1.spawn)(process.execPath, [entrypoint, yank_audit_js_1.YANK_AUDIT_WORKER_ARG, configPath, resultPath], { detached: true, stdio: ["ignore", "ignore", stderrFd], windowsHide: true });
+                }
+                finally {
+                    fs.closeSync(stderrFd);
+                }
+                core.saveState("yankAuditStderrPath", stderrPath);
+                child.unref();
+                logger.log(`yank-audit: started pid=${child.pid ?? "unknown"} dependencies=${dependencies.length} ` +
+                    `cache_keys=${poisonedCandidates.length}`);
+            }
+        }
+        catch (err) {
+            (0, yank_audit_js_1.writeYankAuditResult)(resultPath, {
+                status: "not-checked",
+                checkedAt: new Date().toISOString(),
+                errors: [err instanceof Error ? err.message : String(err)],
+            });
+            core.saveState("yankAuditStarted", "true");
+            core.saveState("yankAuditResultPath", resultPath);
+            core.saveState("yankAuditConfigPath", configPath);
+            core.saveState("yankAuditCacheKeys", JSON.stringify(poisonedCandidates));
+            logger.warning(`yank-audit: not checked: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    // ---- shared-target warning ----
+    await (0, detect_shared_target_warning_js_1.detectSharedTargetWarning)({
+        buildCacheEnabled,
+        effectiveTargetCacheEnabled: result.targetCache.enabled,
+        buildCacheMode: result.buildCache.mode,
+        targetDir: result.targetCache.targetPath,
+        soldrPath: result.soldrPath,
+    });
+    // ---- shim-bypass diagnostic ----
+    // Issue #160: when shims: true is requested but the effective environment
+    // (PATH ordering, CARGO/RUSTC/RUSTC_WRAPPER overrides) would bypass them,
+    // caching looks configured but compile work runs through plain cargo.
+    // Emit advisory warnings naming each offender. Runs at the very end so it
+    // sees the final state of process.env after every prior phase.
+    if (result.shimsEnabled) {
+        const bypassWarnings = (0, shim_bypass_check_js_1.diagnoseShimBypass)({
+            shimsEnabled: true,
+            shimDir: result.shimsDir,
+            path: process.env["PATH"] ?? "",
+            cargoEnv: process.env["CARGO"],
+            rustcEnv: process.env["RUSTC"],
+            rustcWrapperEnv: process.env["RUSTC_WRAPPER"],
+            soldrBinary: result.soldrPath,
+        });
+        for (const msg of bypassWarnings) {
+            core.warning(msg);
+        }
+        if (bypassWarnings.length === 0) {
+            logger.log(`shim-bypass check clean: shim dir ${result.shimsDir} at PATH front, no competing CARGO/RUSTC/RUSTC_WRAPPER overrides`);
+        }
+    }
+    // ---- stats report ----
+    statsCollector.report(statsMode, (msg) => logger.log(msg));
+    if (statsMode === "detailed") {
+        try {
+            await statsCollector.writeFiles(ctx.runnerTemp);
+            statsCollector.setGithubOutputs();
+        }
+        catch (err) {
+            logger.log(`stats: failed to write files: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    core.saveState("statsCollector", statsCollector.serialize());
+    core.saveState("statsMode", statsMode);
+    core.saveState("compileCacheStats", result.compileCacheStats);
+    core.saveState("runnerTemp", ctx.runnerTemp);
+    if (logging) {
+        (0, diagnostics_js_1.dumpDiagnostics)({
+            phase: "main",
+            env: process.env,
+            rawInputs: inputs,
+            result,
+            cacheOutcomes: statsCollector.snapshot(),
+            logger,
+        });
+    }
+    // #269-companion (setup side): one-line aggregate of where each
+    // setup phase's wall-clock went, before we finish the `action`
+    // phase. Mirrors the post-step `cache save totals:` line that
+    // ships from `StatsCollector.saveSummaryOneLine()`. Operators see
+    // the pre-build budget at a glance without scrolling raw
+    // SETUP_SOLDR_PHASE_*_START_MS env vars or hunting through the
+    // timeline. Phases in declared serial order:
+    const setupPhaseSummary = (0, phase_timing_js_1.setupPhaseSummaryOneLine)([
+        "resolve",
+        "parallel-restore",
+        "target-tree",
+        "toolchain",
+        "install",
+        "zccache-seed",
+        "verify",
+        "cargo-registry-extract",
+        "cross-prepare",
+        "cook",
+    ]);
+    if (setupPhaseSummary)
+        core.info(setupPhaseSummary);
+    // ---- cache ledger (obs-rust/obs-studio#4954) ----
+    try {
+        let layers;
+        if (persistent.root && ledgerBefore) {
+            const history = (0, persistent_root_js_1.readLedgerHistory)(persistent.root);
+            const durations = {
+                soldr: installPhaseMs,
+                "rust-toolchain": toolchainPhaseMs,
+                "cargo-home": null,
+                zccache: null,
+            };
+            layers = Object.entries(ledgerDirs).map(([layer, dir]) => {
+                const before = ledgerBefore[layer];
+                const after = (0, cache_ledger_js_1.probeDirEntries)(dir);
+                const status = (0, cache_ledger_js_1.persistentLayerStatus)(before, after, seededLayers.has(layer));
+                const durationMs = durations[layer] ?? null;
+                return {
+                    layer,
+                    status,
+                    bytes: null,
+                    durationMs,
+                    savedMs: status === "hit" ? (0, persistent_root_js_1.lastMissDurationMs)(history, layer) : null,
+                };
+            });
+            (0, persistent_root_js_1.appendLedgerHistory)(persistent.root, {
+                at: new Date().toISOString(),
+                runId: process.env["GITHUB_RUN_ID"] ?? "",
+                layers: layers.map((l) => ({ layer: l.layer, status: l.status, durationMs: l.durationMs })),
+            });
+        }
+        else {
+            layers = (0, cache_ledger_js_1.ledgerLayersFromRestores)(statsCollector.snapshot());
+        }
+        const ledger = (0, cache_ledger_js_1.summarizeLedger)(persistent.root ? "persistent-root" : (0, local_profile_js_1.isLocalRunner)(process.env) ? "local" : "hosted", persistent.root, persistent.session?.outcome ?? null, layers);
+        core.setOutput("cache-ledger", JSON.stringify(ledger));
+        core.info((0, cache_ledger_js_1.describeLedger)(ledger));
+    }
+    catch (err) {
+        logger.log(`cache-ledger: failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    core.saveState("persistentMainComplete", "true");
+    await (0, phase_timing_js_1.finishPhase)("action");
+    // dirHasContent is exported for tests; suppress unused warning here.
+    void dirHasContent;
+}
+// Auto-invoke only when this module is run as the main entry point. This lets
+// tests import `run` (and helpers) without triggering the side-effectful
+// orchestration. The dist/main.js produced by ncc is invoked directly by the
+// Actions runtime so the check trips and the action executes normally.
+if (typeof process !== "undefined" &&
+    process.env["SETUP_SOLDR_SKIP_AUTOSTART"] !== "1" &&
+    // import.meta.url is the file URL of this module; argv[1] is the runner
+    // entrypoint. ncc bundles into dist/main.js so the bundled path won't equal
+    // the dev path — we rely on the env-var opt-out for tests instead.
+    !process.env["SETUP_SOLDR_TEST_IMPORT"]) {
+    if (process.argv[2] === yank_audit_js_1.YANK_AUDIT_WORKER_ARG) {
+        const configPath = process.argv[3];
+        const resultPath = process.argv[4];
+        if (!configPath || !resultPath) {
+            process.exitCode = 2;
+        }
+        else {
+            (0, yank_audit_js_1.runYankAuditWorker)(configPath, resultPath).catch(() => {
+                process.exitCode = 1;
+            });
+        }
+    }
+    else {
+        // Exit as soon as setup is done (setup-soldr#589). A daemon the cook
+        // started, or a kept-alive socket, can otherwise hold the event loop and
+        // leave the step idle for minutes after its summary. Nothing outlives
+        // run() on purpose: the yank-audit worker is detached and unref'd, and
+        // deferred saves run in the separate post step.
+        run()
+            .catch((err) => {
+            const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
+            core.setFailed(`setup-soldr failed: ${message}`);
+        })
+            .finally(() => {
+            process.exit();
+        });
+    }
+}
 
 
 /***/ }),
@@ -112637,9 +112743,9 @@ exports.serializationPolicyName = void 0;
 exports.serializationPolicy = serializationPolicy;
 exports.serializeHeaders = serializeHeaders;
 exports.serializeRequestBody = serializeRequestBody;
-const interfaces_js_1 = __nccwpck_require__(116);
+const interfaces_js_1 = __nccwpck_require__(115);
 const operationHelpers_js_1 = __nccwpck_require__(495);
-const serializer_js_1 = __nccwpck_require__(555);
+const serializer_js_1 = __nccwpck_require__(554);
 const interfaceHelpers_js_1 = __nccwpck_require__(458);
 /**
  * The programmatic identifier of the serializationPolicy.
@@ -112799,9 +112905,9 @@ var net = __nccwpck_require__(588);
 var tls = __nccwpck_require__(582);
 var http = __nccwpck_require__(381);
 var https = __nccwpck_require__(80);
-var events = __nccwpck_require__(544);
+var events = __nccwpck_require__(543);
 var assert = __nccwpck_require__(607);
-var util = __nccwpck_require__(142);
+var util = __nccwpck_require__(141);
 
 
 exports.httpOverHttp = httpOverHttp;
@@ -113089,10 +113195,10 @@ __export(clientHelpers_exports, {
 module.exports = __toCommonJS(clientHelpers_exports);
 var import_defaultHttpClient = __nccwpck_require__(426);
 var import_createPipelineFromOptions = __nccwpck_require__(361);
-var import_apiVersionPolicy = __nccwpck_require__(260);
+var import_apiVersionPolicy = __nccwpck_require__(262);
 var import_credentials = __nccwpck_require__(213);
-var import_apiKeyAuthenticationPolicy = __nccwpck_require__(101);
-var import_basicAuthenticationPolicy = __nccwpck_require__(175);
+var import_apiKeyAuthenticationPolicy = __nccwpck_require__(100);
+var import_basicAuthenticationPolicy = __nccwpck_require__(174);
 var import_bearerAuthenticationPolicy = __nccwpck_require__(435);
 var import_oauth2AuthenticationPolicy = __nccwpck_require__(390);
 let cachedHttpClient;
@@ -113196,7 +113302,7 @@ exports.parseSoldrLoadReport = parseSoldrLoadReport;
 exports.tryLoadViaSoldr = tryLoadViaSoldr;
 exports.saveViaSoldr = saveViaSoldr;
 exports.trySaveViaSoldr = trySaveViaSoldr;
-const fs = __importStar(__nccwpck_require__(125));
+const fs = __importStar(__nccwpck_require__(124));
 const exec = __importStar(__nccwpck_require__(21));
 /** Min soldr version with parallel-extract `soldr load`. Released in 0.7.46 alongside zackees/soldr#575. */
 exports.MIN_SOLDR_VERSION_FOR_LOAD = "0.7.46";
@@ -113252,7 +113358,7 @@ function semverGte(value, minimum) {
  * returns (avoiding test-runner timeout from leaked descriptors).
  */
 async function detectSoldrManifest(archivePath) {
-    const { spawnSync } = await Promise.resolve(/* import() */).then(__nccwpck_require__.t.bind(__nccwpck_require__, 223, 23));
+    const { spawnSync } = await Promise.resolve(/* import() */).then(__nccwpck_require__.t.bind(__nccwpck_require__, 224, 23));
     // We invoke tar with `-tf <archive>` directly — bsdtar (Windows) and
     // GNU tar (Linux/macOS) both auto-detect zstd by magic byte on modern
     // versions. Bounded by `timeout: 5000ms`; if tar takes longer than
@@ -113650,11 +113756,11 @@ exports.CLEAN_SAVE_MARKER = void 0;
 exports.hasCleanSaveProof = hasCleanSaveProof;
 exports.planAncestorRestore = planAncestorRestore;
 exports.planLocalAncestorRestore = planLocalAncestorRestore;
-const node_child_process_1 = __nccwpck_require__(223);
-const ancestor_cache_git_js_1 = __nccwpck_require__(202);
-const github = __importStar(__nccwpck_require__(97));
+const node_child_process_1 = __nccwpck_require__(224);
+const ancestor_cache_git_js_1 = __nccwpck_require__(201);
+const github = __importStar(__nccwpck_require__(96));
 const ancestor_cache_trust_js_1 = __nccwpck_require__(465);
-const ancestor_cache_telemetry_js_1 = __nccwpck_require__(131);
+const ancestor_cache_telemetry_js_1 = __nccwpck_require__(130);
 const ancestor_cache_js_1 = __nccwpck_require__(369);
 exports.CLEAN_SAVE_MARKER = "setup-soldr-ancestor-clean-save-v1 ";
 function hasCleanSaveProof(log, entry, key, writer, jobId) {
@@ -114184,13 +114290,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.Pattern = void 0;
-const os = __importStar(__nccwpck_require__(107));
+const os = __importStar(__nccwpck_require__(106));
 const path = __importStar(__nccwpck_require__(287));
-const pathHelper = __importStar(__nccwpck_require__(253));
+const pathHelper = __importStar(__nccwpck_require__(255));
 const assert_1 = __importDefault(__nccwpck_require__(607));
-const minimatch_1 = __nccwpck_require__(143);
+const minimatch_1 = __nccwpck_require__(142);
 const internal_match_kind_1 = __nccwpck_require__(610);
-const internal_path_1 = __nccwpck_require__(139);
+const internal_path_1 = __nccwpck_require__(138);
 const IS_WINDOWS = process.platform === 'win32';
 class Pattern {
     constructor(patternOrNegate, isImplicitPattern = false, segments, homedir) {
@@ -114973,7 +115079,7 @@ exports.fetchToolchainJson = fetchToolchainJson;
 /***/ 585:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
-var wrappy = __nccwpck_require__(199)
+var wrappy = __nccwpck_require__(198)
 module.exports = wrappy(once)
 module.exports.strict = wrappy(onceStrict)
 
@@ -115084,7 +115190,7 @@ module.exports = require("timers");
 "use strict";
 
 
-const Readable = __nccwpck_require__(147)
+const Readable = __nccwpck_require__(146)
 const {
   InvalidArgumentError,
   RequestAbortedError
@@ -115092,7 +115198,7 @@ const {
 const util = __nccwpck_require__(79)
 const { getResolveErrorBodyCallback } = __nccwpck_require__(214)
 const { AsyncResource } = __nccwpck_require__(492)
-const { addSignal, removeSignal } = __nccwpck_require__(120)
+const { addSignal, removeSignal } = __nccwpck_require__(119)
 
 class RequestHandler extends AsyncResource {
   constructor (opts, callback) {
@@ -115282,11 +115388,11 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.TestTransport = void 0;
-const rpc_error_1 = __nccwpck_require__(200);
+const rpc_error_1 = __nccwpck_require__(199);
 const runtime_1 = __nccwpck_require__(22);
 const rpc_output_stream_1 = __nccwpck_require__(352);
 const rpc_options_1 = __nccwpck_require__(339);
-const unary_call_1 = __nccwpck_require__(62);
+const unary_call_1 = __nccwpck_require__(61);
 const server_streaming_call_1 = __nccwpck_require__(518);
 const client_streaming_call_1 = __nccwpck_require__(403);
 const duplex_streaming_call_1 = __nccwpck_require__(351);
@@ -115785,7 +115891,7 @@ Object.defineProperty(exports, "isTokenCredential", ({ enumerable: true, get: fu
  */
 
 if (typeof process === 'undefined' || process.type === 'renderer' || process.browser === true || process.__nwjs) {
-	module.exports = __nccwpck_require__(542);
+	module.exports = __nccwpck_require__(541);
 } else {
 	module.exports = __nccwpck_require__(526);
 }
@@ -115809,7 +115915,7 @@ const {
   isValidHeaderName,
   isValidHeaderValue
 } = __nccwpck_require__(597)
-const util = __nccwpck_require__(142)
+const util = __nccwpck_require__(141)
 const { webidl } = __nccwpck_require__(525)
 const assert = __nccwpck_require__(607)
 
@@ -116442,7 +116548,7 @@ exports.markPhase = markPhase;
 exports.finishPhase = finishPhase;
 exports.setupPhaseSummaryOneLine = setupPhaseSummaryOneLine;
 exports.timeSubPhase = timeSubPhase;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 function phaseEnvName(name) {
     const cleaned = name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "PHASE";
     return `SETUP_SOLDR_PHASE_${cleaned}_START_MS`;
@@ -116587,11 +116693,11 @@ function readSubPhaseDurations(parent) {
 
 
 const { redirectStatusSet, referrerPolicySet: referrerPolicyTokens, badPortsSet } = __nccwpck_require__(33)
-const { getGlobalOrigin } = __nccwpck_require__(162)
+const { getGlobalOrigin } = __nccwpck_require__(161)
 const { performance } = __nccwpck_require__(367)
 const { isBlobLike, toUSVString, ReadableStreamFrom } = __nccwpck_require__(79)
 const assert = __nccwpck_require__(607)
-const { isUint8Array } = __nccwpck_require__(225)
+const { isUint8Array } = __nccwpck_require__(226)
 
 let supportedHashes = []
 
@@ -117852,7 +117958,7 @@ __export(throttlingRetryPolicy_exports, {
 module.exports = __toCommonJS(throttlingRetryPolicy_exports);
 var import_throttlingRetryStrategy = __nccwpck_require__(38);
 var import_retryPolicy = __nccwpck_require__(19);
-var import_constants = __nccwpck_require__(54);
+var import_constants = __nccwpck_require__(53);
 const throttlingRetryPolicyName = "throttlingRetryPolicy";
 function throttlingRetryPolicy(options = {}) {
   return {
@@ -117908,17 +118014,17 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.evaluateVersions = exports.isExplicitVersion = exports.findFromManifest = exports.getManifestFromRepo = exports.findAllVersions = exports.find = exports.cacheFile = exports.cacheDir = exports.extractZip = exports.extractXar = exports.extractTar = exports.extract7z = exports.downloadTool = exports.HTTPError = void 0;
-const core = __importStar(__nccwpck_require__(531));
+const core = __importStar(__nccwpck_require__(530));
 const io = __importStar(__nccwpck_require__(340));
 const crypto = __importStar(__nccwpck_require__(336));
 const fs = __importStar(__nccwpck_require__(612));
 const mm = __importStar(__nccwpck_require__(383));
-const os = __importStar(__nccwpck_require__(107));
+const os = __importStar(__nccwpck_require__(106));
 const path = __importStar(__nccwpck_require__(287));
 const httpm = __importStar(__nccwpck_require__(329));
-const semver = __importStar(__nccwpck_require__(204));
-const stream = __importStar(__nccwpck_require__(151));
-const util = __importStar(__nccwpck_require__(142));
+const semver = __importStar(__nccwpck_require__(203));
+const stream = __importStar(__nccwpck_require__(150));
+const util = __importStar(__nccwpck_require__(141));
 const assert_1 = __nccwpck_require__(607);
 const exec_1 = __nccwpck_require__(21);
 const retry_helper_1 = __nccwpck_require__(11);
@@ -118570,7 +118676,7 @@ __export(exponentialRetryPolicy_exports, {
 module.exports = __toCommonJS(exponentialRetryPolicy_exports);
 var import_exponentialRetryStrategy = __nccwpck_require__(453);
 var import_retryPolicy = __nccwpck_require__(19);
-var import_constants = __nccwpck_require__(54);
+var import_constants = __nccwpck_require__(53);
 const exponentialRetryPolicyName = "exponentialRetryPolicy";
 function exponentialRetryPolicy(options = {}) {
   return (0, import_retryPolicy.retryPolicy)(
@@ -118656,8 +118762,8 @@ exports.familyPrefixOfBaseKey = familyPrefixOfBaseKey;
 exports.supersedeDisabled = supersedeDisabled;
 exports.deleteSupersededFamilyEntries = deleteSupersededFamilyEntries;
 exports.sweepSupersededBuildCacheGenerations = sweepSupersededBuildCacheGenerations;
-const github = __importStar(__nccwpck_require__(97));
-const cache_keys_js_1 = __nccwpck_require__(236);
+const github = __importStar(__nccwpck_require__(96));
+const cache_keys_js_1 = __nccwpck_require__(238);
 /**
  * The family prefix of a base-layer key.
  *
@@ -119010,7 +119116,7 @@ function createEmptyPipeline() {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.SASQueryParameters = exports.SASProtocol = void 0;
 const SasIPRange_js_1 = __nccwpck_require__(413);
-const utils_common_js_1 = __nccwpck_require__(177);
+const utils_common_js_1 = __nccwpck_require__(176);
 /**
  * Protocols for generated SAS.
  */
@@ -119671,16 +119777,16 @@ const message_type_contract_1 = __nccwpck_require__(466);
 const reflection_info_1 = __nccwpck_require__(521);
 const reflection_type_check_1 = __nccwpck_require__(335);
 const reflection_json_reader_1 = __nccwpck_require__(394);
-const reflection_json_writer_1 = __nccwpck_require__(104);
+const reflection_json_writer_1 = __nccwpck_require__(103);
 const reflection_binary_reader_1 = __nccwpck_require__(468);
 const reflection_binary_writer_1 = __nccwpck_require__(211);
-const reflection_create_1 = __nccwpck_require__(232);
-const reflection_merge_partial_1 = __nccwpck_require__(158);
+const reflection_create_1 = __nccwpck_require__(234);
+const reflection_merge_partial_1 = __nccwpck_require__(157);
 const json_typings_1 = __nccwpck_require__(452);
-const json_format_contract_1 = __nccwpck_require__(277);
-const reflection_equals_1 = __nccwpck_require__(533);
+const json_format_contract_1 = __nccwpck_require__(278);
+const reflection_equals_1 = __nccwpck_require__(532);
 const binary_writer_1 = __nccwpck_require__(290);
-const binary_reader_1 = __nccwpck_require__(156);
+const binary_reader_1 = __nccwpck_require__(155);
 const baseDescriptors = Object.getOwnPropertyDescriptors(Object.getPrototypeOf({}));
 const messageTypeDescriptor = baseDescriptors[message_type_contract_1.MESSAGE_TYPE] = {};
 /**
@@ -119965,7 +120071,7 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.issue = exports.issueCommand = void 0;
-const os = __importStar(__nccwpck_require__(107));
+const os = __importStar(__nccwpck_require__(106));
 const utils_1 = __nccwpck_require__(581);
 /**
  * Commands
@@ -120196,7 +120302,7 @@ function resolveCiDebuginfo(input, env) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.BlobBeginCopyFromUrlPoller = void 0;
 const core_util_1 = __nccwpck_require__(17);
-const core_lro_1 = __nccwpck_require__(259);
+const core_lro_1 = __nccwpck_require__(261);
 /**
  * This is the poller returned by {@link BlobClient.beginCopyFromURL}.
  * This can not be instantiated directly outside of this package.
@@ -120346,7 +120452,7 @@ exports.versionTuple = versionTuple;
 exports.parseVersionJsonOutput = parseVersionJsonOutput;
 exports.verifyManagedToolVersions = verifyManagedToolVersions;
 exports.verifySoldr = verifySoldr;
-const toolrunner_js_1 = __nccwpck_require__(144);
+const toolrunner_js_1 = __nccwpck_require__(143);
 const log_utils_js_1 = __nccwpck_require__(293);
 function versionTuple(value) {
     const cleaned = value.trim().replace(/^v/, "");
@@ -120533,7 +120639,7 @@ __export(index_exports, {
 });
 module.exports = __toCommonJS(index_exports);
 var import_request3 = __nccwpck_require__(76);
-var import_universal_user_agent = __nccwpck_require__(96);
+var import_universal_user_agent = __nccwpck_require__(95);
 
 // pkg/dist-src/version.js
 var VERSION = "7.1.1";
@@ -120758,7 +120864,7 @@ function withCustomRequest(customRequest) {
 /******/ 	// startup
 /******/ 	// Load entry module and return exports
 /******/ 	// This entry module is referenced by other modules so it can't be inlined
-/******/ 	var __webpack_exports__ = __nccwpck_require__(45);
+/******/ 	var __webpack_exports__ = __nccwpck_require__(563);
 /******/ 	module.exports = __webpack_exports__;
 /******/
 /******/ })()

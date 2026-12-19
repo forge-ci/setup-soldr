@@ -211,6 +211,108 @@ export async function publishManifest(
   return (await save([stagingFile], key)) !== -1;
 }
 
+/**
+ * What this job's `seen.jsonl` says about its gated checks
+ * (obs-rust/obs-studio#7335). soldr appends one line per top-level
+ * `soldr cargo` run: `tool` names the verdict adapter and `hit` says the
+ * check was replayed from a saved passing verdict (it never started, so
+ * nothing compiled); an empty `tool` is a run the ledger did not gate.
+ */
+export interface SeenSummary {
+  /** Gated checks replayed from a stored verdict. */
+  hits: number;
+  /** Gated checks that ran (no verdict for their inputs). */
+  misses: number;
+  /** Ungated runs that can compile (builds, tests, cooks, ...). */
+  ungated: number;
+}
+
+/** cargo subcommands that never invoke rustc, so an ungated one is not work to verify. */
+const NON_COMPILING_SUBCOMMANDS = new Set([
+  "metadata",
+  "tree",
+  "locate-project",
+  "pkgid",
+  "read-manifest",
+  "verify-project",
+  "version",
+  "help",
+  "search",
+  "fetch",
+  "generate-lockfile",
+  "update",
+  "clean",
+  "fmt",
+]);
+
+/** cargo global flags that take a separate value (soldr-core `cargo_global_arg_takes_value`). */
+const GLOBAL_FLAGS_WITH_VALUE = new Set([
+  "-C",
+  "-Z",
+  "-j",
+  "--color",
+  "--config",
+  "--jobs",
+  "--manifest-path",
+  "--message-format",
+  "--target-dir",
+]);
+
+/** First cargo subcommand in a front-door argv, mirroring soldr-core's `first_cargo_subcommand`. */
+export function cargoSubcommand(args: readonly string[]): string | null {
+  let skipNext = false;
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (skipNext) {
+      skipNext = false;
+      continue;
+    }
+    if (arg.startsWith("+") && arg.length > 1) continue;
+    if (GLOBAL_FLAGS_WITH_VALUE.has(arg)) {
+      skipNext = true;
+      continue;
+    }
+    if (arg.startsWith("-")) continue;
+    return arg;
+  }
+  return null;
+}
+
+/** Tally a `seen.jsonl` body. Unparseable lines are ignored, never counted as hits. */
+export function summarizeSeen(text: string): SeenSummary {
+  const summary: SeenSummary = { hits: 0, misses: 0, ungated: 0 };
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("{")) continue;
+    let row: { tool?: unknown; args?: unknown; hit?: unknown };
+    try {
+      row = JSON.parse(line) as typeof row;
+    } catch {
+      continue;
+    }
+    if (typeof row.tool !== "string" || typeof row.hit !== "boolean" || !Array.isArray(row.args)) continue;
+    if (row.tool !== "") {
+      if (row.hit) summary.hits += 1;
+      else summary.misses += 1;
+      continue;
+    }
+    const sub = cargoSubcommand(row.args.filter((a): a is string => typeof a === "string"));
+    if (sub === null || !NON_COMPILING_SUBCOMMANDS.has(sub)) summary.ungated += 1;
+  }
+  return summary;
+}
+
+/** Read this job's `seen.jsonl`; null when it is missing or empty. */
+export function readSeenSummary(seenPath: string): SeenSummary | null {
+  let text: string;
+  try {
+    text = fs.readFileSync(seenPath, "utf8");
+  } catch {
+    return null;
+  }
+  return text.trim() ? summarizeSeen(text) : null;
+}
+
 /** Start this job's invocation log empty so its manifest is this job only. */
 export function resetSeen(paths: VerdictPaths): void {
   try {
