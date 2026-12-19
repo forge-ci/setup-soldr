@@ -63,10 +63,19 @@ export function shouldSeedBuildCacheEntry(tarPath: string): boolean {
   return true;
 }
 
+/** The two file operations the seed uses; injectable so the EXDEV path is testable. */
+export interface SeedFileOps {
+  linkSync: (existing: string, target: string) => void;
+  copyFileSync: (src: string, dest: string, mode?: number) => void;
+}
+
+const DEFAULT_SEED_OPS: SeedFileOps = { linkSync: fs.linkSync, copyFileSync: fs.copyFileSync };
+
 function copyTreeFiltered(
   srcRoot: string,
   destZccacheDir: string,
   relPrefix: string,
+  ops: SeedFileOps,
 ): { files: number; bytes: number } {
   let files = 0;
   let bytes = 0;
@@ -96,22 +105,25 @@ function copyTreeFiltered(
         // content-addressed and immutable, so sharing an inode between
         // the restored build-cache and the isolated test cache is
         // safe. Constant-time vs ~27 s of sequential copy I/O for the
-        // ~5.46 GB observed on zccache Integration. Falls back to
-        // copyFile on EXDEV (cross-filesystem) or EPERM (filesystems
-        // that don't allow hardlinks).
+        // ~5.46 GB observed on zccache Integration. Falls back to a copy on
+        // EXDEV (separate bind mounts) or EPERM (filesystems that don't allow
+        // hardlinks). #806: that copy asks for a reflink (COPYFILE_FICLONE,
+        // which Node degrades to a byte copy where unsupported); a plain copy
+        // wrote 13.8 GB to a DRAM-less NVMe per zccache Integration job.
+        const COPY_MODE = fs.constants.COPYFILE_FICLONE;
         try {
-          fs.linkSync(srcFile, destFile);
+          ops.linkSync(srcFile, destFile);
         } catch (err) {
           const code = (err as NodeJS.ErrnoException).code;
           if (code === "EEXIST") {
             try {
               fs.unlinkSync(destFile);
-              fs.linkSync(srcFile, destFile);
+              ops.linkSync(srcFile, destFile);
             } catch {
-              fs.copyFileSync(srcFile, destFile);
+              ops.copyFileSync(srcFile, destFile, COPY_MODE);
             }
           } else {
-            fs.copyFileSync(srcFile, destFile);
+            ops.copyFileSync(srcFile, destFile, COPY_MODE);
           }
         }
         files += 1;
@@ -135,6 +147,7 @@ export function seedIsolatedBuildCache(opts: {
   sourceZccacheDir: string;
   targetSoldrRoots: string[];
   log?: (m: string) => void;
+  ops?: SeedFileOps;
 }): SeedIsolatedResult {
   const log = opts.log ?? (() => {});
   const destinations: string[] = [];
@@ -163,7 +176,7 @@ export function seedIsolatedBuildCache(opts: {
       log(`seed-isolated-build-cache: target ${root} resolves to the source store — skipping self-seed`);
       continue;
     }
-    const { files, bytes } = copyTreeFiltered(opts.sourceZccacheDir, destZccacheDir, relPrefix);
+    const { files, bytes } = copyTreeFiltered(opts.sourceZccacheDir, destZccacheDir, relPrefix, opts.ops ?? DEFAULT_SEED_OPS);
     totalFiles += files;
     totalBytes += bytes;
     destinations.push(destZccacheDir);

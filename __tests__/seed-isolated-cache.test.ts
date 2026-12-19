@@ -97,3 +97,30 @@ test("#240 seedIsolatedBuildCache: no-op when source missing or no targets", () 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("#806 seedIsolatedBuildCache: EXDEV hardlink failure falls back to a reflink-capable copy, never a plain copy", () => {
+  const root = mkTmp("seed-isolated-reflink-");
+  try {
+    const src = path.join(root, "src-soldr", "cache", "zccache");
+    fs.mkdirSync(path.join(src, "artifacts"), { recursive: true });
+    fs.writeFileSync(path.join(src, "artifacts", "hash-a"), Buffer.alloc(10));
+    const copyModes: Array<number | undefined> = [];
+    const result = seedIsolatedBuildCache({
+      sourceZccacheDir: src,
+      targetSoldrRoots: [path.join(root, "isolated")],
+      ops: {
+        linkSync: () => {
+          throw Object.assign(new Error("cross-device link"), { code: "EXDEV" });
+        },
+        copyFileSync: (from: string, to: string, mode?: number) => {
+          copyModes.push(mode);
+          fs.copyFileSync(from, to);
+        },
+      },
+    });
+    assert.equal(result.filesCopied, 1);
+    assert.deepEqual(copyModes, [fs.constants.COPYFILE_FICLONE]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
