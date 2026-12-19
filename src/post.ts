@@ -26,7 +26,7 @@ import {
   stageDiffForSave,
   type RootMap as SoloRootMap,
 } from "./lib/solo-toolchain-cache.js";
-import { formatSoloIdentity, planPoisonedEntryRecovery, planSoloSave, resolveArchivedRustc, soloIdentityKey, soloIdentityPath, soloTombstoneKey, soloTombstonePath } from "./lib/solo-poison.js";
+import { channelIdentityResolver, formatSoloIdentity, planPoisonedEntryRecovery, planSoloSave, resolveArchivedRustc, soloIdentityKey, soloIdentityPath, soloTombstoneKey, soloTombstonePath } from "./lib/solo-poison.js";
 import { walkSnapshot, type SnapshotDiff } from "./lib/toolchain-snapshot.js";
 import { saveCookCache, saveLayeredCookCache } from "./lib/cook-cache.js";
 import { saveMiniCache } from "./lib/soldr-mini-cache.js";
@@ -2491,6 +2491,9 @@ async function runPost(): Promise<void> {
             // hash agrees and restore can find the entry.
             cacheArchivePath: soloCacheArchivePath(runnerTemp),
             skipExistingProbe: soloRestoreInvalid,
+            // #794: a dated nightly key is checked against the commit the
+            // nightly map records for it, not against rustc's `release:`.
+            resolveChannel: channelIdentityResolver(process.env, log),
             // #2342: never archive a toolchain under a key it contradicts.
             // #634: run the archived toolchain's own rustc; a PATH proxy may
             // be absent in the post step or resolve to a different toolchain.
@@ -2550,6 +2553,11 @@ async function runPost(): Promise<void> {
             // The cache backend already logged the skip.
           } else if (saveResult.status !== "saved" && !repairRaceWonElsewhere) {
             log(`solo-toolchain-cache: save status=${saveResult.status} error=${saveResult.error ?? "none"}`);
+            // #794: a refused save is the tier failing, not an ordinary miss:
+            // every later job reinstalls the toolchain until it is fixed.
+            if (saveResult.status === "validation-refused") {
+              core.warning(`solo-toolchain-cache: save refused for key=${soloExactKey}: ${saveResult.error ?? "toolchain does not match its key"}; later jobs will reinstall the toolchain`);
+            }
             if (soloRestoreInvalid) {
               core.setFailed(
                 `solo-toolchain-cache: failed to publish repaired replacement for poisoned key=${soloInvalidMatchedKey}: ` +

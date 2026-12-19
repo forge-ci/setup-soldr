@@ -12,7 +12,16 @@
 // short-circuits when the snapshot diff is empty — which is the
 // dominant case on hosted runners that already ship rustup + stable.
 
-import { parseRustcVersionVerbose, toolchainMatchesKey, type RustcProbe, type RustcVersionInfo } from "./solo-poison.js";
+import {
+  datedChannel,
+  parseRustcCommitDate,
+  parseRustcVersionVerbose,
+  toolchainIdentityMatches,
+  toolchainMatchesKey,
+  type ChannelIdentityResolver,
+  type RustcProbe,
+  type RustcVersionInfo,
+} from "./solo-poison.js";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
@@ -64,7 +73,8 @@ export interface SoloCacheKeyParts {
   rustcRelease: string;
   componentsHash: string;
   targetsHash: string;
-  soldrVersion: string;
+  /** Not part of the key since schema v4 (#794, #525): rustc bytes do not change with soldr. */
+  soldrVersion?: string;
 }
 
 export interface SoloCacheKeys {
@@ -280,19 +290,25 @@ export function hashStringArray(items: string[]): string {
  */
 // v3 (#473) stages repaired `changed` files as well as newly `added` files,
 // invalidating the incomplete v2 entries that could contain only six files.
-const SOLO_CACHE_SCHEMA_VERSION = 3;
+// v4 (#794, #525 item 3) drops the soldr version from the key; a v3 entry
+// would otherwise prefix-match a v4 exact key.
+const SOLO_CACHE_SCHEMA_VERSION = 4;
 
 export function buildSoloCacheKeys(parts: SoloCacheKeyParts): SoloCacheKeys {
   const release = parts.rustcRelease.trim() || "unresolved";
   const base = `solo-toolchain-v${SOLO_CACHE_SCHEMA_VERSION}-${parts.runnerOs}-${parts.runnerArch}-${parts.libc}-rustc${release}`;
-  const exact = `${base}-c${parts.componentsHash}-t${parts.targetsHash}-soldr${parts.soldrVersion}`;
+  // #794/#525: no soldr version. The archive holds rustc's bytes, which a
+  // soldr release does not change, so every soldr bump used to force a fresh
+  // miss and another full copy of an identical toolchain.
+  const exact = `${base}-c${parts.componentsHash}-t${parts.targetsHash}`;
   return {
     exact,
-    fallbacks: [
-      `${base}-c${parts.componentsHash}-t${parts.targetsHash}-soldr`,
-      `${base}-c${parts.componentsHash}-t-soldr`,
-      `${base}-c-t-soldr`,
-    ],
+    // The v3 ladder's `-t-soldr` / `-c-t-soldr` rungs never prefix-matched a
+    // real key (hashes are never empty, `none` at least), so its only live
+    // fallback was "any soldr version", which is now the exact key. A wider
+    // rung would restore other targets or components, which restore
+    // verification rejects and then deletes as poisoned (#473).
+    fallbacks: [],
   };
 }
 
@@ -649,12 +665,17 @@ export async function saveSoloCache(opts: {
    * When set, a release that differs from the key refuses the save.
    */
   probeRustcVersion?: RustcProbe;
+  /** #794: resolves a dated channel key to the commit it must hold. */
+  resolveChannel?: ChannelIdentityResolver;
 }): Promise<SoloSaveResult> {
   const { stagingDir, key, level, debug, log } = opts;
   if (!allowCacheSave("solo-toolchain-cache", log)) return { status: "policy-skip" };
   let identity: RustcVersionInfo | undefined;
   if (opts.probeRustcVersion) {
-    const observed = await toolchainMatchesKey({ key, probe: opts.probeRustcVersion, log });
+    const observed = await toolchainMatchesKey({
+      key, probe: opts.probeRustcVersion, log,
+      ...(opts.resolveChannel ? { resolveChannel: opts.resolveChannel } : {}),
+    });
     if (!observed) {
       return { status: "validation-refused", error: "toolchain release does not match the cache key (#2342)" };
     }
@@ -1051,6 +1072,8 @@ export async function verifyRestoredToolchain(opts: {
   runRustup?: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   /** Test seam for file-based components such as rust-src. */
   pathExists?: (candidate: string) => Promise<boolean>;
+  /** #794: resolves a dated channel (`nightly-YYYY-MM-DD`) to its commit. */
+  resolveChannel?: ChannelIdentityResolver;
 }): Promise<{ match: boolean; observedRelease: string | null; observedCommit?: string | null }> {
   const {
     expectedRelease,
@@ -1106,9 +1129,19 @@ export async function verifyRestoredToolchain(opts: {
       log(`solo-toolchain-cache: rustc --version output not parseable: ${version.stdout.trim()}`);
       return { match: false, observedRelease: null };
     }
-    releaseMatch = observedRelease === expectedRelease;
+    // #794: a dated channel is checked by commit identity, not by string.
+    const resolved = datedChannel(expectedRelease) && opts.resolveChannel
+      ? await opts.resolveChannel(expectedRelease.trim())
+      : null;
+    const verdict = toolchainIdentityMatches(
+      expectedRelease.trim(),
+      { release: observedRelease, commitHash: observedCommit },
+      parseRustcCommitDate(version.stdout),
+      resolved,
+    );
+    releaseMatch = verdict.match;
     log(
-      `solo-toolchain-cache: verify rustc release expected=${expectedRelease} observed=${observedRelease} match=${releaseMatch}`,
+      `solo-toolchain-cache: verify rustc release expected=${expectedRelease} observed=${observedRelease} basis=${verdict.basis} match=${releaseMatch}`,
     );
   }
 

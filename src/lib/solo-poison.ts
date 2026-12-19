@@ -10,11 +10,104 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 
 import type { DeleteCorruptSoloCacheResult } from "./solo-toolchain-cache.js";
+import { resolveDylintNightly, type FetchBytes } from "./dylint-nightly.js";
 
-/** Release segment of a solo key: `...-rustc<release>-c<hash>-t<hash>-soldr...`. */
+/**
+ * Release segment of a solo key: `...-rustc<release>-c<hash>-t<hash>`, with
+ * the `-soldr<version>` tail of schema v3 keys or a `-repaired` suffix (#633).
+ */
 export function releaseFromSoloKey(key: string): string | null {
-  const match = key.match(/-rustc(.+?)-c[^-]*-t[^-]*-soldr/);
+  const match = key.match(/^solo-toolchain-v\d+-.*?-rustc(.+?)-c[^-]*-t[^-]*(?:-soldr.*|-repaired)?$/);
   return match ? (match[1] ?? null) : null;
+}
+
+/**
+ * setup-soldr#794: a dated channel (`nightly-2026-11-13`, `beta-2026-11-01`)
+ * never equals the `release:` rustc reports (`1.102.0-nightly`), so it has to
+ * be validated by identity instead of by string.
+ */
+export function datedChannel(channel: string): { kind: "nightly" | "beta"; date: string } | null {
+  const match = channel.trim().match(/^(nightly|beta)-(\d{4}-\d{2}-\d{2})$/);
+  return match ? { kind: match[1] as "nightly" | "beta", date: match[2]! } : null;
+}
+
+/** What a dated channel resolves to, from soldr-toolchain's nightly map. */
+export interface ChannelIdentity {
+  rustcRelease: string;
+  rustcCommitHash: string;
+}
+
+export type ChannelIdentityResolver = (channel: string) => Promise<ChannelIdentity | null>;
+
+/** `commit-date:` from `rustc --version --verbose`, or null. */
+export function parseRustcCommitDate(stdout: string): string | null {
+  return stdout.match(/^commit-date:\s*(\d{4}-\d{2}-\d{2})\s*$/m)?.[1] ?? null;
+}
+
+/** A nightly is cut from master at 00:00 UTC; a quiet master can lag a few days. */
+const NIGHTLY_COMMIT_LAG_DAYS = 7;
+
+function daysBetween(earlier: string, later: string): number {
+  return (Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`)) / 86_400_000;
+}
+
+/**
+ * Does the rustc that answered `observed` (and `commitDate`) satisfy `expected`?
+ *
+ * - An exact release (`1.98.1`) compares as a string, as before.
+ * - A dated channel with a resolved identity compares the commit hash and the
+ *   release: the commit is what makes two builds the same compiler.
+ * - A dated channel the map has no row for falls back to the release suffix
+ *   (`-nightly` / `-beta`) plus a commit date no later than the channel date
+ *   (and, for a nightly, at most a week earlier).
+ */
+export function toolchainIdentityMatches(
+  expected: string,
+  observed: RustcVersionInfo,
+  commitDate: string | null,
+  resolved: ChannelIdentity | null,
+): { match: boolean; basis: string } {
+  const dated = datedChannel(expected);
+  if (!dated) return { match: observed.release === expected, basis: "release" };
+  if (resolved) {
+    const match = observed.commitHash === resolved.rustcCommitHash && observed.release === resolved.rustcRelease;
+    return { match, basis: `commit ${resolved.rustcCommitHash.slice(0, 12)} (${resolved.rustcRelease})` };
+  }
+  if (!observed.release.endsWith(`-${dated.kind}`) || !commitDate) {
+    return { match: false, basis: `date (no ${dated.kind} release or commit-date)` };
+  }
+  const lag = daysBetween(commitDate, dated.date);
+  const match = lag >= 0 && (dated.kind === "beta" || lag <= NIGHTLY_COMMIT_LAG_DAYS);
+  return { match, basis: `commit-date ${commitDate} vs ${dated.date}` };
+}
+
+/**
+ * Resolve dated nightlies through the soldr-toolchain nightly map (the same
+ * one Dylint reads). Memoised per channel; any failure is a null, which the
+ * caller turns into the commit-date fallback.
+ */
+export function channelIdentityResolver(
+  env: Record<string, string | undefined>,
+  log: (msg: string) => void,
+  fetchBytes?: FetchBytes,
+): ChannelIdentityResolver {
+  const memo = new Map<string, Promise<ChannelIdentity | null>>();
+  return (channel: string) => {
+    const dated = datedChannel(channel);
+    if (dated?.kind !== "nightly") return Promise.resolve(null);
+    let pending = memo.get(channel);
+    if (!pending) {
+      pending = resolveDylintNightly(channel, env, fetchBytes).then(
+        (id) => ({ rustcRelease: id.rustcRelease, rustcCommitHash: id.rustcCommitHash }),
+        (err: unknown) => {
+          log(`solo-toolchain-cache: nightly map has no identity for ${channel} (${err instanceof Error ? err.message : String(err)}); validating by commit date`);
+          return null;
+        },
+      );
+      memo.set(channel, pending);
+    }
+    return pending;
+  };
 }
 
 export interface RustcVersionInfo {
@@ -41,21 +134,32 @@ export async function toolchainMatchesKey(opts: {
   key: string;
   probe: RustcProbe;
   log: (msg: string) => void;
+  /** #794: resolves a dated channel to the commit it must be. */
+  resolveChannel?: ChannelIdentityResolver;
 }): Promise<RustcVersionInfo | null> {
   const expected = releaseFromSoloKey(opts.key);
   let observed: RustcVersionInfo | null = null;
+  let commitDate: string | null = null;
   let detail = "";
   try {
     const out = await opts.probe();
-    if (out.code === 0) observed = parseRustcVersionVerbose(out.stdout);
-    else detail = ` exit=${out.code} ${out.stderr.trim()}`.trimEnd();
+    if (out.code === 0) {
+      observed = parseRustcVersionVerbose(out.stdout);
+      commitDate = parseRustcCommitDate(out.stdout);
+    } else detail = ` exit=${out.code} ${out.stderr.trim()}`.trimEnd();
   } catch (err) {
     detail = ` error=${err instanceof Error ? err.message : String(err)}`;
   }
-  const match = expected !== null && observed !== null && observed.release === expected;
+  const resolved = expected !== null && datedChannel(expected) && opts.resolveChannel
+    ? await opts.resolveChannel(expected)
+    : null;
+  const verdict = expected !== null && observed !== null
+    ? toolchainIdentityMatches(expected, observed, commitDate, resolved)
+    : { match: false, basis: "unverifiable" };
+  const match = verdict.match;
   const summary =
     `key=${opts.key} expected=${expected ?? "unparseable"} observed=${observed?.release ?? "unknown"} ` +
-    `commit=${observed?.commitHash ?? "unknown"} match=${match}${detail}`;
+    `commit=${observed?.commitHash ?? "unknown"} basis=${verdict.basis} match=${match}${detail}`;
   opts.log(match
     ? `solo-toolchain-cache: pre-save verify ${summary}`
     : `solo-toolchain-cache: refusing save; toolchain does not match its key (#2342): ${summary}`);
@@ -242,30 +346,4 @@ export function planSoloSave(opts: {
     };
   }
   return { kind: "save" };
-}
-
-// RED stubs for setup-soldr#794: today's behaviour, where a dated channel is
-// compared with rustc's `release:` as a string and never matches.
-export function datedChannel(_channel: string): { kind: "nightly" | "beta"; date: string } | null {
-  return null;
-}
-export interface ChannelIdentity {
-  rustcRelease: string;
-  rustcCommitHash: string;
-}
-export type ChannelIdentityResolver = (channel: string) => Promise<ChannelIdentity | null>;
-export function toolchainIdentityMatches(
-  expected: string,
-  observed: RustcVersionInfo,
-  _commitDate: string | null,
-  _resolved: ChannelIdentity | null,
-): { match: boolean; basis: string } {
-  return { match: observed.release === expected, basis: "release" };
-}
-export function channelIdentityResolver(
-  _env: Record<string, string | undefined>,
-  _log: (msg: string) => void,
-  _fetchBytes?: (url: string) => Promise<Buffer>,
-): ChannelIdentityResolver {
-  return async () => null;
 }

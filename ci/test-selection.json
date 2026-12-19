@@ -168,6 +168,7 @@
         "src/lib/cache-ledger.ts",
         "src/lib/failed-job-save.ts",
         "src/lib/solo-*.ts",
+        "src/lib/dylint-nightly.ts",
         "src/lib/forge-node-cache.ts",
         "src/lib/toolchain-snapshot.ts",
         "src/lib/house-actions-cache.ts",
@@ -239,7 +240,6 @@
       "why": "Toolchain provisioning, rustup, dylint, shims.",
       "paths": [
         "src/lib/default-soldr-version.ts",
-        "src/lib/dylint-nightly.ts",
         "src/lib/fetch-release.ts",
         "src/lib/toolchain.ts",
         "src/lib/bootstrap-soldr.ts",

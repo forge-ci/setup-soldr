@@ -31,6 +31,21 @@
   extraction (#796 item 3). It used to run from the download start to the end
   of extraction, so it counted the parallel rustup install in between: 13.4s
   reported for a 0.2s lookup.
+- Dated nightly pins now save to `solo-toolchain-cache` (#794). The pre-save
+  check compared the key's channel (`nightly-2026-11-13`) with rustc's
+  `release:` line (`1.102.0-nightly`) as a string, so every save was refused
+  and every hosted job reinstalled the toolchain. Dated `nightly-`/`beta-`
+  channels are now checked by identity: the rustc `commit-hash` must equal the
+  one soldr-toolchain's nightly map records for that channel (the map Dylint
+  already reads). When the map has no row, the check falls back to the
+  `-nightly`/`-beta` suffix plus a commit date no later than the channel date.
+  Restore verification uses the same check, and a refused save is now a
+  warning instead of a log line.
+- The solo toolchain key no longer carries the soldr version (#794, #525
+  item 3). Schema is now `solo-toolchain-v4`. A soldr bump used to force a
+  fresh miss and another full upload of identical rustc bytes. The v3 restore
+  ladder had only one live rung ("any soldr version"), which is now the exact
+  key, so v4 has no fallbacks.
 
 - Cross-prepare no longer fails when soldr has nothing to save
   (forge-ci/soldr#5157). When the target toolchain is served from the

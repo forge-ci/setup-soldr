@@ -118,7 +118,7 @@ import {
   serializeSetupTree,
   type RootMap as SoloRootMap,
 } from "./lib/solo-toolchain-cache.js";
-import { coldInstallAfterFailedRepair, compareSoloIdentity, parseSoloIdentity, planSoloRestoreKeys, soloIdentityKey, soloIdentityPath, soloTombstoneKey, soloTombstonePath } from "./lib/solo-poison.js";
+import { channelIdentityResolver, coldInstallAfterFailedRepair, compareSoloIdentity, parseSoloIdentity, planSoloRestoreKeys, soloIdentityKey, soloIdentityPath, soloTombstoneKey, soloTombstonePath } from "./lib/solo-poison.js";
 import {
   buildCookBaseCacheKey,
   buildCookBaseCacheRestorePrefix,
@@ -1811,6 +1811,8 @@ export async function run(): Promise<void> {
     isLocalRunner(process.env),
   );
   let soloKeys: ReturnType<typeof buildSoloCacheKeys> | null = null;
+  // #794: dated channels (`nightly-YYYY-MM-DD`) verify by rustc commit.
+  const soloChannelResolver = channelIdentityResolver(process.env, (msg) => logger.log(msg));
   let soloMatchedKey = "";
   let soloExactHit = false;
   let forceToolchainRepair = false;
@@ -1866,6 +1868,7 @@ export async function run(): Promise<void> {
       const expected = result.toolchain.cacheChannel.trim();
       const verify = await verifyRestoredToolchain({
         expectedRelease: expected,
+        resolveChannel: soloChannelResolver,
         expectedTargets: result.toolchain.targets,
         expectedComponents: result.toolchain.components,
         checkRegisteredTargets: true,
@@ -2002,6 +2005,7 @@ export async function run(): Promise<void> {
     if (forceToolchainRepair) {
       const repaired = await verifyRestoredToolchain({
         expectedRelease: result.toolchain.cacheChannel.trim(),
+        resolveChannel: soloChannelResolver,
         expectedTargets: result.toolchain.targets,
         expectedComponents: result.toolchain.components,
         checkRegisteredTargets: true,
@@ -2030,6 +2034,7 @@ export async function run(): Promise<void> {
           }),
           verify: async () => verifyRestoredToolchain({
             expectedRelease: result.toolchain.cacheChannel.trim(),
+            resolveChannel: soloChannelResolver,
             expectedTargets: result.toolchain.targets,
             expectedComponents: result.toolchain.components,
             channel: result.toolchain.channel,
