@@ -34,6 +34,12 @@ export interface MiniCacheKeyParts {
   runnerArch: string;
   libc: string;
   soldrVersion: string;
+  /**
+   * #796: the pinned archive digest of an override (the built-in patched
+   * soldr or SETUP_SOLDR_SOLDR_URL). Its bytes are named by the digest, not
+   * the version, so the key carries it and never meets a release's entry.
+   */
+  sha256?: string;
 }
 
 export interface MiniCacheRestoreOpts {
@@ -106,6 +112,7 @@ export function buildMiniCacheKey(parts: MiniCacheKeyParts): string {
     parts.runnerArch,
     parts.libc,
     `v${v}`,
+    ...(parts.sha256?.trim() ? [`sha${parts.sha256.trim().toLowerCase()}`] : []),
   ].join("-");
 }
 
@@ -300,12 +307,15 @@ export function isEligibleForMiniCache(opts: {
   hasRef: boolean;
   enable: boolean;
   resolvedVersion: string;
-  /** gh-runner#930: a job-env override pins exact bytes by sha256. */
-  override?: boolean;
+  /**
+   * gh-runner#930: an override pins exact bytes by sha256. #796: a downloaded
+   * override is cached under its digest; a local file is already on the runner.
+   */
+  override?: { sha256: string; localPath: string | null };
 }): { eligible: boolean; reason: string } {
   if (!opts.enable) return { eligible: false, reason: "enable=false (passthrough stub mode)" };
-  if (opts.override) {
-    return { eligible: false, reason: "SETUP_SOLDR_SOLDR_URL override installs exact sha256-pinned bytes" };
+  if (opts.override?.localPath) {
+    return { eligible: false, reason: `override is a local file (${opts.override.localPath}) already on this runner` };
   }
   if (opts.hasRef) {
     return {

@@ -51631,6 +51631,7 @@ exports.extractCargoRegistryExtrasArchive = extractCargoRegistryExtrasArchive;
 exports.cargoRegistryPayloadCensus = cargoRegistryPayloadCensus;
 exports.saveCargoRegistryArchive = saveCargoRegistryArchive;
 exports.restoreCargoRegistryArchive = restoreCargoRegistryArchive;
+exports.cargoRegistryRestoreMs = cargoRegistryRestoreMs;
 const fs = __importStar(__nccwpck_require__(51455));
 const os = __importStar(__nccwpck_require__(48161));
 const path = __importStar(__nccwpck_require__(76760));
@@ -51997,6 +51998,14 @@ async function restoreCargoRegistryArchive(input) {
         restoredFiles,
         durationMs: Date.now() - started,
     };
+}
+/**
+ * setup-soldr#796: the cargo-registry restore's own time. The download runs in
+ * parallel-restore; extraction waits until soldr is installed and verified, so
+ * `now - download start` would also count the rustup install in between.
+ */
+function cargoRegistryRestoreMs(download, extract) {
+    return download.downloadMs + (extract ? Math.max(0, extract.nowMs - extract.extractStartedMs) : 0);
 }
 
 
@@ -63259,6 +63268,7 @@ function buildMiniCacheKey(parts) {
         parts.runnerArch,
         parts.libc,
         `v${v}`,
+        ...(parts.sha256?.trim() ? [`sha${parts.sha256.trim().toLowerCase()}`] : []),
     ].join("-");
 }
 /**
@@ -63443,8 +63453,8 @@ async function saveMiniCache(opts) {
 function isEligibleForMiniCache(opts) {
     if (!opts.enable)
         return { eligible: false, reason: "enable=false (passthrough stub mode)" };
-    if (opts.override) {
-        return { eligible: false, reason: "SETUP_SOLDR_SOLDR_URL override installs exact sha256-pinned bytes" };
+    if (opts.override?.localPath) {
+        return { eligible: false, reason: `override is a local file (${opts.override.localPath}) already on this runner` };
     }
     if (opts.hasRef) {
         return {
