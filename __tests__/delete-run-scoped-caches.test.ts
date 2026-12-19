@@ -341,6 +341,16 @@ function cleanupSection(workflow: string): string {
   return text.slice(idx);
 }
 
+// A closing PR run (pull_request `closed`) exists only to cancel its queued
+// siblings through the concurrency group, so it may skip the finalizer; every
+// other run must reach it.
+function isAlwaysFinalizer(section: string): boolean {
+  return (
+    section.includes("if: ${{ always() }}") ||
+    section.includes("if: ${{ always() && github.event.action != 'closed' }}")
+  );
+}
+
 test("cook validation workflows run cleanup as an always() finalizer with actions: write", () => {
   const expectations: { workflow: string; needs: string }[] = [
     { workflow: "cook-soldr-selftest.yml", needs: "needs: [seed, warm]" },
@@ -349,7 +359,7 @@ test("cook validation workflows run cleanup as an always() finalizer with action
   ];
   for (const { workflow, needs } of expectations) {
     const section = cleanupSection(workflow);
-    assert.ok(section.includes("if: ${{ always() }}"), `${workflow}: cleanup must be if: always()`);
+    assert.ok(isAlwaysFinalizer(section), `${workflow}: cleanup must be if: always()`);
     assert.ok(section.includes("actions: write"), `${workflow}: cleanup needs actions: write`);
     assert.ok(section.includes(needs), `${workflow}: cleanup must needs() every other job so it runs last`);
     assert.ok(
@@ -408,7 +418,7 @@ test("#513 every workflow saving run-scoped keys has an always() cleanup of exac
   for (const name of scoped) {
     const text = readFileSync(`.github/workflows/${name}`, "utf8");
     const section = cleanupSection(name);
-    assert.ok(section.includes("if: ${{ always() }}"), `${name}: cleanup must be if: always()`);
+    assert.ok(isAlwaysFinalizer(section), `${name}: cleanup must be if: always()`);
     assert.ok(section.includes("actions: write"), `${name}: cleanup needs actions: write`);
     assert.ok(section.includes("delete-run-scoped-caches.mjs"), `${name}: cleanup must run the deleter`);
     const needsLine = /\n    needs: \[([^\]]*)\]/.exec(section);

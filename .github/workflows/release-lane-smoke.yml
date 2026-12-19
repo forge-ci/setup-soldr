@@ -2,6 +2,7 @@ name: Soldr release lane smoke
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - action.yml
       - src/**
@@ -14,16 +15,18 @@ on:
       - .github/workflows/release-lane-smoke.yml
   workflow_dispatch:
 
-# Never cancelled and never coalesced: every publish runs to completion.
+# One live run per PR: a new push or the PR closing cancels the queued run.
+# This smoke publishes nothing; dispatch runs keep a unique group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.run_id }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   pool-status:
+    if: ${{ github.event.action != 'closed' }}
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
@@ -47,6 +50,7 @@ jobs:
             || echo '::warning::Dell dispatcher status unknown; queueing on forge-pool'
 
   build-musl:
+    if: ${{ github.event.action != 'closed' }}
     uses: ./.github/workflows/release-lane.yml
     with:
       target: x86_64-unknown-linux-musl

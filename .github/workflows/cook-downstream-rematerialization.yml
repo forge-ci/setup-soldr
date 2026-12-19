@@ -9,6 +9,7 @@ on:
   schedule:
     - cron: "23 6 * * 1"
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - action.yml
       - src/**
@@ -29,11 +30,12 @@ permissions:
   actions: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && github.run_id || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   running-process:
+    if: ${{ github.event.action != 'closed' }}
     uses: ./.github/workflows/_cook-consumer-rematerialization.yml
     with:
       repository: zackees/running-process

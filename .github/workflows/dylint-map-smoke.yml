@@ -2,6 +2,7 @@ name: Dylint nightly-map smoke
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - .github/workflows/dylint-map-smoke.yml
       - src/lib/dylint-nightly.ts
@@ -12,8 +13,15 @@ on:
 permissions:
   contents: read
 
+# One live run per PR: a new push or the PR closing cancels the queued run.
+# Dispatch runs keep a unique group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pool-status:
+    if: ${{ github.event.action != 'closed' }}
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}

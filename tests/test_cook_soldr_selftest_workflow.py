@@ -75,7 +75,7 @@ def test_both_jobs_default_to_linux_and_allow_dispatch_elsewhere() -> None:
     assert "inputs.runner" not in cleanup_runs_on
     assert "fromJSON(vars.FORGE_POOL_LABELS)" in cleanup_runs_on
     assert "'ubuntu-24.04'" in cleanup_runs_on
-    assert cleanup["if"] == "${{ always() }}"
+    assert cleanup["if"] == "${{ always() && github.event.action != 'closed' }}"
     assert cleanup["needs"] == ["seed", "warm"]
     assert cleanup["permissions"]["actions"] == "write"
 

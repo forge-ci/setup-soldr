@@ -98,7 +98,7 @@ def test_cleanup_is_an_always_finalizer_with_cache_delete_access() -> None:
     and cancellation, and the job needs actions: write to do it."""
     workflow = _load()
     cleanup = workflow["jobs"]["cleanup"]
-    assert cleanup["if"] == "${{ always() }}"
+    assert cleanup["if"] == "${{ always() && github.event.action != 'closed' }}"
     assert cleanup["needs"] == list(PIPELINE_JOBS)
     assert cleanup["permissions"]["actions"] == "write"
     deleter = _step(cleanup, "Delete this run's namespaced cache keys")

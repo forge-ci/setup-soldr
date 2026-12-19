@@ -5,6 +5,7 @@ on:
     branches:
       - main
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - README.md
       - action.yml
@@ -19,8 +20,10 @@ on:
 # One live run per workflow per ref: a new push to a branch or PR cancels the
 # superseded run instead of queuing behind it in the shared account-wide runner
 # pool. Runs on main get a unique group, so they are never cancelled or coalesced.
+# PRs key on their number and also trigger on `closed`: a merged or closed PR
+# starts one run whose jobs all skip, which cancels its still-queued runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && github.run_id || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -28,6 +31,7 @@ permissions:
 
 jobs:
   pool-status:
+    if: ${{ github.event.action != 'closed' }}
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
@@ -122,7 +126,7 @@ jobs:
   macos-runner-components:
     name: macOS managed toolchain keeps runner components
     # soldr#4395: hosted macOS runs on dispatch or a `ci-full` PR only.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full') }}
+    if: ${{ github.event.action != 'closed' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:

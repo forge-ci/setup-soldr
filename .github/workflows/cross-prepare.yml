@@ -2,6 +2,7 @@ name: Blessed cross-prepare integration
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - action.yml
       - src/**
@@ -15,8 +16,10 @@ on:
 # One live run per workflow per ref: a new push to a branch or PR cancels the
 # superseded run instead of queuing behind it in the shared account-wide runner
 # pool. Runs on main get a unique group, so they are never cancelled or coalesced.
+# PRs key on their number and also trigger on `closed`: a merged or closed PR
+# starts one run whose jobs all skip, which cancels its still-queued runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && github.run_id || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -29,6 +32,7 @@ env:
 
 jobs:
   pool-status:
+    if: ${{ github.event.action != 'closed' }}
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
@@ -366,6 +370,7 @@ jobs:
         run: test "${SETUP_SOLDR_TOOLCHAIN_TARGETS}" = "[\"${TARGET}\"]"
 
   cache-seed:
+    if: ${{ github.event.action != 'closed' }}
     name: x86_64-pc-windows-msvc prepared cache seed
     # This seed/restore pair requires the hosted Actions cache.
     runs-on: ubuntu-24.04
@@ -444,7 +449,7 @@ jobs:
   cleanup:
     name: Delete run-scoped cache keys
     needs: [target-contract, cold-warm, cache-seed, cache-hit, pool-status]
-    if: ${{ always() }}
+    if: ${{ always() && github.event.action != 'closed' }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
