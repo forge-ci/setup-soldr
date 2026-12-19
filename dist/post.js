@@ -52016,22 +52016,31 @@ function cargoRegistryRestoreMs(download, extract) {
 
 "use strict";
 
-// setup-soldr#796 item 1: a cache layer for the soldr-toolchain catalogue.
+// setup-soldr#796 item 1 / #819: a cache layer for the soldr-toolchain
+// catalogue.
 //
 // soldr keeps what it fetches from the catalogue (the Forge codegen plugin,
-// LLVM, xwin, the Apple SDK, helper tools) in two places:
-//   - `$SOLDR_CACHE_DIR/cache/catalogue-v2/{assets,parts}/<sha256>`, the
-//     content-addressed download store. soldr re-hashes every object it reads
-//     from it and deletes a bad one (`catalogue_transport.rs` `cached_asset`).
-//   - `$SOLDR_SHARED_TOOLS_DIR` (soldr#4744), the immutable fetched `bin/`,
-//     `sdk/` and verified extracted trees. It defaults to `~/.soldr`, which
-//     also holds the shared rustup home, so setup-soldr points it at a
-//     dedicated directory under the soldr root.
+// LLVM, xwin, the Apple SDK, helper tools) three times over:
+//   - `$SOLDR_CACHE_DIR/cache/catalogue-v2/parts/<sha256>`, the downloaded
+//     parts of a multipart asset;
+//   - `$SOLDR_CACHE_DIR/cache/catalogue-v2/assets/<sha256>`, the assembled,
+//     verified asset. `materialize_catalogue_entry` (catalogue_transport.rs)
+//     looks here first, re-hashes the object and deletes a bad one;
+//   - `$SOLDR_SHARED_TOOLS_DIR` (soldr#4744), the extracted `bin/`/`sdk/`
+//     trees, which soldr re-extracts from a verified asset.
+// The layer caches only `assets/` (#819): the exact catalogue bytes, keyed by
+// sha256, which is the archive store soldr#4854 makes the single pipeline.
 //
-// Option (a), decided on #796: key on soldr version + catalogue generation +
-// target set, with prefix restore-keys. A coarse key is safe because soldr
-// verifies every object, so a stale restore costs bytes, never correctness.
-// Keying on the exact digests needs a soldr download plan (forge-ci/soldr#5187).
+// Keys (#819). One key per target set let the cross-SDK lint job's 3.8 GiB
+// entry serve every Linux job, so the layer is now two entries:
+//   - a bundle of `assets/<sha256>` files, keyed on the set of digests a job
+//     fetched (jobs that fetch the same set share it);
+//   - a tiny per-job plan naming that set, keyed on the job, soldr version
+//     and catalogue generation, so the next run of the job knows which
+//     bundle to restore before soldr has run. Exact-digest keys from a soldr
+//     download plan (forge-ci/soldr#5187) can replace the plan later.
+// Both carry the execution context (host or job container), whose paths, and
+// so Actions cache versions, differ.
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -52067,26 +52076,93 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.SHARED_TOOLS_ENV = void 0;
-exports.catalogueCacheKeys = catalogueCacheKeys;
+exports.catalogueExecutionContext = catalogueExecutionContext;
+exports.catalogueJobIdentity = catalogueJobIdentity;
+exports.catalogueBundleKey = catalogueBundleKey;
+exports.cataloguePlanKeys = cataloguePlanKeys;
+exports.catalogueAssetsDir = catalogueAssetsDir;
+exports.catalogueBundlePaths = catalogueBundlePaths;
+exports.catalogueStoreDigests = catalogueStoreDigests;
+exports.catalogueSaveSet = catalogueSaveSet;
 exports.catalogueGeneration = catalogueGeneration;
+exports.catalogueEntryDigests = catalogueEntryDigests;
+exports.serializeCataloguePlan = serializeCataloguePlan;
+exports.parseCataloguePlan = parseCataloguePlan;
 exports.resolveSharedToolsDir = resolveSharedToolsDir;
-exports.catalogueCachePaths = catalogueCachePaths;
-exports.storeFingerprint = storeFingerprint;
-exports.catalogueSaveDecision = catalogueSaveDecision;
+exports.cataloguePlanFile = cataloguePlanFile;
+exports.catalogueValidDigestsFile = catalogueValidDigestsFile;
 const node_crypto_1 = __nccwpck_require__(77598);
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 exports.SHARED_TOOLS_ENV = "SOLDR_SHARED_TOOLS_DIR";
-const KEY_PREFIX = "setup-soldr-catalogue-v1";
+const BUNDLE_PREFIX = "setup-soldr-catalogue-v2";
+const PLAN_PREFIX = "setup-soldr-catalogue-plan-v1";
+const DIGEST = /^[0-9a-f]{64}$/;
 function sanitize(value) {
     return value.trim().replace(/[^A-Za-z0-9._+-]+/g, "_") || "unknown";
 }
-function catalogueCacheKeys(o) {
-    const targets = [...new Set(o.targets.map((t) => t.trim()).filter(Boolean))].sort();
-    const targetsHash = (0, node_crypto_1.createHash)("sha256").update(targets.join("\n")).digest("hex").slice(0, 16);
-    const host = `${KEY_PREFIX}-${sanitize(o.runnerOs)}-${sanitize(o.runnerArch)}-${sanitize(o.libc)}-t${targetsHash}-`;
-    const soldr = `${host}soldr${sanitize(o.soldrVersion)}-`;
-    return { key: `${soldr}g${sanitize(o.generation ?? "")}`, restoreKeys: [soldr, host] };
+function hash16(value) {
+    return (0, node_crypto_1.createHash)("sha256").update(value).digest("hex").slice(0, 16);
+}
+function digestSet(digests) {
+    return [...new Set(digests.map((d) => d.trim().toLowerCase()).filter((d) => DIGEST.test(d)))].sort();
+}
+function layout(o) {
+    return `${sanitize(o.runnerOs)}-${sanitize(o.runnerArch)}-${sanitize(o.libc)}-${o.context}`;
+}
+/**
+ * `container` inside a job container (`/.dockerenv`, or the runner's
+ * `/__w` workspace mount), else `host`.
+ */
+function catalogueExecutionContext(o) {
+    if (o.dockerenv)
+        return "container";
+    return o.soldrRoot.replace(/\\/g, "/").startsWith("/__w/") ? "container" : "host";
+}
+/** Workflow path (without its ref), job id and declared targets. */
+function catalogueJobIdentity(env, targets) {
+    const workflow = (env["GITHUB_WORKFLOW_REF"] ?? env["GITHUB_WORKFLOW"] ?? "").split("@")[0].trim();
+    const job = (env["GITHUB_JOB"] ?? "").trim();
+    const sorted = [...new Set(targets.map((t) => t.trim()).filter(Boolean))].sort();
+    return `${workflow}#${job}#${sorted.join(",")}`;
+}
+/** The bundle key: layout plus the hash of the digest set. */
+function catalogueBundleKey(o, digests) {
+    return `${BUNDLE_PREFIX}-${layout(o)}-s${hash16(digestSet(digests).join("\n"))}`;
+}
+/**
+ * The plan key for a digest set, or (`digests` null) only the lookup:
+ * restore-keys for this job's newest plan of this soldr and generation, then
+ * of any.
+ */
+function cataloguePlanKeys(o, digests) {
+    const job = `${PLAN_PREFIX}-${layout(o)}-j${hash16(o.job)}-`;
+    const generation = `${job}soldr${sanitize(o.soldrVersion)}-g${sanitize(o.generation ?? "")}-`;
+    const key = digests === null ? `${generation}s` : `${generation}s${hash16(digestSet(digests).join("\n"))}`;
+    return { key, restoreKeys: [generation, job] };
+}
+function catalogueAssetsDir(soldrRoot) {
+    return path.join(soldrRoot, "cache", "catalogue-v2", "assets");
+}
+/** One path per digest, sorted: the same set always yields the same list. */
+function catalogueBundlePaths(soldrRoot, digests) {
+    const dir = catalogueAssetsDir(soldrRoot);
+    return digestSet(digests).map((d) => path.join(dir, d));
+}
+/** Sorted digests of the complete objects in the asset store. */
+function catalogueStoreDigests(assetsDir) {
+    let entries;
+    try {
+        entries = fs.readdirSync(assetsDir, { withFileTypes: true });
+    }
+    catch {
+        return [];
+    }
+    return entries.filter((e) => e.isFile() && DIGEST.test(e.name)).map((e) => e.name).sort();
+}
+/** The store's digests that the current catalogue still lists (all when unknown). */
+function catalogueSaveSet(present, valid) {
+    return digestSet(present).filter((d) => valid === null || valid.has(d));
 }
 /** `generation` from a catalogue.v2.json body, or null. */
 function catalogueGeneration(body) {
@@ -52098,10 +52174,35 @@ function catalogueGeneration(body) {
         return null;
     }
 }
+/** Asset digests (not parts) listed by a catalogue.v2.json body. */
+function catalogueEntryDigests(body) {
+    try {
+        const entries = JSON.parse(body).entries;
+        if (!Array.isArray(entries))
+            return [];
+        return digestSet(entries.map((e) => (e && typeof e.sha256 === "string" ? e.sha256 : "")));
+    }
+    catch {
+        return [];
+    }
+}
+function serializeCataloguePlan(digests) {
+    return `${JSON.stringify({ schema: 1, digests: digestSet(digests) })}\n`;
+}
+/** The digests a plan file names; anything that is not a sha256 is dropped. */
+function parseCataloguePlan(body) {
+    try {
+        const digests = JSON.parse(body).digests;
+        return Array.isArray(digests) ? digestSet(digests.filter((d) => typeof d === "string")) : [];
+    }
+    catch {
+        return [];
+    }
+}
 /**
- * The shared tools dir to cache, and the value to export (null when the job
- * already chose one). `off`/`0` collapses soldr's shared root into
- * SOLDR_CACHE_DIR; only the catalogue store is cached then.
+ * The shared tools dir to export (null when the job already chose one).
+ * `off`/`0` collapses soldr's shared root into SOLDR_CACHE_DIR. The dir is
+ * not cached (#819); it keeps soldr's shared trees off `~/.soldr`.
  */
 function resolveSharedToolsDir(env, soldrRoot) {
     const raw = (env[exports.SHARED_TOOLS_ENV] ?? "").trim();
@@ -52112,56 +52213,13 @@ function resolveSharedToolsDir(env, soldrRoot) {
     const dir = path.join(soldrRoot, "shared-tools");
     return { dir, exportValue: dir };
 }
-function catalogueCachePaths(soldrRoot, sharedToolsDir) {
-    const store = path.join(soldrRoot, "cache", "catalogue-v2");
-    const paths = [path.join(store, "assets"), path.join(store, "parts")];
-    if (sharedToolsDir)
-        paths.push(sharedToolsDir);
-    return paths;
+/** The job's plan file: one fixed path, so its Actions version is stable. */
+function cataloguePlanFile(soldrRoot) {
+    return path.join(soldrRoot, "cache", "catalogue-plan", "plan.json");
 }
-/** Hash of every file's relative path and size under `paths`; "" when empty. */
-function storeFingerprint(paths) {
-    const lines = [];
-    const walk = (root, dir, rel) => {
-        let entries;
-        try {
-            entries = fs.readdirSync(dir, { withFileTypes: true });
-        }
-        catch {
-            return;
-        }
-        for (const entry of entries) {
-            const full = path.join(dir, entry.name);
-            const relative = rel ? `${rel}/${entry.name}` : entry.name;
-            if (entry.isDirectory()) {
-                walk(root, full, relative);
-            }
-            else {
-                let size = 0;
-                try {
-                    size = fs.lstatSync(full).size;
-                }
-                catch {
-                    continue;
-                }
-                lines.push(`${root}\t${relative}\t${size}`);
-            }
-        }
-    };
-    paths.forEach((p, i) => walk(i, p, ""));
-    if (lines.length === 0)
-        return "";
-    lines.sort();
-    return (0, node_crypto_1.createHash)("sha256").update(lines.join("\n")).digest("hex");
-}
-function catalogueSaveDecision(o) {
-    if (o.exactHit)
-        return { save: false, reason: "exact hit" };
-    if (!o.currentFingerprint)
-        return { save: false, reason: "store is empty" };
-    if (o.currentFingerprint === o.restoredFingerprint)
-        return { save: false, reason: "soldr fetched nothing new" };
-    return { save: true, reason: o.restoredFingerprint ? "soldr fetched new objects" : "cold store" };
+/** Where main leaves the catalogue's asset digests for post. */
+function catalogueValidDigestsFile(soldrRoot) {
+    return path.join(soldrRoot, "cache", "catalogue-plan", "catalogue-digests.json");
 }
 
 
@@ -70184,38 +70242,62 @@ async function runPost() {
             }
         }
     }
-    // setup-soldr#796 item 1: catalogue-cache save. soldr verifies every object
-    // it reads from the store, so this saves whenever soldr fetched new ones.
+    // setup-soldr#796 item 1 / #819: catalogue-cache save. The bundle holds
+    // the assets this job's store has (what it restored plus what soldr
+    // fetched), keyed on that digest set; the plan points the job's next run
+    // at it. soldr verifies every object it reads, so a stale one costs bytes,
+    // never correctness.
     if (core.getState("catalogueCacheEnabled") === "true" && !passthrough) {
-        const catalogueKey = core.getState("catalogueCacheKey");
-        let cataloguePaths = [];
+        const soldrRoot = core.getState("catalogueCacheSoldrRoot");
+        let keyParts = null;
+        let valid = null;
         try {
-            cataloguePaths = JSON.parse(core.getState("catalogueCachePaths") || "[]");
+            keyParts = JSON.parse(core.getState("catalogueCacheKeyParts") || "null");
         }
         catch {
-            cataloguePaths = [];
+            keyParts = null;
         }
-        const decision = (0, catalogue_cache_js_1.catalogueSaveDecision)({
-            exactHit: core.getState("catalogueCacheExactHit") === "true",
-            restoredFingerprint: core.getState("catalogueCacheFingerprint"),
-            currentFingerprint: (0, catalogue_cache_js_1.storeFingerprint)(cataloguePaths),
-        });
-        if (!decision.save || !catalogueKey) {
-            log(`catalogue-cache: skipping save: ${decision.reason || "no key"}`);
+        try {
+            const listed = JSON.parse(fs.readFileSync((0, catalogue_cache_js_1.catalogueValidDigestsFile)(soldrRoot), "utf8"));
+            valid = Array.isArray(listed) && listed.length > 0 ? new Set(listed.filter((d) => typeof d === "string")) : null;
+        }
+        catch {
+            valid = null;
+        }
+        const saveSet = soldrRoot ? (0, catalogue_cache_js_1.catalogueSaveSet)((0, catalogue_cache_js_1.catalogueStoreDigests)((0, catalogue_cache_js_1.catalogueAssetsDir)(soldrRoot)), valid) : [];
+        if (!keyParts || saveSet.length === 0) {
+            log("catalogue-cache: skipping save: store is empty");
         }
         else {
+            const bundleKey = (0, catalogue_cache_js_1.catalogueBundleKey)(keyParts, saveSet);
+            const planKey = (0, catalogue_cache_js_1.cataloguePlanKeys)(keyParts, saveSet).key;
+            const planFile = (0, catalogue_cache_js_1.cataloguePlanFile)(soldrRoot);
             const catalogueSaveStart = Date.now();
             try {
-                // The same paths as the restore: @actions/cache hashes them into the
-                // entry version, so a filtered list would never be restored.
-                const id = await (0, save_policy_js_1.gatedSaveCache)("catalogue-cache", cataloguePaths, catalogueKey, log);
-                log(`catalogue-cache: ${id === -1 ? "not saved" : "saved"} key=${catalogueKey} (${decision.reason})`);
-                postCollector.record({
-                    label: "catalogue-cache", operation: "save", status: id === -1 ? "policy-skip" : "saved", hit: false,
-                    key: catalogueKey, matchedKey: "", restoreKeys: [],
-                    archiveBytes: null, inflatedBytes: null, fileCount: null,
-                    durationMs: Date.now() - catalogueSaveStart, timestamp: new Date().toISOString(),
-                });
+                if (bundleKey === core.getState("catalogueCacheBundleKey")) {
+                    log(`catalogue-cache: bundle exact hit, not saved key=${bundleKey}`);
+                }
+                else {
+                    // The paths are a pure function of the digests the key names, so
+                    // the restore that reads this plan passes the same list.
+                    const id = await (0, save_policy_js_1.gatedSaveCache)("catalogue-cache", (0, catalogue_cache_js_1.catalogueBundlePaths)(soldrRoot, saveSet), bundleKey, log);
+                    log(`catalogue-cache: bundle ${id === -1 ? "not saved" : "saved"} key=${bundleKey} digests=${saveSet.length}`);
+                    postCollector.record({
+                        label: "catalogue-cache", operation: "save", status: id === -1 ? "policy-skip" : "saved", hit: false,
+                        key: bundleKey, matchedKey: "", restoreKeys: [],
+                        archiveBytes: null, inflatedBytes: null, fileCount: saveSet.length,
+                        durationMs: Date.now() - catalogueSaveStart, timestamp: new Date().toISOString(),
+                    });
+                }
+                if (planKey === core.getState("catalogueCachePlanKey")) {
+                    log(`catalogue-cache: plan unchanged, not saved key=${planKey}`);
+                }
+                else {
+                    fs.mkdirSync(path.dirname(planFile), { recursive: true });
+                    fs.writeFileSync(planFile, (0, catalogue_cache_js_1.serializeCataloguePlan)(saveSet));
+                    const id = await (0, save_policy_js_1.gatedSaveCache)("catalogue-cache", [planFile], planKey, log);
+                    log(`catalogue-cache: plan ${id === -1 ? "not saved" : "saved"} key=${planKey}`);
+                }
             }
             catch (err) {
                 log(`catalogue-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);

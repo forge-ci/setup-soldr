@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The catalogue layer no longer serves one 3.8 GiB entry to every Linux job
+  (#819). obs-rust/obs-studio's cross-SDK lint job and Fast Gate passed the
+  same `targets`, so the first save won and every Linux host job restored the
+  cross SDKs. The layer now saves a bundle of `cache/catalogue-v2/assets`
+  objects keyed on the set of digests the job's store holds, plus a tiny
+  per-job plan (workflow path, job id, targets, soldr version, catalogue
+  generation) that tells the job's next run which bundle to restore. Jobs that
+  fetch the same set share one bundle. Only the verified assets are cached:
+  `parts/` and the extracted `SOLDR_SHARED_TOOLS_DIR` trees duplicated them,
+  and soldr re-extracts from a verified asset. Both keys name the execution
+  context (`host` or `container`), so the host and job-container layouts stop
+  replacing each other. Digests the current catalogue no longer lists are
+  dropped on save.
 - `verify-compile-cache` now checks jobs whose only build-cache tiers are the
   fleet or S3 tier (#799). With `build-cache: false` plus `s3-bucket` or the
   fleet tier, the check used to report `skipped`, so `warn` and `error` never

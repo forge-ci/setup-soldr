@@ -30,7 +30,10 @@ import { channelIdentityResolver, formatSoloIdentity, planPoisonedEntryRecovery,
 import { walkSnapshot, type SnapshotDiff } from "./lib/toolchain-snapshot.js";
 import { saveCookCache, saveLayeredCookCache } from "./lib/cook-cache.js";
 import { saveMiniCache } from "./lib/soldr-mini-cache.js";
-import { catalogueSaveDecision, storeFingerprint } from "./lib/catalogue-cache.js";
+import {
+  catalogueAssetsDir, catalogueBundleKey, catalogueBundlePaths, cataloguePlanFile, cataloguePlanKeys,
+  catalogueSaveSet, catalogueStoreDigests, catalogueValidDigestsFile, serializeCataloguePlan, type CatalogueKeyParts,
+} from "./lib/catalogue-cache.js";
 // Static import — the dynamic `await import("./lib/soldr-load-shim.js")`
 // form ncc compiled in #265 produced a side-chunk (`<id>.index.js`)
 // under `dist-post/`. Static keeps this in the main bundle (zero new
@@ -2755,36 +2758,57 @@ async function runPost(): Promise<void> {
     }
   }
 
-  // setup-soldr#796 item 1: catalogue-cache save. soldr verifies every object
-  // it reads from the store, so this saves whenever soldr fetched new ones.
+  // setup-soldr#796 item 1 / #819: catalogue-cache save. The bundle holds
+  // the assets this job's store has (what it restored plus what soldr
+  // fetched), keyed on that digest set; the plan points the job's next run
+  // at it. soldr verifies every object it reads, so a stale one costs bytes,
+  // never correctness.
   if (core.getState("catalogueCacheEnabled") === "true" && !passthrough) {
-    const catalogueKey = core.getState("catalogueCacheKey");
-    let cataloguePaths: string[] = [];
+    const soldrRoot = core.getState("catalogueCacheSoldrRoot");
+    let keyParts: CatalogueKeyParts | null = null;
+    let valid: Set<string> | null = null;
     try {
-      cataloguePaths = JSON.parse(core.getState("catalogueCachePaths") || "[]") as string[];
+      keyParts = JSON.parse(core.getState("catalogueCacheKeyParts") || "null") as CatalogueKeyParts | null;
     } catch {
-      cataloguePaths = [];
+      keyParts = null;
     }
-    const decision = catalogueSaveDecision({
-      exactHit: core.getState("catalogueCacheExactHit") === "true",
-      restoredFingerprint: core.getState("catalogueCacheFingerprint"),
-      currentFingerprint: storeFingerprint(cataloguePaths),
-    });
-    if (!decision.save || !catalogueKey) {
-      log(`catalogue-cache: skipping save: ${decision.reason || "no key"}`);
+    try {
+      const listed = JSON.parse(fs.readFileSync(catalogueValidDigestsFile(soldrRoot), "utf8")) as unknown;
+      valid = Array.isArray(listed) && listed.length > 0 ? new Set(listed.filter((d): d is string => typeof d === "string")) : null;
+    } catch {
+      valid = null;
+    }
+    const saveSet = soldrRoot ? catalogueSaveSet(catalogueStoreDigests(catalogueAssetsDir(soldrRoot)), valid) : [];
+    if (!keyParts || saveSet.length === 0) {
+      log("catalogue-cache: skipping save: store is empty");
     } else {
+      const bundleKey = catalogueBundleKey(keyParts, saveSet);
+      const planKey = cataloguePlanKeys(keyParts, saveSet).key;
+      const planFile = cataloguePlanFile(soldrRoot);
       const catalogueSaveStart = Date.now();
       try {
-        // The same paths as the restore: @actions/cache hashes them into the
-        // entry version, so a filtered list would never be restored.
-        const id = await gatedSaveCache("catalogue-cache", cataloguePaths, catalogueKey, log);
-        log(`catalogue-cache: ${id === -1 ? "not saved" : "saved"} key=${catalogueKey} (${decision.reason})`);
-        postCollector.record({
-          label: "catalogue-cache", operation: "save", status: id === -1 ? "policy-skip" : "saved", hit: false,
-          key: catalogueKey, matchedKey: "", restoreKeys: [],
-          archiveBytes: null, inflatedBytes: null, fileCount: null,
-          durationMs: Date.now() - catalogueSaveStart, timestamp: new Date().toISOString(),
-        });
+        if (bundleKey === core.getState("catalogueCacheBundleKey")) {
+          log(`catalogue-cache: bundle exact hit, not saved key=${bundleKey}`);
+        } else {
+          // The paths are a pure function of the digests the key names, so
+          // the restore that reads this plan passes the same list.
+          const id = await gatedSaveCache("catalogue-cache", catalogueBundlePaths(soldrRoot, saveSet), bundleKey, log);
+          log(`catalogue-cache: bundle ${id === -1 ? "not saved" : "saved"} key=${bundleKey} digests=${saveSet.length}`);
+          postCollector.record({
+            label: "catalogue-cache", operation: "save", status: id === -1 ? "policy-skip" : "saved", hit: false,
+            key: bundleKey, matchedKey: "", restoreKeys: [],
+            archiveBytes: null, inflatedBytes: null, fileCount: saveSet.length,
+            durationMs: Date.now() - catalogueSaveStart, timestamp: new Date().toISOString(),
+          });
+        }
+        if (planKey === core.getState("catalogueCachePlanKey")) {
+          log(`catalogue-cache: plan unchanged, not saved key=${planKey}`);
+        } else {
+          fs.mkdirSync(path.dirname(planFile), { recursive: true });
+          fs.writeFileSync(planFile, serializeCataloguePlan(saveSet));
+          const id = await gatedSaveCache("catalogue-cache", [planFile], planKey, log);
+          log(`catalogue-cache: plan ${id === -1 ? "not saved" : "saved"} key=${planKey}`);
+        }
       } catch (err) {
         log(`catalogue-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
       }
