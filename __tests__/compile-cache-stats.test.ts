@@ -1203,6 +1203,7 @@ interface VerifyModule {
     mode: "off" | "warn" | "error";
     enabled: boolean;
     buildCacheEnabled: boolean;
+    remoteTiers?: boolean;
     reportStatus: string;
     hits: number | null;
     misses: number | null;
@@ -1311,6 +1312,29 @@ test("#227 verifyCompileCacheActivity: legitimate bypasses skip, never fail", as
     verifyCompileCacheActivity({ ...base, mode: "error", enabled: true, hits: null, misses: null }).status,
     "skipped",
   );
+});
+
+test("#799 verifyCompileCacheActivity judges a fleet or S3 tier when the Actions transport is off", async () => {
+  const { verifyCompileCacheActivity } = await verifyMod();
+  // obs-rust/obs-studio#7241: `build-cache: false` plus `s3-bucket` (and the
+  // fleet tier) is the setup #797 recommends. The store is still published, so
+  // a zero-count session must not be laundered into "skipped".
+  const s3Only = {
+    mode: "error" as const,
+    enabled: true,
+    buildCacheEnabled: false,
+    remoteTiers: true,
+    reportStatus: "ok",
+    env: okEnv,
+  };
+  const zero = verifyCompileCacheActivity({ ...s3Only, hits: 0, misses: 0 });
+  assert.equal(zero.status, "invalid-measurement");
+  assert.equal(zero.fail, true);
+  assert.equal(verifyCompileCacheActivity({ ...s3Only, hits: 8, misses: 1163 }).status, "ok");
+  // No tier at all still skips quietly.
+  const none = verifyCompileCacheActivity({ ...s3Only, remoteTiers: false, hits: 0, misses: 0 });
+  assert.equal(none.status, "skipped");
+  assert.equal(none.fail, false);
 });
 
 // ---------------------------------------------------------------------------
