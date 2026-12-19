@@ -457,3 +457,15 @@ export async function restoreCargoRegistryArchive(input: {
     durationMs: Date.now() - started,
   };
 }
+
+/**
+ * setup-soldr#796: the cargo-registry restore's own time. The download runs in
+ * parallel-restore; extraction waits until soldr is installed and verified, so
+ * `now - download start` would also count the rustup install in between.
+ */
+export function cargoRegistryRestoreMs(
+  download: { startedMs: number; downloadMs: number },
+  extract: { extractStartedMs: number; nowMs: number } | null,
+): number {
+  return download.downloadMs + (extract ? Math.max(0, extract.nowMs - extract.extractStartedMs) : 0);
+}

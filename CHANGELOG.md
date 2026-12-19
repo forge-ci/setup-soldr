@@ -19,6 +19,18 @@
   configured) logged no tier at all and compiled `0 HIT, 143 MISS`. A
   configured tier that cannot run now logs one `fleet-cache: skipped (...)` or
   `s3-cache: skipped (...)` line instead of staying silent.
+- The built-in patched soldr, and any downloaded `SETUP_SOLDR_SOLDR_URL`
+  override, is now cached by `soldr-mini-cache` under its pinned sha256 (#796
+  item 2). It used to skip the layer, so every hosted job downloaded the
+  archive again (obs-studio: `install=2.7s`). The key ends in
+  `-sha<sha256>`, so it never shares an entry with a release, and the existing
+  install-metadata check (`source=override`, same sha256, same target, version
+  reported) still decides reuse. A local-file override stays off the layer
+  because it is already on the runner.
+- The cargo-registry restore time in the summary is now the download plus the
+  extraction (#796 item 3). It used to run from the download start to the end
+  of extraction, so it counted the parallel rustup install in between: 13.4s
+  reported for a 0.2s lookup.
 
 - Cross-prepare no longer fails when soldr has nothing to save
   (forge-ci/soldr#5157). When the target toolchain is served from the

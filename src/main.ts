@@ -92,7 +92,7 @@ import { ensureShims } from "./lib/ensure-shims.js";
 import { sharedExtractCachePath } from "./lib/extract-cache.js";
 import { seedZccache } from "./lib/zccache-seed.js";
 import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
-import { restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
+import { cargoRegistryRestoreMs, restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
 import { parseIsolatedSeedTargets, seedIsolatedBuildCache } from "./lib/seed-isolated-cache.js";
 import {
   decideSyslibToolCache,
@@ -709,7 +709,9 @@ export async function run(): Promise<void> {
   if (miniEnabled) {
     const eligibility = isEligibleForMiniCache({
       hasRef: Boolean(result.soldrRef.trim()),
-      override: Boolean(result.soldrOverride),
+      ...(result.soldrOverride
+        ? { override: { sha256: result.soldrOverride.sha256, localPath: result.soldrOverride.localPath } }
+        : {}),
       enable: result.enabled,
       resolvedVersion: result.soldrVersionResolved || result.soldrVersionRequested,
     });
@@ -720,6 +722,8 @@ export async function run(): Promise<void> {
         runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
         libc: detectLibc(),
         soldrVersion: version,
+        // #796: an override's bytes are named by its pinned digest.
+        ...(result.soldrOverride ? { sha256: result.soldrOverride.sha256 } : {}),
       });
       miniRestoreEligible = true;
       logger.log(`soldr-mini-cache: key=${miniKey} installDir=${miniInstallDir}`);
@@ -1399,6 +1403,7 @@ export async function run(): Promise<void> {
     hit: boolean;
     matchedKey: string;
     startedMs: number;
+    downloadMs: number;
   } | null = null;
   // Download only. Archive extraction is deliberately deferred until after
   // ensureSoldr() + runtime verification because soldr-v2 needs the installed
@@ -1422,7 +1427,7 @@ export async function run(): Promise<void> {
     core.setOutput("cargo_registry_cache_hit", restore.hit ? "true" : "false");
     core.saveState("cargoRegistryCacheExactHit", restore.hit ? "true" : "false");
     core.saveState("cargoRegistryCacheMatchedKey", restore.matchedKey);
-    cargoRegistryDownload = { hit: restore.hit, matchedKey: restore.matchedKey, startedMs: t0 };
+    cargoRegistryDownload = { hit: restore.hit, matchedKey: restore.matchedKey, startedMs: t0, downloadMs: Date.now() - t0 };
   })();
 
   const blessedPrepareRestorePromise = (async (): Promise<void> => {
@@ -2202,7 +2207,9 @@ export async function run(): Promise<void> {
     hit: boolean;
     matchedKey: string;
     startedMs: number;
+    downloadMs: number;
   } | null;
+  const registryExtractStartedMs = Date.now();
   if (registryDownload) {
     let archiveBytes: number | null = null;
     let restoredBytes: number | null = null;
@@ -2295,7 +2302,10 @@ export async function run(): Promise<void> {
       archiveBytes,
       inflatedBytes: restoredBytes,
       fileCount: restoredFiles,
-      durationMs: Date.now() - registryDownload.startedMs,
+      // #796: the download plus the extraction, not the install in between.
+      durationMs: cargoRegistryRestoreMs(registryDownload, registryDownload.matchedKey
+        ? { extractStartedMs: registryExtractStartedMs, nowMs: Date.now() }
+        : null),
       timestamp: new Date().toISOString(),
     });
   }
