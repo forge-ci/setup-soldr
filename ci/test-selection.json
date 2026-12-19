@@ -194,6 +194,7 @@
         "src/lib/fleet-cache.ts",
         "src/lib/fleet-cache-phase.ts",
         "src/lib/fleet-restore-hook.ts",
+        "src/lib/build-cache-tiers.ts",
         "src/lib/peer-cache.ts",
         "src/lib/snapshot-remote.ts",
         "src/lib/shutdown-cache.ts",

@@ -149,3 +149,58 @@ test("post can reattach exactly the session main saved", () => {
   assert.equal(attachFromState(CONFIG, "not json"), null, "corrupt state is not a session");
   assert.equal(attachFromState(CONFIG, JSON.stringify({ id: "x" })), null, "partial state is not a session");
 });
+
+// ---------------------------------------------------------------------------
+// setup-soldr#797: `build-cache: false` turns off only the Actions transport.
+// The fleet and S3 tiers exist for exactly that case (the 10 GB Actions
+// budget), so they must still restore and publish when configured.
+// ---------------------------------------------------------------------------
+
+import { planBuildCacheTiers, type BuildCacheTierInputs } from "../src/lib/build-cache-tiers.js";
+
+const HOSTED_REMOTE_ONLY: BuildCacheTierInputs = {
+  storeEligible: true,
+  actions: false,
+  fleetConfigured: true,
+  s3Configured: true,
+  fleetToolchain: "setup-soldr-buildcache-v3-linux-x64-2a93b5069129e179-",
+  persistentRoot: "",
+  seedLayer: false,
+};
+
+test("#797: build-cache=false keeps the configured fleet and S3 tiers, without the Actions transport", () => {
+  const plan = planBuildCacheTiers(HOSTED_REMOTE_ONLY);
+  assert.equal(plan.store, true, "the restore phase must run for the remote tiers");
+  assert.equal(plan.actions, false, "no actions/cache build-cache transfer");
+  assert.equal(plan.fleet, true);
+  assert.equal(plan.s3, true);
+  assert.deepEqual(plan.skipped, []);
+});
+
+test("#797: build-cache=true still runs every configured tier", () => {
+  const plan = planBuildCacheTiers({ ...HOSTED_REMOTE_ONLY, actions: true });
+  assert.deepEqual([plan.store, plan.actions, plan.fleet, plan.s3], [true, true, true, true]);
+});
+
+test("#797: a configured tier that cannot run says why, never silently", () => {
+  const off = planBuildCacheTiers({ ...HOSTED_REMOTE_ONLY, storeEligible: false });
+  assert.deepEqual([off.store, off.actions, off.fleet, off.s3], [false, false, false, false]);
+  assert.equal(off.skipped.length, 2);
+  assert.match(off.skipped[0]!, /^fleet-cache: skipped \(build cache is off/);
+  assert.match(off.skipped[1]!, /^s3-cache: skipped \(build cache is off/);
+
+  const noToolchain = planBuildCacheTiers({ ...HOSTED_REMOTE_ONLY, fleetToolchain: " " });
+  assert.equal(noToolchain.fleet, false);
+  assert.match(noToolchain.skipped.join("\n"), /fleet-cache: skipped \(no build-cache toolchain prefix/);
+
+  // A forge-ci node root owns its store: S3 only seeds a cold root (#691).
+  const node = planBuildCacheTiers({ ...HOSTED_REMOTE_ONLY, persistentRoot: "/var/cache/forge" });
+  assert.equal(node.s3, false);
+  assert.match(node.skipped.join("\n"), /s3-cache: skipped \(persistent root \/var\/cache\/forge owns/);
+  assert.equal(planBuildCacheTiers({ ...HOSTED_REMOTE_ONLY, persistentRoot: "/r", seedLayer: true }).s3, true);
+});
+
+test("#797: no tier configured and build-cache=false is a no-op with nothing to report", () => {
+  const plan = planBuildCacheTiers({ ...HOSTED_REMOTE_ONLY, fleetConfigured: false, s3Configured: false });
+  assert.deepEqual(plan, { store: false, actions: false, fleet: false, s3: false, skipped: [] });
+});
