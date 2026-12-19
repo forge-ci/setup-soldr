@@ -198,6 +198,52 @@ test("#573 computeJobNewCompiles counts nested front-door builds filed only in h
   }
 });
 
+test("#816 computeJobNewCompiles counts a history build whose only record is its compile journal", async () => {
+  const mod = (await import("../src/post.js")) as {
+    computeJobNewCompiles: (buildCachePath: string, sinceMs?: number) => number | null;
+  };
+  const root = mkTmp("job-new-compiles-journal-");
+  try {
+    const cache = path.join(root, "zccache");
+    const baseline = Date.now() - 1_000;
+    const journalLine = (outcome: string, crate: string): string =>
+      JSON.stringify({ outcome, crate_name: crate, session_id: "zc" });
+    // obs-rust/obs-studio run 50501660638 (soldr 0.9.69): `soldr cargo nextest
+    // run` printed "last-session-stats.json not written for session …:
+    // BuildSessionEnd returned no compile stats", so soldr filed its history
+    // with only the build-scoped `compile_journal.jsonl` tail (1,163 misses).
+    const big = path.join(cache, "history", "11");
+    fs.mkdirSync(big, { recursive: true });
+    const lines: string[] = [];
+    for (let i = 0; i < 1_160; i += 1) lines.push(journalLine("miss", `c${i}`));
+    for (let i = 0; i < 3; i += 1) lines.push(journalLine("link_miss", `bin${i}`));
+    for (let i = 0; i < 8; i += 1) lines.push(journalLine("hit", `h${i}`));
+    lines.push(journalLine("passthrough", "build_script"));
+    fs.writeFileSync(path.join(big, "compile_journal.jsonl"), `${lines.join("\n")}\nnot json\n`);
+    // A later `soldr cargo fmt` did get stats, and compiled nothing.
+    const fmt = path.join(cache, "history", "12");
+    fs.mkdirSync(fmt, { recursive: true });
+    fs.writeFileSync(
+      path.join(fmt, "last-session-stats.json"),
+      JSON.stringify({ status: "ok", session_id: "fmt", hits: 0, misses: 0 }),
+    );
+    // A journal restored with the cache keeps its old mtime and must not count.
+    const old = path.join(cache, "history", "1");
+    fs.mkdirSync(old, { recursive: true });
+    const oldJournal = path.join(old, "compile_journal.jsonl");
+    fs.writeFileSync(oldJournal, `${journalLine("miss", "stale")}\n`);
+    fs.utimesSync(oldJournal, 1_000, 1_000);
+
+    // Before the fix: the fmt stats were the only history session, so this
+    // was 0 and the S3 save was skipped ("0 new compile(s) < 1").
+    assert.equal(mod.computeJobNewCompiles(cache, baseline), 1_163);
+    // No baseline: restored history is never mistaken for new work.
+    assert.equal(mod.computeJobNewCompiles(cache), null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("#543 computeJobNewCompiles falls back to the single-session summary when no sessions were archived", async () => {
   const mod = (await import("../src/post.js")) as {
     computeJobNewCompiles: (buildCachePath: string) => number | null;

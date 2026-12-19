@@ -810,7 +810,9 @@ export function computeJobNewCompiles(buildCachePath: string, sinceMs?: number):
  * `<build-cache>/history/<id>/last-session-stats.json` after `sinceMs` (the
  * moment main finished restoring the build cache). History restored from the
  * cache keeps its old mtimes and is excluded. Without a baseline nothing is
- * returned, so restored history is never counted as new work.
+ * returned, so restored history is never counted as new work. A session
+ * filed without stats (soldr 0.9.69: "BuildSessionEnd returned no compile
+ * stats") is counted from its `compile_journal.jsonl` (setup-soldr#816).
  */
 export function collectFreshHistorySessionStats(
   buildCachePath: string,
@@ -824,7 +826,7 @@ export function collectFreshHistorySessionStats(
     } catch {
       return false;
     }
-  });
+  }, true);
 }
 
 /**
