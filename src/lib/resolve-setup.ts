@@ -1,3 +1,4 @@
+import { dylintPinForSoldr } from "./dylint-pins.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
 import { detectTarget, forgeNodeCacheRoot } from "./ensure-soldr.js";
 import { patchedDefaultOverride } from "./patched-soldr.js";
@@ -1329,8 +1330,11 @@ export async function resolveSetup(
     "success.txt",
   );
   const dylintDriverRev = inputs.dylintDriverRev.trim() || "none";
-  const cargoDylintVersion = inputs.cargoDylintVersion.trim() || "6.2.0";
-  const dylintLinkVersion = inputs.dylintLinkVersion.trim() || "6.2.0";
+  // setup-soldr#812: default to the Dylint release the installed soldr
+  // materializes; a fixed literal broke every soldr that moved its pin.
+  const soldrDylintPin = dylintPinForSoldr(soldrVersionResolved || soldrVersionRequested);
+  const cargoDylintVersion = inputs.cargoDylintVersion.trim() || soldrDylintPin;
+  const dylintLinkVersion = inputs.dylintLinkVersion.trim() || soldrDylintPin;
   const customDylintPaths = splitPathInput(inputs.dylintCachePaths).map((p) =>
     path.isAbsolute(expanduser(p, env)) ? resolveAbsolute(p, env) : path.resolve(workspace, p),
   );

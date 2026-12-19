@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `dylint: true` works again with the default soldr 0.9.69 (#812). soldr 0.9.68
+  and later materialize cargo-dylint and dylint-link 6.6.0, but the
+  `cargo-dylint-version`/`dylint-link-version` defaults were still `6.2.0`, so
+  prepare-dylint failed on any host without a stale 6.2.0 tree. The defaults
+  are now empty, and setup-soldr uses the Dylint release the installed soldr
+  ships, including operator and patched builds. Explicit inputs still win.
 - The default soldr is 0.9.69 (#793), which contains afb40697, so the built-in
   patched soldr pin (`0.9.68+patch.afb40697c387`, setup-soldr#773) is retired.
   Default steps install the plain release again and use `soldr-mini-cache`.

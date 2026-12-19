@@ -105,15 +105,15 @@ on:
         required: false
         default: false
       cargo-dylint-version:
-        description: Exact cargo-dylint version installed by the Dylint job.
+        description: Exact cargo-dylint version installed by the Dylint job. Empty uses the release the installed soldr ships.
         type: string
         required: false
-        default: "6.2.0"
+        default: ""
       dylint-link-version:
-        description: Exact dylint-link version installed by the Dylint job.
+        description: Exact dylint-link version installed by the Dylint job. Empty uses the release the installed soldr ships.
         type: string
         required: false
-        default: "6.2.0"
+        default: ""
   workflow_dispatch:
     inputs:
       ancestor-pilot:
@@ -200,15 +200,15 @@ on:
         default: false
 
       cargo-dylint-version:
-        description: Exact cargo-dylint version installed by the Dylint job.
+        description: Exact cargo-dylint version installed by the Dylint job. Empty uses the release the installed soldr ships.
         type: string
         required: false
-        default: "6.2.0"
+        default: ""
       dylint-link-version:
-        description: Exact dylint-link version installed by the Dylint job.
+        description: Exact dylint-link version installed by the Dylint job. Empty uses the release the installed soldr ships.
         type: string
         required: false
-        default: "6.2.0"
+        default: ""
 
 jobs:
   pool-status:
