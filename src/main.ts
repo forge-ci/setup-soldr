@@ -93,6 +93,7 @@ import { sharedExtractCachePath } from "./lib/extract-cache.js";
 import { seedZccache } from "./lib/zccache-seed.js";
 import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
 import { cargoRegistryRestoreMs, restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
+import { defaultBranchFromEvent, diagnoseCacheMiss, githubCacheLister } from "./lib/cache-miss-diagnostic.js";
 import { parseIsolatedSeedTargets, seedIsolatedBuildCache } from "./lib/seed-isolated-cache.js";
 import {
   decideSyslibToolCache,
@@ -481,6 +482,8 @@ async function restoreCacheSafe(
     selfValidating?: boolean;
     deferPublish?: boolean;
     liveReady?: () => boolean;
+    /** Called when the lookup ran and missed the exact key (not when bypassed). */
+    onMiss?: (matchedKey: string) => Promise<void>;
   },
 ): Promise<{ hit: boolean; matchedKey: string }> {
   if (paths.length === 0 || !key) {
@@ -493,9 +496,11 @@ async function restoreCacheSafe(
     return { hit: false, matchedKey: "" };
   }
   try {
+    const { onMiss, ...restoreOpts } = opts;
     const matched = await forgeNodeCache.restore({
-      ...opts, paths, key, restoreKeys, restore: cache.restoreCache, log: (message) => logger.log(message),
+      ...restoreOpts, paths, key, restoreKeys, restore: cache.restoreCache, log: (message) => logger.log(message),
     });
+    if (matched !== key && onMiss) await onMiss(matched ?? "");
     return { hit: matched === key, matchedKey: matched ?? "" };
   } catch (err) {
     logger.log(`cache restore failed for key ${key}: ${err instanceof Error ? err.message : String(err)}`);
@@ -1421,6 +1426,18 @@ export async function run(): Promise<void> {
         layer: "cargo-registry-cache",
         deferPublish: true,
         liveReady: () => fileExists(result.cargoRegistryCache.path) && fs.readdirSync(result.cargoRegistryCache.path).length > 0,
+        // setup-soldr#796: @actions/cache logs nothing on a miss; say why.
+        onMiss: async () => {
+          await diagnoseCacheMiss({
+            layer: "cargo-registry-cache",
+            key: result.cargoRegistryCache.key,
+            paths: result.cargoRegistryCache.archive.restorePaths,
+            env: process.env,
+            defaultBranch: defaultBranchFromEvent(process.env),
+            log: (message) => logger.log(message),
+            listEntries: githubCacheLister(ctx.githubToken, process.env),
+          });
+        },
       },
     );
     core.setOutput("cargo-registry-cache-hit", restore.hit ? "true" : "false");
