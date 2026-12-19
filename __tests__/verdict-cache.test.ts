@@ -186,3 +186,33 @@ test("#600 verdictAfterInstall records paths in the main step, where getState is
   }
   assert.match(fs.readFileSync(stateFile, "utf8"), /verdictPaths/);
 });
+
+// obs-rust/obs-studio#7335: a job whose checks soldr replayed from saved
+// verdicts compiles nothing; seen.jsonl is the record that says so.
+test("#7335 summarizeSeen counts verdict hits, misses and compiling ungated runs", async () => {
+  const { summarizeSeen } = (await import("../src/lib/verdict-cache.js")) as unknown as {
+    summarizeSeen: (text: string) => { hits: number; misses: number; ungated: number };
+  };
+  const line = (o: Record<string, unknown>): string => JSON.stringify({ cwd: ".", key: "", env: {}, ...o });
+  const hit = line({ tool: "clippy", args: ["clippy", "--workspace", "--", "-D", "warnings"], key: "k1", hit: true });
+  const miss = line({ tool: "fmt", args: ["fmt", "--check"], key: "k2", hit: false });
+  const build = line({ tool: "", args: ["build", "--locked"], hit: false });
+  const metadata = line({ tool: "", args: ["+nightly", "--color", "never", "metadata", "--format-version", "1"], hit: false });
+  assert.deepEqual(summarizeSeen(`${hit}\n${hit}\n`), { hits: 2, misses: 0, ungated: 0 });
+  assert.deepEqual(summarizeSeen(`${hit}\n${miss}\n`), { hits: 1, misses: 1, ungated: 0 });
+  assert.deepEqual(summarizeSeen(`${hit}\n${build}\n`), { hits: 1, misses: 0, ungated: 1 });
+  // An ungated run that cannot compile (metadata, tree, ...) is not work to verify.
+  assert.deepEqual(summarizeSeen(`${hit}\n${metadata}\n`), { hits: 1, misses: 0, ungated: 0 });
+  // Garbage and blank lines are ignored, never counted as hits.
+  assert.deepEqual(summarizeSeen("\nnot json\n{\"tool\":\"clippy\"}\n"), { hits: 0, misses: 0, ungated: 0 });
+});
+
+test("#7335 readSeenSummary is null when this job logged nothing", async () => {
+  const { readSeenSummary } = (await import("../src/lib/verdict-cache.js")) as unknown as {
+    readSeenSummary: (seen: string) => { hits: number; misses: number; ungated: number } | null;
+  };
+  const p = tmpPaths();
+  assert.equal(readSeenSummary(p.seen), null);
+  fs.writeFileSync(p.seen, `${JSON.stringify({ tool: "clippy", args: ["clippy"], cwd: ".", key: "k", hit: true })}\n`);
+  assert.deepEqual(readSeenSummary(p.seen), { hits: 1, misses: 0, ungated: 0 });
+});
