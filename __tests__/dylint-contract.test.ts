@@ -5,17 +5,29 @@ import test from "node:test";
 const action = readFileSync("action.yml", "utf8");
 const rustCi = readFileSync(".github/workflows/rust-ci.yml", "utf8");
 
-test("action and reusable Rust CI default Dylint tools to Soldr's 6.2.0 pin", () => {
+test("action and reusable Rust CI leave the Dylint pins empty so setup-soldr derives them from soldr", () => {
+  // setup-soldr#793 regression: a literal default (6.2.0) is passed by the
+  // runner on every call and overrides the soldr-derived pin.
   for (const name of ["cargo-dylint-version", "dylint-link-version"]) {
     assert.match(
       action,
-      new RegExp(`${name}:[\\s\\S]*?default: "6\\.2\\.0"`),
-      `${name} action default must remain 6.2.0`,
+      new RegExp(`${name}:[\\s\\S]*?default: ""`),
+      `${name} action default must be empty`,
     );
     assert.match(
       rustCi,
-      new RegExp(`${name}:[\\s\\S]*?default: "6\\.2\\.0"`),
-      `${name} reusable-workflow default must remain 6.2.0`,
+      new RegExp(`${name}:[\\s\\S]*?default: ""`),
+      `${name} reusable-workflow default must be empty`,
+    );
+    assert.doesNotMatch(
+      action,
+      new RegExp(`${name}:[\\s\\S]{0,200}?default: "6\\.`),
+      `${name} action must not hard-code a Dylint release`,
+    );
+    assert.doesNotMatch(
+      rustCi,
+      new RegExp(`${name}:[\\s\\S]{0,200}?default: "6\\.`),
+      `${name} reusable-workflow must not hard-code a Dylint release`,
     );
   }
 });

@@ -894,6 +894,67 @@ test("dylint mode keeps preparation pins when caching is disabled", async () => 
   assert.equal(result.dylintCache.dylintLinkVersion, "6.2.0");
 });
 
+// setup-soldr#793 regression: soldr 0.9.68+ materializes cargo-dylint and
+// dylint-link 6.6.0, so a fixed 6.2.0 default made prepare-dylint fail on any
+// host without a stale 6.2.0 tree. The default follows the soldr release.
+const nightly = async () => ({
+  channel: "nightly-2026-01-18",
+  rustVersion: "1.94",
+  rustcRelease: "1.94.0-nightly",
+  rustcCommitHash: "1111111111111111111111111111111111111111",
+});
+
+test("dylint pins default to the Dylint release the resolved soldr ships", async () => {
+  for (const [version, pin] of [
+    ["0.9.69", "6.6.0"],
+    ["0.9.67", "6.2.0"],
+  ] as const) {
+    const { result } = await run(
+      {},
+      { INPUT_DYLINT: "true", INPUT_TOOLCHAIN: "1.94.1", INPUT_VERSION: version },
+      undefined,
+      nightly,
+    );
+    assert.equal(result.dylintCache.cargoDylintVersion, pin, `cargo-dylint for soldr ${version}`);
+    assert.equal(result.dylintCache.dylintLinkVersion, pin, `dylint-link for soldr ${version}`);
+  }
+});
+
+test("an operator soldr override picks the Dylint pin of its base release", async () => {
+  const { result } = await run(
+    {},
+    {
+      INPUT_DYLINT: "true",
+      INPUT_TOOLCHAIN: "1.94.1",
+      INPUT_VERSION: "0.9.67",
+      SETUP_SOLDR_SOLDR_URL: "http://127.0.0.1:1/soldr-0.9.69-dell.5824733c2976-x86_64-unknown-linux-gnu.tar.zst",
+      SETUP_SOLDR_SOLDR_SHA256: "ae10399b73393abc9121febbdceceb6bce03a65f83c591014194340c9d9dcc55",
+      SETUP_SOLDR_SOLDR_VERSION: "0.9.69+dell.5824733c2976",
+    },
+    undefined,
+    nightly,
+  );
+  assert.equal(result.dylintCache.cargoDylintVersion, "6.6.0");
+  assert.equal(result.dylintCache.dylintLinkVersion, "6.6.0");
+});
+
+test("explicit Dylint pins still win over the soldr-derived default", async () => {
+  const { result } = await run(
+    {},
+    {
+      INPUT_DYLINT: "true",
+      INPUT_TOOLCHAIN: "1.94.1",
+      INPUT_VERSION: "0.9.69",
+      "INPUT_CARGO-DYLINT-VERSION": "6.2.0",
+      "INPUT_DYLINT-LINK-VERSION": "6.2.0",
+    },
+    undefined,
+    nightly,
+  );
+  assert.equal(result.dylintCache.cargoDylintVersion, "6.2.0");
+  assert.equal(result.dylintCache.dylintLinkVersion, "6.2.0");
+});
+
 // --- dylint-output-cache reused across commits (setup-soldr#540, ci.yml#1) ---
 //
 // The output cache used to be keyed on GITHUB_SHA, so every new commit was an
