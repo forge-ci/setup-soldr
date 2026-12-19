@@ -870,10 +870,14 @@ inputs:
       bypasses are always skipped, never failed: enable:false passthrough,
       build-cache:false with no fleet or S3 tier configured, an unreadable
       compile-cache report, or unavailable
-      hit/miss counters. The diagnostic names RUSTC_WRAPPER, SOLDR_CACHE_DIR,
+      hit/miss counters. A job whose every check soldr replayed from a saved
+      passing verdict (seen.jsonl: verdict hits, no verdict misses, no
+      compiling ungated runs) compiled nothing because it was served from the
+      verdict cache: it reports verdict-hit, never a bypass. The diagnostic
+      names RUSTC_WRAPPER, SOLDR_CACHE_DIR,
       ZCCACHE_CACHE_DIR, the shims dir, and the session stats path so the
       bypass is actionable. Sets the compile-cache-verification output to
-      ok / invalid-measurement / skipped.
+      ok / verdict-hit / invalid-measurement / skipped.
     required: false
     default: "off"
   stats:
@@ -1387,7 +1391,9 @@ outputs:
   compile-cache-verification:
     description: >
       Result of the verify-compile-cache zero-count guard: "ok" (the cache
-      observed cacheable work), "invalid-measurement" (hits + misses == 0 while
+      observed cacheable work), "verdict-hit" (nothing compiled because soldr
+      replayed every check this job ran from a saved passing verdict),
+      "invalid-measurement" (hits + misses == 0 while
       compile caching was expected — bypassed or invalid), or "skipped" (the
       check did not run, e.g. verify-compile-cache: off or a legitimate
       bypass).

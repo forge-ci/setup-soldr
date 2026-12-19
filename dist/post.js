@@ -52813,6 +52813,18 @@ function verifyCompileCacheActivity(input) {
     if (input.hits + input.misses > 0) {
         return { status: "ok", fail: false, message: "" };
     }
+    // obs-rust/obs-studio#7335: a verdict hit is a cache hit one level up. Only
+    // when every gated check was replayed and nothing ungated could compile; a
+    // check or build that ran with 0/0 is still a bypass.
+    const v = input.verdicts;
+    if (v && v.hits > 0 && v.misses === 0 && v.ungated === 0) {
+        return {
+            status: "verdict-hit",
+            fail: false,
+            message: `verify-compile-cache: 0 compiles because ${v.hits} soldr verdict replay(s) served every ` +
+                "check this job ran (inputs match a saved passing run); warm, not a bypass.",
+        };
+    }
     // hits + misses == 0 while compile caching was expected → bypass / invalid.
     const checks = [];
     const rw = input.env.rustcWrapper?.trim();
@@ -67018,6 +67030,9 @@ exports.isLazy = isLazy;
 exports.spooledKeys = spooledKeys;
 exports.publishVerdicts = publishVerdicts;
 exports.publishManifest = publishManifest;
+exports.cargoSubcommand = cargoSubcommand;
+exports.summarizeSeen = summarizeSeen;
+exports.readSeenSummary = readSeenSummary;
 exports.resetSeen = resetSeen;
 exports.janitorPlan = janitorPlan;
 /**
@@ -67197,6 +67212,97 @@ async function publishManifest(paths, stagingFile, key, save) {
     fs.mkdirSync(path.dirname(stagingFile), { recursive: true });
     fs.copyFileSync(paths.seen, stagingFile);
     return (await save([stagingFile], key)) !== -1;
+}
+/** cargo subcommands that never invoke rustc, so an ungated one is not work to verify. */
+const NON_COMPILING_SUBCOMMANDS = new Set([
+    "metadata",
+    "tree",
+    "locate-project",
+    "pkgid",
+    "read-manifest",
+    "verify-project",
+    "version",
+    "help",
+    "search",
+    "fetch",
+    "generate-lockfile",
+    "update",
+    "clean",
+    "fmt",
+]);
+/** cargo global flags that take a separate value (soldr-core `cargo_global_arg_takes_value`). */
+const GLOBAL_FLAGS_WITH_VALUE = new Set([
+    "-C",
+    "-Z",
+    "-j",
+    "--color",
+    "--config",
+    "--jobs",
+    "--manifest-path",
+    "--message-format",
+    "--target-dir",
+]);
+/** First cargo subcommand in a front-door argv, mirroring soldr-core's `first_cargo_subcommand`. */
+function cargoSubcommand(args) {
+    let skipNext = false;
+    for (const arg of args) {
+        if (arg === "--")
+            break;
+        if (skipNext) {
+            skipNext = false;
+            continue;
+        }
+        if (arg.startsWith("+") && arg.length > 1)
+            continue;
+        if (GLOBAL_FLAGS_WITH_VALUE.has(arg)) {
+            skipNext = true;
+            continue;
+        }
+        if (arg.startsWith("-"))
+            continue;
+        return arg;
+    }
+    return null;
+}
+/** Tally a `seen.jsonl` body. Unparseable lines are ignored, never counted as hits. */
+function summarizeSeen(text) {
+    const summary = { hits: 0, misses: 0, ungated: 0 };
+    for (const raw of text.split("\n")) {
+        const line = raw.trim();
+        if (!line.startsWith("{"))
+            continue;
+        let row;
+        try {
+            row = JSON.parse(line);
+        }
+        catch {
+            continue;
+        }
+        if (typeof row.tool !== "string" || typeof row.hit !== "boolean" || !Array.isArray(row.args))
+            continue;
+        if (row.tool !== "") {
+            if (row.hit)
+                summary.hits += 1;
+            else
+                summary.misses += 1;
+            continue;
+        }
+        const sub = cargoSubcommand(row.args.filter((a) => typeof a === "string"));
+        if (sub === null || !NON_COMPILING_SUBCOMMANDS.has(sub))
+            summary.ungated += 1;
+    }
+    return summary;
+}
+/** Read this job's `seen.jsonl`; null when it is missing or empty. */
+function readSeenSummary(seenPath) {
+    let text;
+    try {
+        text = fs.readFileSync(seenPath, "utf8");
+    }
+    catch {
+        return null;
+    }
+    return text.trim() ? summarizeSeen(text) : null;
 }
 /** Start this job's invocation log empty so its manifest is this job only. */
 function resetSeen(paths) {
@@ -68017,6 +68123,7 @@ const os = __importStar(__nccwpck_require__(48161));
 const core = __importStar(__nccwpck_require__(37484));
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const verdict_setup_js_1 = __nccwpck_require__(72510);
+const verdict_cache_js_1 = __nccwpck_require__(59033);
 const cache = __importStar(__nccwpck_require__(5116));
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const solo_toolchain_cache_js_1 = __nccwpck_require__(67901);
@@ -70868,6 +70975,8 @@ async function runPost() {
             reportStatus: finalSummary.compile_cache_report.status,
             hits: jobHits,
             misses: jobMisses,
+            // obs-rust/obs-studio#7335: checks soldr replayed from saved verdicts.
+            verdicts: readJobSeenSummary(),
             env: {
                 rustcWrapper: process.env["RUSTC_WRAPPER"],
                 soldrCacheDir: process.env["SOLDR_CACHE_DIR"],
@@ -70884,6 +70993,9 @@ async function runPost() {
         }
         else if (verify.status === "invalid-measurement") {
             core.warning(verify.message);
+        }
+        else if (verify.status === "verdict-hit") {
+            log(verify.message);
         }
         else if (verify.message && (0, diagnostics_js_1.loggingEnabled)(rawInputs.logging)) {
             log(verify.message);
@@ -70990,6 +71102,24 @@ if (typeof process !== "undefined" &&
         const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
         core.warning(`setup-soldr post-job step failed: ${message}`);
     });
+}
+/**
+ * This job's soldr verdict log, read from the `seen.jsonl` path main saved
+ * after resetting it (obs-rust/obs-studio#7335). Null when the ledger is off
+ * or the job logged nothing, so the zero-count guard keeps its old verdict.
+ */
+function readJobSeenSummary() {
+    const mode = core.getState("verdictMode");
+    const raw = core.getState("verdictPaths");
+    if (!raw || mode === "off" || mode === "")
+        return null;
+    try {
+        const paths = JSON.parse(raw);
+        return paths.seen ? (0, verdict_cache_js_1.readSeenSummary)(paths.seen) : null;
+    }
+    catch {
+        return null;
+    }
 }
 
 

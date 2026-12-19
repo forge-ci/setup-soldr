@@ -629,6 +629,12 @@ export interface CompileCacheVerifyInput {
   reportStatus: string;
   hits: number | null;
   misses: number | null;
+  /**
+   * This job's soldr verdict log (`seen.jsonl`, obs-rust/obs-studio#7335):
+   * a check replayed from a saved passing verdict never starts, so a job
+   * served entirely that way compiles nothing. Null when unavailable.
+   */
+  verdicts?: { hits: number; misses: number; ungated: number } | null;
   /** Environment snapshot used to point at the likely bypass cause. */
   env: {
     rustcWrapper?: string;
@@ -640,8 +646,12 @@ export interface CompileCacheVerifyInput {
 }
 
 export interface CompileCacheVerifyResult {
-  /** ok = cache observed work; invalid-measurement = zero-count; skipped = not checked. */
-  status: "ok" | "invalid-measurement" | "skipped";
+  /**
+   * ok = cache observed work; verdict-hit = nothing compiled because every
+   * check this job ran was replayed from a soldr verdict; invalid-measurement
+   * = zero-count; skipped = not checked.
+   */
+  status: "ok" | "verdict-hit" | "invalid-measurement" | "skipped";
   /** Caller should fail the post step. */
   fail: boolean;
   /** Human-readable message (empty when status === "ok" or quietly skipped). */
@@ -701,6 +711,19 @@ export function verifyCompileCacheActivity(
   }
   if (input.hits + input.misses > 0) {
     return { status: "ok", fail: false, message: "" };
+  }
+  // obs-rust/obs-studio#7335: a verdict hit is a cache hit one level up. Only
+  // when every gated check was replayed and nothing ungated could compile; a
+  // check or build that ran with 0/0 is still a bypass.
+  const v = input.verdicts;
+  if (v && v.hits > 0 && v.misses === 0 && v.ungated === 0) {
+    return {
+      status: "verdict-hit",
+      fail: false,
+      message:
+        `verify-compile-cache: 0 compiles because ${v.hits} soldr verdict replay(s) served every ` +
+        "check this job ran (inputs match a saved passing run); warm, not a bypass.",
+    };
   }
 
   // hits + misses == 0 while compile caching was expected → bypass / invalid.

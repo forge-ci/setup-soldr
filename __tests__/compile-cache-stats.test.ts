@@ -1207,6 +1207,7 @@ interface VerifyModule {
     reportStatus: string;
     hits: number | null;
     misses: number | null;
+    verdicts?: { hits: number; misses: number; ungated: number } | null;
     env: {
       rustcWrapper?: string;
       soldrCacheDir?: string;
@@ -1214,7 +1215,7 @@ interface VerifyModule {
       shimsDir?: string;
       statsPath?: string;
     };
-  }) => { status: "ok" | "invalid-measurement" | "skipped"; fail: boolean; message: string };
+  }) => { status: "ok" | "verdict-hit" | "invalid-measurement" | "skipped"; fail: boolean; message: string };
 }
 
 async function verifyMod(): Promise<VerifyModule> {
@@ -1335,6 +1336,64 @@ test("#799 verifyCompileCacheActivity judges a fleet or S3 tier when the Actions
   const none = verifyCompileCacheActivity({ ...s3Only, remoteTiers: false, hits: 0, misses: 0 });
   assert.equal(none.status, "skipped");
   assert.equal(none.fail, false);
+});
+
+test("#7335 verifyCompileCacheActivity: a job served entirely by soldr verdicts is warm, not a bypass", async () => {
+  const { verifyCompileCacheActivity } = await verifyMod();
+  // obs-rust/obs-studio#7335: soldr replayed clippy from a saved passing
+  // verdict, so nothing compiled and zccache recorded 0/0.
+  const base = {
+    mode: "error" as const,
+    enabled: true,
+    buildCacheEnabled: true,
+    reportStatus: "ok",
+    hits: 0,
+    misses: 0,
+    env: okEnv,
+  };
+  const served = verifyCompileCacheActivity({ ...base, verdicts: { hits: 2, misses: 0, ungated: 0 } });
+  assert.equal(served.status, "verdict-hit");
+  assert.equal(served.fail, false);
+  assert.match(served.message, /2 soldr verdict/);
+  // A remote-tier-only job is judged the same way.
+  assert.equal(
+    verifyCompileCacheActivity({
+      ...base,
+      buildCacheEnabled: false,
+      remoteTiers: true,
+      verdicts: { hits: 1, misses: 0, ungated: 0 },
+    }).status,
+    "verdict-hit",
+  );
+});
+
+test("#7335 verifyCompileCacheActivity: verdict hits never launder a check or build that ran", async () => {
+  const { verifyCompileCacheActivity } = await verifyMod();
+  const base = {
+    mode: "error" as const,
+    enabled: true,
+    buildCacheEnabled: true,
+    reportStatus: "ok",
+    hits: 0,
+    misses: 0,
+    env: okEnv,
+  };
+  // A verdict miss ran the check; 0/0 then means it bypassed the cache.
+  const missed = verifyCompileCacheActivity({ ...base, verdicts: { hits: 1, misses: 1, ungated: 0 } });
+  assert.equal(missed.status, "invalid-measurement");
+  assert.equal(missed.fail, true);
+  // An ungated build ran too; 0/0 is still a bypass.
+  const built = verifyCompileCacheActivity({ ...base, verdicts: { hits: 3, misses: 0, ungated: 1 } });
+  assert.equal(built.status, "invalid-measurement");
+  assert.equal(built.fail, true);
+  // No gated hit at all (or no seen log) keeps today's verdict.
+  assert.equal(verifyCompileCacheActivity({ ...base, verdicts: { hits: 0, misses: 0, ungated: 0 } }).status, "invalid-measurement");
+  assert.equal(verifyCompileCacheActivity({ ...base, verdicts: null }).status, "invalid-measurement");
+  // Real compiles stay "ok" whatever the verdict log says.
+  assert.equal(
+    verifyCompileCacheActivity({ ...base, hits: 4, misses: 1, verdicts: { hits: 2, misses: 0, ungated: 0 } }).status,
+    "ok",
+  );
 });
 
 // ---------------------------------------------------------------------------

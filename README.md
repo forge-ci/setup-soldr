@@ -465,7 +465,7 @@ preferred for new workflows.
 | `save-on-failure` | `true` saves every layer, build outputs included, even when the job failed or was cancelled. Default `false`. |
 | `persistent-root` | Self-hosted only. Keep setup-soldr's state on the runner and skip every Actions-cache round trip; see [Persistent root on self-hosted runners](#persistent-root-on-self-hosted-runners). Default `""` (auto: use the host descriptor if present). |
 | `seed-isolated-build-cache` | Optional newline/comma-separated isolated `SOLDR_CACHE_DIR` roots to pre-seed from the restored build-cache (issue #240). Copies only the content-addressed zccache artifact store (no logs/sockets/live daemon state) into `<root>/cache/zccache`, so a daemon-isolated coverage/integration phase starts warm instead of cold. Default empty (no seeding). |
-| `verify-compile-cache` | Guard against silently-bypassed compile caching. `off` (default) no check; `warn` emits a warning when a job expected to use zccache reports `hits + misses == 0`; `error`/`true` fails the post step. Names the likely bypass (RUSTC_WRAPPER, SOLDR_CACHE_DIR, ZCCACHE_CACHE_DIR, shims) and sets the `compile-cache-verification` output. Legitimate no-compile / passthrough / build-cache-off jobs are skipped, never failed. |
+| `verify-compile-cache` | Guard against silently-bypassed compile caching. `off` (default) no check; `warn` emits a warning when a job expected to use zccache reports `hits + misses == 0`; `error`/`true` fails the post step. Names the likely bypass (RUSTC_WRAPPER, SOLDR_CACHE_DIR, ZCCACHE_CACHE_DIR, shims) and sets the `compile-cache-verification` output. Legitimate no-compile / passthrough / build-cache-off jobs are skipped, never failed; a job whose every check soldr replayed from a saved passing verdict reports `verdict-hit` (warm), never a bypass. |
 | `zccache-seed-strict` | When `true`, setup fails if setup-soldr cannot seed older soldr releases' pinned zccache install from a vendored or managed release source. Default `false` keeps the seed best-effort and allows soldr's normal managed fallback path. Embedded-zccache soldr releases skip this seed because no external zccache install is needed. Enable this in repos where a later `cargo install zccache` fallback is unacceptable on older soldr pins. |
 | `prebuild-deps` | Dependency prebuild mode. Default `soldr-cook` runs `soldr cook` and restores/saves a long-enduring dependency cache; its required Cargo registry/git source closure is paired automatically unless `cargo-registry-cache: false` is explicit. Set to `none` to skip. `cargo-chef` is accepted as a legacy alias. |
 | `prebuild-deps-flags` | Flags forwarded to `soldr cook`; default `--release`. Material flags are hashed into the cook cache key. |
@@ -893,7 +893,10 @@ layer is actually paying off:
   to have the post step flag/fail that case automatically — it names the likely
   bypass (RUSTC_WRAPPER, SOLDR_CACHE_DIR, ZCCACHE_CACHE_DIR, shims) and sets the
   `compile-cache-verification` output. Legitimate no-compile jobs are skipped,
-  never failed.
+  never failed. A job whose checks soldr replayed from saved passing verdicts
+  (its `seen.jsonl` holds verdict hits, no verdict misses and no compiling
+  ungated runs) reports `verdict-hit`: a verdict hit is a cache hit one level
+  up (obs-rust/obs-studio#7335).
 - **Save gating + timing.** The build-cache save logs per-phase timing
   (`compress=…ms upload=…ms`) so a slow post step is diagnosable. On a
   restore-key (fallback) hit where the session compiled nothing new, the save is

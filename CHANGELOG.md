@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `verify-compile-cache` no longer calls a job served by soldr's verdict
+  ledger a bypass (obs-rust/obs-studio#7335). When soldr replays `clippy`,
+  `fmt --check`, `dylint` and the like from a saved passing verdict, the check
+  never starts and zccache records 0 hits and 0 misses. The post step now reads
+  the job's `seen.jsonl`: verdict hits with no verdict misses and no compiling
+  ungated run (builds, tests; `metadata`, `tree` and other subcommands that
+  never run rustc do not count) report `compile-cache-verification:
+  verdict-hit` and never warn or fail. A check or build that ran with 0/0 is
+  still a bypass.
+
 - The catalogue layer no longer serves one 3.8 GiB entry to every Linux job
   (#819). obs-rust/obs-studio's cross-SDK lint job and Fast Gate passed the
   same `targets`, so the first save won and every Linux host job restored the
