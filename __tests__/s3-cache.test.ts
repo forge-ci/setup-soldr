@@ -22,6 +22,7 @@ import {
   objectName,
   parseSize,
   planEviction,
+  planS3BuildSave,
   resolveLimit,
   restoreFamily,
   restoreState,
@@ -499,4 +500,102 @@ test("a stalled S3 download is cancelled before the L2 fallback is installed", a
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// --- generations (setup-soldr#820, the S3 mirror of #682) -------------------
+//
+// A write-once exact object froze the first writer's store: every later run
+// restored it as an exact hit and never uploaded, however much it compiled
+// (obs-rust/obs-studio merge_group run 50514451831: 1 hit / 1057 misses, then
+// "exact hit ...; not re-uploading").
+
+const GKEY = "setup-soldr-buildcache-v3-linux-x64-aa-linux-host-v3-bb-scc";
+
+test("#820 restore prefers the newest generation over the bare exact object", async () => {
+  const fake = new FakeS3({
+    [`build/${GKEY}.tar.zst`]: stored("bare", 3 * DAY),
+    [`build/${GKEY}-g100.tar.zst`]: stored("g100", 2 * DAY),
+    [`build/${GKEY}-g200-2.tar.zst`]: stored("g200", DAY),
+    // A sibling key sharing the prefix is not this key's lineage.
+    [`build/${GKEY}-other.tar.zst`]: stored("other", 0),
+  });
+  const hit = await findRestoreObject(client(fake), "build", GKEY, ["setup-soldr-buildcache-v3-linux-x64-"]);
+  assert.equal(hit?.name, `build/${GKEY}-g200-2.tar.zst`);
+  assert.equal(hit?.exact, true, "a generation of the key is a warm (exact-lineage) hit");
+  assert.equal(hit?.key, `${GKEY}-g200-2`);
+});
+
+test("#820 restore still takes the bare exact object when no generation exists", async () => {
+  const fake = new FakeS3({
+    [`build/${GKEY}.tar.zst`]: stored("bare", 3 * DAY),
+    [`build/${GKEY}-other.tar.zst`]: stored("other", 0),
+  });
+  const hit = await findRestoreObject(client(fake), "build", GKEY, []);
+  assert.equal(hit?.name, `build/${GKEY}.tar.zst`);
+  assert.equal(hit?.exact, true);
+});
+
+test("#820 an exact hit with a generation key uploads a generation and sweeps aged superseded ones", async () => {
+  const fake = new FakeS3({
+    [`build/${GKEY}.tar.zst`]: stored("bare", 3 * DAY),
+    [`build/${GKEY}-g100.tar.zst`]: stored("g100", 2 * DAY),
+    [`build/${GKEY}-g150.tar.zst`]: stored("g150", 10 * MIN), // may still be downloading
+    [`build/${GKEY}-other-g1.tar.zst`]: stored("other", 2 * DAY),
+  });
+  const cap = capture();
+  const action = await savePhase(client(fake), {
+    family: "build", key: GKEY, generationKey: `${GKEY}-g300`, archive: Buffer.from("g300"),
+    eventName: "push", limit: 1e9, now: NOW,
+    state: { hit: true, wipeDetected: false, exact: true, name: `build/${GKEY}-g150.tar.zst` },
+    l2Root: tmpDir(), log: cap.log,
+  });
+  assert.equal(action, "save");
+  assert.equal(fake.objects.get(`build/${GKEY}-g300.tar.zst`)?.body.toString(), "g300");
+  assert.equal(fake.objects.get(`build/${GKEY}.tar.zst`)?.body.toString(), "bare", "the bare object stays the fallback");
+  assert.deepEqual(fake.deleted, [`build/${GKEY}-g100.tar.zst`]);
+  assert.ok(fake.objects.has(`build/${GKEY}-g150.tar.zst`), "a young generation is never swept");
+  assert.ok(fake.objects.has(`build/${GKEY}-other-g1.tar.zst`), "another key's objects are never swept");
+  assert.match(cap.out(), /uploaded generation build\/.*-g300\.tar\.zst/);
+});
+
+test("#820 planS3BuildSave mirrors #682: warm hits save a generation only above the threshold", () => {
+  const warm = { hit: true, wipeDetected: false, exact: true, name: `build/${GKEY}.tar.zst` };
+  const cold = { hit: false, wipeDetected: false, exact: false, name: "" };
+  const base = { exactKey: GKEY, minCompiles: 1, runId: "777", runAttempt: "1", env: { GITHUB_EVENT_NAME: "push" } };
+  assert.deepEqual(planS3BuildSave({ ...base, state: warm, newCompiles: 1057 }), { key: `${GKEY}-g777`, generation: true });
+  assert.deepEqual(planS3BuildSave({ ...base, runAttempt: "2", state: warm, newCompiles: 5 }), { key: `${GKEY}-g777-2`, generation: true });
+  const below = planS3BuildSave({ ...base, minCompiles: 10, state: warm, newCompiles: 9 });
+  assert.ok("skip" in below && /9 new compile\(s\) < 10/.test(below.skip));
+  assert.ok("skip" in planS3BuildSave({ ...base, state: warm, newCompiles: 0 }));
+  assert.ok("skip" in planS3BuildSave({ ...base, state: warm, newCompiles: null }));
+  assert.ok("skip" in planS3BuildSave({ ...base, runId: "", state: warm, newCompiles: 50 }));
+  assert.deepEqual(planS3BuildSave({ ...base, state: cold, newCompiles: 50 }), { key: GKEY, generation: false });
+});
+
+test("#820 a pull request never writes a generation the queue or master would restore", () => {
+  const warm = { hit: true, wipeDetected: false, exact: true, name: `build/${GKEY}.tar.zst` };
+  const base = { exactKey: GKEY, minCompiles: 1, runId: "777", runAttempt: "1", state: warm, newCompiles: 500 };
+  for (const event of ["pull_request", "pull_request_target"]) {
+    const plan = planS3BuildSave({ ...base, env: { GITHUB_EVENT_NAME: event } });
+    assert.ok("skip" in plan && /pull request/.test(plan.skip), event);
+  }
+  // An explicit save-cache-remote: true is the caller's own decision.
+  assert.deepEqual(
+    planS3BuildSave({ ...base, env: { GITHUB_EVENT_NAME: "pull_request", "INPUT_SAVE-CACHE-REMOTE": "true" } }),
+    { key: `${GKEY}-g777`, generation: true },
+  );
+  for (const event of ["push", "merge_group", "schedule", "workflow_dispatch"]) {
+    assert.ok("key" in planS3BuildSave({ ...base, env: { GITHUB_EVENT_NAME: event } }), event);
+  }
+});
+
+test("#820 the janitor evicts superseded generations before older live objects", () => {
+  const list = objs([
+    ["build/k.tar.zst", 40, 5 * DAY], // bare fallback, oldest
+    ["build/k-g1.tar.zst", 40, 3 * DAY], // superseded
+    ["build/k-g2.tar.zst", 40, 2 * HOUR], // newest generation of k
+    ["setup/s.tar.zst", 40, 4 * DAY],
+  ]);
+  const plan = planEviction(list, { limit: 130, now: NOW, protectedNames: new Set() });
+  assert.deepEqual(plan.toDelete.map((o) => o.name), ["build/k-g1.tar.zst"]);
 });

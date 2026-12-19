@@ -788,3 +788,12 @@ test("#819: catalogue-cache restores plan then bundle in main and saves both in 
   assert.ok(/gatedSaveCache\("catalogue-cache", \[planFile\], planKey/.test(post), "post.ts must save the plan pointer");
   assert.ok(!/catalogue-v2", "parts"|shared-tools"\)\s*;?\s*paths\.push/.test(main + post), "parts and shared trees are not cached");
 });
+
+// setup-soldr#820: an exact S3 hit must reach the generation plan instead of
+// skipping the archive (the old `s3State.exact ? ""` short-circuit).
+test("#820: post plans S3 generations and never drops the archive on an exact hit", () => {
+  const post = fs.readFileSync(path.join(process.cwd(), "src/post.ts"), "utf8");
+  assert.ok(!/s3State\.exact \? ""/.test(post), "an exact S3 hit must still build an archive for a generation");
+  assert.ok(/planS3BuildSave\(/.test(post), "post.ts must plan the S3 save key");
+  assert.ok(/generationKey:/.test(post), "post.ts must hand the generation key to the S3 save");
+});
