@@ -714,3 +714,16 @@ test("#752 shouldSnapshotSourceMtimes skips on persistentRoot and runs on hosted
   assert.equal(mod.shouldSnapshotSourceMtimes({ preserveSourceMtimes: false, buildCacheEnabled: true, env: {} }), false);
   assert.equal(mod.shouldSnapshotSourceMtimes({ preserveSourceMtimes: true, buildCacheEnabled: false, env: {} }), false);
 });
+
+// setup-soldr#797: the remote build-cache tiers (fleet, S3) are planned by
+// planBuildCacheTiers, so build-cache=false no longer skips them. main.ts
+// cannot be driven through a restore in a test, so pin the wiring here.
+test("#797: main and post gate the remote tiers on the tier plan, not on the Actions input", () => {
+  const root = process.cwd();
+  const main = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+  const post = fs.readFileSync(path.join(root, "src/post.ts"), "utf8");
+  assert.ok(!/if \(!buildCacheEnabled\) return;/.test(main), "main.ts must not skip every tier on build-cache=false");
+  assert.ok(/planBuildCacheTiers\(/.test(main), "main.ts must plan the tiers");
+  assert.ok(!/fleetStateRaw && restoreState\.buildCacheEnabled/.test(post), "fleet publish must not need the Actions family");
+  assert.ok(!/s3StateRaw && restoreState\.buildCacheEnabled/.test(post), "S3 publish must not need the Actions family");
+});

@@ -302,10 +302,14 @@ inputs:
     default: ""
   build-cache:
     description: >
-      Restore and save Soldr/zccache build cache state across workflow runs.
-      Empty (default) resolves to "true" unless `cache-preset` overrides it
-      (e.g. `cache-preset: minimal` resolves it to "false"). Set explicitly
-      ("true"/"false") to override any preset. (#251)
+      Restore and save Soldr/zccache build cache state across workflow runs
+      through actions/cache. Empty (default) resolves to "true" unless
+      `cache-preset` overrides it (e.g. `cache-preset: minimal` resolves it to
+      "false"). Set explicitly ("true"/"false") to override any preset. (#251)
+      "false" turns off only the actions/cache transport: a configured
+      `fleet-cache` or `s3-bucket` tier still restores and publishes the
+      store (#797), which is what keeps a repository under its 10 GB Actions
+      budget and still warm. `cache: false` turns every tier off.
     required: false
     default: ""
   build-cache-key-mode:

@@ -10,6 +10,15 @@
   Forge" into "Forge if available". The default is now empty and resolves
   input, then job env, then `auto`. The log line names the source
   (`source=input|env|default`).
+- The fleet-cache and S3 build-cache tiers run when `build-cache: false`
+  (#797). That input now turns off only the actions/cache transport; a
+  configured `fleet-cache` or `s3-bucket` tier still restores before the build
+  and publishes in the post step. Before, `src/main.ts` returned before either
+  tier and the post step skipped both publishes, so obs-rust/obs-studio (every
+  call site sets `build-cache: false` for its 10 GB budget, with S3 and fleet
+  configured) logged no tier at all and compiled `0 HIT, 143 MISS`. A
+  configured tier that cannot run now logs one `fleet-cache: skipped (...)` or
+  `s3-cache: skipped (...)` line instead of staying silent.
 
 - Cross-prepare no longer fails when soldr has nothing to save
   (forge-ci/soldr#5157). When the target toolchain is served from the
