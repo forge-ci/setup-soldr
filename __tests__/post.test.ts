@@ -774,14 +774,17 @@ test("#797: main and post gate the remote tiers on the tier plan, not on the Act
   assert.ok(!/s3StateRaw && restoreState\.buildCacheEnabled/.test(post), "S3 publish must not need the Actions family");
 });
 
-// setup-soldr#796 item 1: the catalogue layer must save what it restores.
-// @actions/cache hashes the path list into the entry version, so the save
-// must pass the restore's list unchanged (the #316 permanent-miss bug).
-test("#796: catalogue-cache restores in main and saves the same path list in post", () => {
+// setup-soldr#796 item 1 / #819: the catalogue layer must save what it
+// restores. @actions/cache hashes the path list into the entry version, so a
+// bundle's paths must be a pure function of the digests its key names (the
+// #316 permanent-miss bug), and a job restores its plan before its bundle.
+test("#819: catalogue-cache restores plan then bundle in main and saves both in post", () => {
   const root = process.cwd();
   const main = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
   const post = fs.readFileSync(path.join(root, "src/post.ts"), "utf8");
-  assert.ok(/restoreCacheSafe\(catalogueCachePathList, keys\.key, keys\.restoreKeys/.test(main), "main.ts must restore the catalogue layer");
-  assert.ok(/saveState\("catalogueCachePaths", JSON\.stringify\(catalogueCachePathList\)\)/.test(main), "main.ts must hand post the restored paths");
-  assert.ok(/gatedSaveCache\("catalogue-cache", cataloguePaths, catalogueKey/.test(post), "post.ts must save the same paths");
+  assert.ok(/restoreCacheSafe\(\[planFile\], planLookup\.key, planLookup\.restoreKeys/.test(main), "main.ts must restore the job's plan pointer");
+  assert.ok(/restoreCacheSafe\(catalogueBundlePaths\(result\.soldrRoot, planned\), bundleKey, \[\]/.test(main), "main.ts must restore the planned bundle by its exact key");
+  assert.ok(/gatedSaveCache\("catalogue-cache", catalogueBundlePaths\(soldrRoot, saveSet\), bundleKey/.test(post), "post.ts must save the bundle with the paths its digests name");
+  assert.ok(/gatedSaveCache\("catalogue-cache", \[planFile\], planKey/.test(post), "post.ts must save the plan pointer");
+  assert.ok(!/catalogue-v2", "parts"|shared-tools"\)\s*;?\s*paths\.push/.test(main + post), "parts and shared trees are not cached");
 });
