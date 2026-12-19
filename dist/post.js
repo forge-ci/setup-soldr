@@ -52011,6 +52011,162 @@ function cargoRegistryRestoreMs(download, extract) {
 
 /***/ }),
 
+/***/ 10777:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr#796 item 1: a cache layer for the soldr-toolchain catalogue.
+//
+// soldr keeps what it fetches from the catalogue (the Forge codegen plugin,
+// LLVM, xwin, the Apple SDK, helper tools) in two places:
+//   - `$SOLDR_CACHE_DIR/cache/catalogue-v2/{assets,parts}/<sha256>`, the
+//     content-addressed download store. soldr re-hashes every object it reads
+//     from it and deletes a bad one (`catalogue_transport.rs` `cached_asset`).
+//   - `$SOLDR_SHARED_TOOLS_DIR` (soldr#4744), the immutable fetched `bin/`,
+//     `sdk/` and verified extracted trees. It defaults to `~/.soldr`, which
+//     also holds the shared rustup home, so setup-soldr points it at a
+//     dedicated directory under the soldr root.
+//
+// Option (a), decided on #796: key on soldr version + catalogue generation +
+// target set, with prefix restore-keys. A coarse key is safe because soldr
+// verifies every object, so a stale restore costs bytes, never correctness.
+// Keying on the exact digests needs a soldr download plan (forge-ci/soldr#5187).
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.SHARED_TOOLS_ENV = void 0;
+exports.catalogueCacheKeys = catalogueCacheKeys;
+exports.catalogueGeneration = catalogueGeneration;
+exports.resolveSharedToolsDir = resolveSharedToolsDir;
+exports.catalogueCachePaths = catalogueCachePaths;
+exports.storeFingerprint = storeFingerprint;
+exports.catalogueSaveDecision = catalogueSaveDecision;
+const node_crypto_1 = __nccwpck_require__(77598);
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+exports.SHARED_TOOLS_ENV = "SOLDR_SHARED_TOOLS_DIR";
+const KEY_PREFIX = "setup-soldr-catalogue-v1";
+function sanitize(value) {
+    return value.trim().replace(/[^A-Za-z0-9._+-]+/g, "_") || "unknown";
+}
+function catalogueCacheKeys(o) {
+    const targets = [...new Set(o.targets.map((t) => t.trim()).filter(Boolean))].sort();
+    const targetsHash = (0, node_crypto_1.createHash)("sha256").update(targets.join("\n")).digest("hex").slice(0, 16);
+    const host = `${KEY_PREFIX}-${sanitize(o.runnerOs)}-${sanitize(o.runnerArch)}-${sanitize(o.libc)}-t${targetsHash}-`;
+    const soldr = `${host}soldr${sanitize(o.soldrVersion)}-`;
+    return { key: `${soldr}g${sanitize(o.generation ?? "")}`, restoreKeys: [soldr, host] };
+}
+/** `generation` from a catalogue.v2.json body, or null. */
+function catalogueGeneration(body) {
+    try {
+        const generation = JSON.parse(body).generation;
+        return typeof generation === "string" && generation.trim() ? generation.trim() : null;
+    }
+    catch {
+        return null;
+    }
+}
+/**
+ * The shared tools dir to cache, and the value to export (null when the job
+ * already chose one). `off`/`0` collapses soldr's shared root into
+ * SOLDR_CACHE_DIR; only the catalogue store is cached then.
+ */
+function resolveSharedToolsDir(env, soldrRoot) {
+    const raw = (env[exports.SHARED_TOOLS_ENV] ?? "").trim();
+    if (raw === "off" || raw === "0")
+        return { dir: null, exportValue: null };
+    if (raw)
+        return { dir: raw, exportValue: null };
+    const dir = path.join(soldrRoot, "shared-tools");
+    return { dir, exportValue: dir };
+}
+function catalogueCachePaths(soldrRoot, sharedToolsDir) {
+    const store = path.join(soldrRoot, "cache", "catalogue-v2");
+    const paths = [path.join(store, "assets"), path.join(store, "parts")];
+    if (sharedToolsDir)
+        paths.push(sharedToolsDir);
+    return paths;
+}
+/** Hash of every file's relative path and size under `paths`; "" when empty. */
+function storeFingerprint(paths) {
+    const lines = [];
+    const walk = (root, dir, rel) => {
+        let entries;
+        try {
+            entries = fs.readdirSync(dir, { withFileTypes: true });
+        }
+        catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            const relative = rel ? `${rel}/${entry.name}` : entry.name;
+            if (entry.isDirectory()) {
+                walk(root, full, relative);
+            }
+            else {
+                let size = 0;
+                try {
+                    size = fs.lstatSync(full).size;
+                }
+                catch {
+                    continue;
+                }
+                lines.push(`${root}\t${relative}\t${size}`);
+            }
+        }
+    };
+    paths.forEach((p, i) => walk(i, p, ""));
+    if (lines.length === 0)
+        return "";
+    lines.sort();
+    return (0, node_crypto_1.createHash)("sha256").update(lines.join("\n")).digest("hex");
+}
+function catalogueSaveDecision(o) {
+    if (o.exactHit)
+        return { save: false, reason: "exact hit" };
+    if (!o.currentFingerprint)
+        return { save: false, reason: "store is empty" };
+    if (o.currentFingerprint === o.restoredFingerprint)
+        return { save: false, reason: "soldr fetched nothing new" };
+    return { save: true, reason: o.restoredFingerprint ? "soldr fetched new objects" : "cold store" };
+}
+
+
+/***/ }),
+
 /***/ 63355:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -67635,6 +67791,7 @@ const solo_poison_js_1 = __nccwpck_require__(36489);
 const toolchain_snapshot_js_1 = __nccwpck_require__(69589);
 const cook_cache_js_1 = __nccwpck_require__(504);
 const soldr_mini_cache_js_1 = __nccwpck_require__(83756);
+const catalogue_cache_js_1 = __nccwpck_require__(10777);
 // Static import — the dynamic `await import("./lib/soldr-load-shim.js")`
 // form ncc compiled in #265 produced a side-chunk (`<id>.index.js`)
 // under `dist-post/`. Static keeps this in the main bundle (zero new
@@ -69971,6 +70128,44 @@ async function runPost() {
                 catch (err) {
                     log(`cook-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
                 }
+            }
+        }
+    }
+    // setup-soldr#796 item 1: catalogue-cache save. soldr verifies every object
+    // it reads from the store, so this saves whenever soldr fetched new ones.
+    if (core.getState("catalogueCacheEnabled") === "true" && !passthrough) {
+        const catalogueKey = core.getState("catalogueCacheKey");
+        let cataloguePaths = [];
+        try {
+            cataloguePaths = JSON.parse(core.getState("catalogueCachePaths") || "[]");
+        }
+        catch {
+            cataloguePaths = [];
+        }
+        const decision = (0, catalogue_cache_js_1.catalogueSaveDecision)({
+            exactHit: core.getState("catalogueCacheExactHit") === "true",
+            restoredFingerprint: core.getState("catalogueCacheFingerprint"),
+            currentFingerprint: (0, catalogue_cache_js_1.storeFingerprint)(cataloguePaths),
+        });
+        if (!decision.save || !catalogueKey) {
+            log(`catalogue-cache: skipping save: ${decision.reason || "no key"}`);
+        }
+        else {
+            const catalogueSaveStart = Date.now();
+            try {
+                // The same paths as the restore: @actions/cache hashes them into the
+                // entry version, so a filtered list would never be restored.
+                const id = await (0, save_policy_js_1.gatedSaveCache)("catalogue-cache", cataloguePaths, catalogueKey, log);
+                log(`catalogue-cache: ${id === -1 ? "not saved" : "saved"} key=${catalogueKey} (${decision.reason})`);
+                postCollector.record({
+                    label: "catalogue-cache", operation: "save", status: id === -1 ? "policy-skip" : "saved", hit: false,
+                    key: catalogueKey, matchedKey: "", restoreKeys: [],
+                    archiveBytes: null, inflatedBytes: null, fileCount: null,
+                    durationMs: Date.now() - catalogueSaveStart, timestamp: new Date().toISOString(),
+                });
+            }
+            catch (err) {
+                log(`catalogue-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
             }
         }
     }

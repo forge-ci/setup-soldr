@@ -74,7 +74,7 @@ import {
 } from "./lib/ensure-rust-toolchain.js";
 import { READONLY_PATHS_ENV, provisionProvidedToolchain, resolveScope } from "./lib/scope-lower.js";
 import { forgeNodeCache, forgeNodeMount } from "./lib/forge-node-cache.js";
-import { ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
+import { detectTarget, ensureSoldr, forgeNodeCacheRoot } from "./lib/ensure-soldr.js";
 import { MIRROR_ENV, resolveDownloadMirror } from "./lib/download-mirror.js";
 import { OptionalAttemptBudget } from "./lib/optional-attempt.js";
 import {
@@ -94,6 +94,8 @@ import { seedZccache } from "./lib/zccache-seed.js";
 import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
 import { cargoRegistryRestoreMs, restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
 import { defaultBranchFromEvent, diagnoseCacheMiss, githubCacheLister } from "./lib/cache-miss-diagnostic.js";
+import { catalogueCacheKeys, catalogueCachePaths, catalogueGeneration, resolveSharedToolsDir, SHARED_TOOLS_ENV, storeFingerprint } from "./lib/catalogue-cache.js";
+import { fetchToolchainFile } from "./lib/soldr-toolchain-origins.cjs";
 import { parseIsolatedSeedTargets, seedIsolatedBuildCache } from "./lib/seed-isolated-cache.js";
 import {
   decideSyslibToolCache,
@@ -680,6 +682,16 @@ export async function run(): Promise<void> {
   core.saveState("setupCacheEnabled", cacheEnabled && result.setupCache.paths.length > 0 ? "true" : "false");
   core.saveState("setupCacheExactHit", "false");
   core.saveState("setupCacheMatchedKey", "");
+  // setup-soldr#796 item 1: catalogue binaries get a layer that saves. The
+  // shared tools dir is exported now, before anything runs soldr.
+  const catalogueCacheEnabled = cacheEnabled && result.enabled && !result.persistentRoot;
+  const sharedTools = resolveSharedToolsDir(process.env, result.soldrRoot);
+  if (catalogueCacheEnabled && sharedTools.exportValue) {
+    core.exportVariable(SHARED_TOOLS_ENV, sharedTools.exportValue);
+    process.env[SHARED_TOOLS_ENV] = sharedTools.exportValue;
+  }
+  const catalogueCachePathList = catalogueCachePaths(result.soldrRoot, sharedTools.dir);
+  core.saveState("catalogueCacheEnabled", "false");
   core.saveState("targetCacheEnabled", result.targetCache.enabled ? "true" : "false");
   core.saveState("targetCacheExactHit", "false");
   core.saveState("targetCacheMatchedKey", "");
@@ -995,6 +1007,41 @@ export async function run(): Promise<void> {
       durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
     });
     if (debugMode) debugLog(`[debug] setup-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
+  })();
+
+  const catalogueRestorePromise = (async (): Promise<void> => {
+    if (!catalogueCacheEnabled) return;
+    const t0 = Date.now();
+    let generation: string | null = null;
+    try {
+      const file = await fetchToolchainFile("catalogue.v2.json", { env: process.env, fileTimeoutMs: 10_000, log: (m) => logger.log(m) });
+      generation = catalogueGeneration(file.body.toString("utf8"));
+    } catch (err) {
+      logger.log(`catalogue-cache: generation lookup failed (${err instanceof Error ? err.message : String(err)}); keying on 'unknown'`);
+    }
+    const keys = catalogueCacheKeys({
+      runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
+      runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
+      libc: detectLibc(),
+      soldrVersion: result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim() || "unknown",
+      generation,
+      targets: [detectTarget().target, ...result.toolchain.targets, ...result.dylintCache.crossTargets],
+    });
+    const restore = await restoreCacheSafe(catalogueCachePathList, keys.key, keys.restoreKeys, logger, {
+      layer: "catalogue-cache", immutable: true,
+    });
+    logger.log(`catalogue-cache: key=${keys.key} hit=${restore.hit} matched=${restore.matchedKey || "(none)"} paths=${catalogueCachePathList.join(",")}`);
+    core.saveState("catalogueCacheEnabled", "true");
+    core.saveState("catalogueCacheKey", keys.key);
+    core.saveState("catalogueCachePaths", JSON.stringify(catalogueCachePathList));
+    core.saveState("catalogueCacheExactHit", restore.hit ? "true" : "false");
+    core.saveState("catalogueCacheFingerprint", storeFingerprint(catalogueCachePathList));
+    statsCollector.record({
+      label: "catalogue-cache", operation: "restore", hit: restore.hit,
+      key: keys.key, matchedKey: restore.matchedKey, restoreKeys: keys.restoreKeys,
+      archiveBytes: null, inflatedBytes: null, fileCount: null,
+      durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
+    });
   })();
 
   const targetRestorePromise = (async (): Promise<void> => {
@@ -1562,6 +1609,7 @@ export async function run(): Promise<void> {
   // bugs.
   await Promise.all([
     setupRestorePromise,
+    catalogueRestorePromise,
     targetRestorePromise,
     buildRestorePromise,
     cargoRegistryRestorePromise,

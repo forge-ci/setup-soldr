@@ -30,6 +30,7 @@ import { channelIdentityResolver, formatSoloIdentity, planPoisonedEntryRecovery,
 import { walkSnapshot, type SnapshotDiff } from "./lib/toolchain-snapshot.js";
 import { saveCookCache, saveLayeredCookCache } from "./lib/cook-cache.js";
 import { saveMiniCache } from "./lib/soldr-mini-cache.js";
+import { catalogueSaveDecision, storeFingerprint } from "./lib/catalogue-cache.js";
 // Static import — the dynamic `await import("./lib/soldr-load-shim.js")`
 // form ncc compiled in #265 produced a side-chunk (`<id>.index.js`)
 // under `dist-post/`. Static keeps this in the main bundle (zero new
@@ -2748,6 +2749,42 @@ async function runPost(): Promise<void> {
         } catch (err) {
           log(`cook-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
         }
+      }
+    }
+  }
+
+  // setup-soldr#796 item 1: catalogue-cache save. soldr verifies every object
+  // it reads from the store, so this saves whenever soldr fetched new ones.
+  if (core.getState("catalogueCacheEnabled") === "true" && !passthrough) {
+    const catalogueKey = core.getState("catalogueCacheKey");
+    let cataloguePaths: string[] = [];
+    try {
+      cataloguePaths = JSON.parse(core.getState("catalogueCachePaths") || "[]") as string[];
+    } catch {
+      cataloguePaths = [];
+    }
+    const decision = catalogueSaveDecision({
+      exactHit: core.getState("catalogueCacheExactHit") === "true",
+      restoredFingerprint: core.getState("catalogueCacheFingerprint"),
+      currentFingerprint: storeFingerprint(cataloguePaths),
+    });
+    if (!decision.save || !catalogueKey) {
+      log(`catalogue-cache: skipping save: ${decision.reason || "no key"}`);
+    } else {
+      const catalogueSaveStart = Date.now();
+      try {
+        // The same paths as the restore: @actions/cache hashes them into the
+        // entry version, so a filtered list would never be restored.
+        const id = await gatedSaveCache("catalogue-cache", cataloguePaths, catalogueKey, log);
+        log(`catalogue-cache: ${id === -1 ? "not saved" : "saved"} key=${catalogueKey} (${decision.reason})`);
+        postCollector.record({
+          label: "catalogue-cache", operation: "save", status: id === -1 ? "policy-skip" : "saved", hit: false,
+          key: catalogueKey, matchedKey: "", restoreKeys: [],
+          archiveBytes: null, inflatedBytes: null, fileCount: null,
+          durationMs: Date.now() - catalogueSaveStart, timestamp: new Date().toISOString(),
+        });
+      } catch (err) {
+        log(`catalogue-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }

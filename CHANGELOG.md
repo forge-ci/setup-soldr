@@ -10,6 +10,14 @@
   key is absent, stored under another version (with both versions and the
   compression method), stored on a ref the run cannot read, or readable but
   still missed. Failures to list are logged and ignored.
+- Catalogue binaries now have a cache layer that saves (#796 item 1).
+  `catalogue-cache` holds soldr's content-addressed download store
+  (`cache/catalogue-v2/{assets,parts}`) and `SOLDR_SHARED_TOOLS_DIR`, which
+  setup-soldr now points at `<soldr root>/shared-tools` unless the job sets it.
+  It is keyed on soldr version, catalogue generation and the target set, with
+  prefix restore-keys, and saves only when soldr fetched new objects. soldr
+  re-hashes every object it reads, so a coarse key cannot poison a run. It is
+  off on persistent roots. Exact-digest keys wait on forge-ci/soldr#5187.
 
 - A job-level `SOLDR_CODEGEN_BACKEND` is no longer overridden by the `backend`
   input's default (#795). `action.yml` defaulted `backend` to `auto`, so the
