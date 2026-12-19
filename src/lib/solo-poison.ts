@@ -243,3 +243,29 @@ export function planSoloSave(opts: {
   }
   return { kind: "save" };
 }
+
+// RED stubs for setup-soldr#794: today's behaviour, where a dated channel is
+// compared with rustc's `release:` as a string and never matches.
+export function datedChannel(_channel: string): { kind: "nightly" | "beta"; date: string } | null {
+  return null;
+}
+export interface ChannelIdentity {
+  rustcRelease: string;
+  rustcCommitHash: string;
+}
+export type ChannelIdentityResolver = (channel: string) => Promise<ChannelIdentity | null>;
+export function toolchainIdentityMatches(
+  expected: string,
+  observed: RustcVersionInfo,
+  _commitDate: string | null,
+  _resolved: ChannelIdentity | null,
+): { match: boolean; basis: string } {
+  return { match: observed.release === expected, basis: "release" };
+}
+export function channelIdentityResolver(
+  _env: Record<string, string | undefined>,
+  _log: (msg: string) => void,
+  _fetchBytes?: (url: string) => Promise<Buffer>,
+): ChannelIdentityResolver {
+  return async () => null;
+}

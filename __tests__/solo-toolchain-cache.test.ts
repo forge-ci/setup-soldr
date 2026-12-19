@@ -396,11 +396,50 @@ test("buildSoloCacheKeys produces stable exact key with all parts", () => {
   });
   assert.equal(
     keys.exact,
-    "solo-toolchain-v3-linux-x64-glibc-rustc1.84.1-cdeadbeef-tcafebabe-soldr0.7.28",
+    "solo-toolchain-v4-linux-x64-glibc-rustc1.84.1-cdeadbeef-tcafebabe",
   );
 });
 
-test("buildSoloCacheKeys restore-key ladder drops in the documented order", () => {
+test("#794/#525 a soldr version bump does not change the solo toolchain key", () => {
+  const parts = {
+    runnerOs: "linux", runnerArch: "x64", libc: "glibc",
+    rustcRelease: "nightly-2026-11-13", componentsHash: "b6b9e404", targetsHash: "none",
+  };
+  const a = buildSoloCacheKeys({ ...parts, soldrVersion: "0.9.68+patch.afb40697c387" });
+  const b = buildSoloCacheKeys({ ...parts, soldrVersion: "0.9.69" });
+  assert.deepEqual(a, b);
+  assert.equal(a.exact, "solo-toolchain-v4-linux-x64-glibc-rustcnightly-2026-11-13-cb6b9e404-tnone");
+  for (const changed of [
+    { rustcRelease: "nightly-2026-11-14" }, { componentsHash: "00000000" }, { targetsHash: "11111111" },
+    { runnerOs: "macos" }, { runnerArch: "arm64" }, { libc: "musl" },
+  ]) {
+    assert.notEqual(buildSoloCacheKeys({ ...parts, ...changed }).exact, a.exact, JSON.stringify(changed));
+  }
+});
+
+test("#794 restore verification accepts a dated nightly by commit and rejects another commit", async () => {
+  const verbose = [
+    "rustc 1.102.0-nightly (8eb778d04 2026-11-12)",
+    "commit-hash: 8eb778d04094d3af4b26580cab327e0413eb1e02",
+    "commit-date: 2026-11-12",
+    "release: 1.102.0-nightly",
+  ].join("\n");
+  const verify = (stdout: string) => verifyRestoredToolchain({
+    expectedRelease: "nightly-2026-11-13",
+    channel: "nightly-2026-11-13",
+    rustupCommand: "rustup",
+    log: () => {},
+    runRustup: async () => ({ code: 0, stdout, stderr: "" }),
+    resolveChannel: async () => ({
+      rustcRelease: "1.102.0-nightly",
+      rustcCommitHash: "8eb778d04094d3af4b26580cab327e0413eb1e02",
+    }),
+  });
+  assert.equal((await verify(verbose)).match, true);
+  assert.equal((await verify(verbose.replace("8eb778d04094", "000000000000"))).match, false);
+});
+
+test("buildSoloCacheKeys has no fallback rungs past the exact key (#794)", () => {
   const keys = buildSoloCacheKeys({
     runnerOs: "linux",
     runnerArch: "x64",
@@ -410,12 +449,10 @@ test("buildSoloCacheKeys restore-key ladder drops in the documented order", () =
     targetsHash: "th",
     soldrVersion: "1.0.0",
   });
-  // 1) drop soldr version, 2) also drop targets, 3) also drop components
-  assert.deepEqual(keys.fallbacks, [
-    "solo-toolchain-v3-linux-x64-glibc-rustc1.84.1-cch-tth-soldr",
-    "solo-toolchain-v3-linux-x64-glibc-rustc1.84.1-cch-t-soldr",
-    "solo-toolchain-v3-linux-x64-glibc-rustc1.84.1-c-t-soldr",
-  ]);
+  // #794: v3's only live rung was "any soldr version", which is the exact key
+  // now. Its `-t-soldr` rungs never prefix-matched a real key, and a wider
+  // rung would restore other targets/components that verification rejects.
+  assert.deepEqual(keys.fallbacks, []);
 });
 
 test("buildSoloCacheKeys never drops os/arch/libc/release", () => {

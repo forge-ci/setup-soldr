@@ -279,3 +279,125 @@ test("#638 post-step save decision covers every poisoned-restore branch", () => 
   const repairedNoManifest = planSoloSave({ ...base, manifestPresent: false, restoreInvalid: true });
   assert.ok(repairedNoManifest.kind === "skip" && repairedNoManifest.fail?.includes("no replacement manifest"));
 });
+
+// ---------------------------------------------------------------------------
+// setup-soldr#794: a dated nightly pin (obs-rust/obs-studio's nightly-2026-11-13)
+// never saved, because the key's channel was compared as a string with the
+// `release:` rustc reports. Dated channels validate by commit identity.
+// ---------------------------------------------------------------------------
+
+import { channelIdentityResolver, datedChannel, toolchainIdentityMatches } from "../src/lib/solo-poison.js";
+import { toolchainMatchesKey } from "../src/lib/solo-poison.js";
+import { createHash } from "node:crypto";
+
+const OBS_NIGHTLY_KEY =
+  "solo-toolchain-v4-linux-x64-glibc-rustcnightly-2026-11-13-cb6b9e404-tnone";
+const OBS_NIGHTLY_VERBOSE = [
+  "rustc 1.102.0-nightly (8eb778d04 2026-11-12)",
+  "binary: rustc",
+  "commit-hash: 8eb778d04094d3af4b26580cab327e0413eb1e02",
+  "commit-date: 2026-11-12",
+  "host: x86_64-unknown-linux-gnu",
+  "release: 1.102.0-nightly",
+  "LLVM version: 21.1.3",
+].join("\n");
+const OBS_NIGHTLY_IDENTITY = {
+  rustcRelease: "1.102.0-nightly",
+  rustcCommitHash: "8eb778d04094d3af4b26580cab327e0413eb1e02",
+};
+
+function probeOf(stdout: string) {
+  return async () => ({ code: 0, stdout, stderr: "" });
+}
+
+test("#794 a dated nightly key validates by commit against the nightly map", async () => {
+  const logs: string[] = [];
+  const observed = await toolchainMatchesKey({
+    key: OBS_NIGHTLY_KEY,
+    probe: probeOf(OBS_NIGHTLY_VERBOSE),
+    log: (m) => logs.push(m),
+    resolveChannel: async () => OBS_NIGHTLY_IDENTITY,
+  });
+  assert.equal(observed?.commitHash, OBS_NIGHTLY_IDENTITY.rustcCommitHash, logs.join("\n"));
+  assert.match(logs.join("\n"), /pre-save verify .*match=true/);
+});
+
+test("#794 a dated nightly key with no map row validates by commit date", async () => {
+  const observed = await toolchainMatchesKey({
+    key: OBS_NIGHTLY_KEY,
+    probe: probeOf(OBS_NIGHTLY_VERBOSE),
+    log: () => undefined,
+    resolveChannel: async () => null,
+  });
+  assert.ok(observed, "release 1.102.0-nightly committed 2026-11-12 is nightly-2026-11-13");
+  // No resolver at all (older callers) behaves the same.
+  assert.ok(await toolchainMatchesKey({ key: OBS_NIGHTLY_KEY, probe: probeOf(OBS_NIGHTLY_VERBOSE), log: () => undefined }));
+});
+
+test("#794 a mismatched commit or date is still refused", async () => {
+  const otherCommit = await toolchainMatchesKey({
+    key: OBS_NIGHTLY_KEY,
+    probe: probeOf(OBS_NIGHTLY_VERBOSE.replace(/commit-hash: \S+/, "commit-hash: 0123456789abcdef0123456789abcdef01234567")),
+    log: () => undefined,
+    resolveChannel: async () => OBS_NIGHTLY_IDENTITY,
+  });
+  assert.equal(otherCommit, null);
+  // NIGHTLY_VERBOSE is a 2026-10-01 nightly: six weeks before the key's date.
+  assert.equal(await toolchainMatchesKey({ key: OBS_NIGHTLY_KEY, probe: probeOf(NIGHTLY_VERBOSE), log: () => undefined }), null);
+  // A commit after the channel date cannot be that nightly.
+  assert.equal(await toolchainMatchesKey({
+    key: OBS_NIGHTLY_KEY,
+    probe: probeOf(OBS_NIGHTLY_VERBOSE.replace("commit-date: 2026-11-12", "commit-date: 2026-11-14")),
+    log: () => undefined,
+  }), null);
+  // A stable rustc is never a nightly, whatever its date.
+  assert.equal(await toolchainMatchesKey({
+    key: OBS_NIGHTLY_KEY,
+    probe: probeOf(OBS_NIGHTLY_VERBOSE.replace(/release: \S+/, "release: 1.101.0")),
+    log: () => undefined,
+  }), null);
+});
+
+test("#794 stable pins still compare the release string", async () => {
+  assert.ok(await toolchainMatchesKey({ key: "solo-toolchain-v4-linux-x64-glibc-rustc1.95.0-cnone-tnone", probe: probeOf(STABLE_VERBOSE), log: () => undefined }));
+  assert.equal(await toolchainMatchesKey({ key: "solo-toolchain-v4-linux-x64-glibc-rustc1.95.1-cnone-tnone", probe: probeOf(STABLE_VERBOSE), log: () => undefined }), null);
+  assert.deepEqual(datedChannel("1.95.0"), null);
+  assert.deepEqual(datedChannel("nightly-2026-11-13"), { kind: "nightly", date: "2026-11-13" });
+  assert.deepEqual(datedChannel("beta-2026-11-01"), { kind: "beta", date: "2026-11-01" });
+  assert.equal(toolchainIdentityMatches("1.95.0", { release: "1.95.0", commitHash: null }, null, null).match, true);
+});
+
+test("#794 releaseFromSoloKey reads v4 keys (no soldr tail) and repaired keys", () => {
+  assert.equal(releaseFromSoloKey(OBS_NIGHTLY_KEY), "nightly-2026-11-13");
+  assert.equal(releaseFromSoloKey(`${OBS_NIGHTLY_KEY}-repaired`), "nightly-2026-11-13");
+  assert.equal(releaseFromSoloKey("solo-toolchain-v4-linux-x64-glibc-rustc1.98.1-c1234abcd-tnone"), "1.98.1");
+});
+
+test("#794 the resolver reads the soldr-toolchain nightly map once per channel", async () => {
+  const map = Buffer.from(JSON.stringify({
+    schema_version: 1,
+    nightlies: {
+      "nightly-2026-11-13": {
+        rust_version: "1.102",
+        rustc_release: OBS_NIGHTLY_IDENTITY.rustcRelease,
+        rustc_commit_hash: OBS_NIGHTLY_IDENTITY.rustcCommitHash,
+      },
+    },
+    versions: {},
+  }));
+  const catalogue = Buffer.from(JSON.stringify({ entries: [{
+    owner: "zackees", repo: "soldr-toolchain", tag: "assets", asset: "rust-nightly-versions.v1.json",
+    url: "https://example.test/map.json", sha256: createHash("sha256").update(map).digest("hex"),
+  }] }));
+  let fetches = 0;
+  const resolve = channelIdentityResolver(
+    { SOLDR_TOOLCHAIN_CATALOGUE_URL: "https://example.test/catalogue.v1.json" },
+    () => undefined,
+    async (url) => { fetches += 1; return url.includes("catalogue") ? catalogue : map; },
+  );
+  assert.deepEqual(await resolve("nightly-2026-11-13"), OBS_NIGHTLY_IDENTITY);
+  assert.deepEqual(await resolve("nightly-2026-11-13"), OBS_NIGHTLY_IDENTITY);
+  assert.equal(fetches, 2, "catalogue + map, once");
+  assert.equal(await resolve("nightly-2026-01-01"), null, "no row → commit-date fallback");
+  assert.equal(await resolve("1.95.0"), null, "exact releases need no map");
+});
