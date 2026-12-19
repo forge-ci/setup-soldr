@@ -571,8 +571,13 @@ export interface CompileCacheVerifyInput {
   mode: VerifyCompileCacheMode;
   /** Action installed the real soldr (enable:true), not the passthrough stub. */
   enabled: boolean;
-  /** build-cache layer is on (compile caching is expected this run). */
+  /** build-cache Actions transport is on (compile caching is expected this run). */
   buildCacheEnabled: boolean;
+  /**
+   * A fleet or S3 build-cache tier holds the store even with the Actions
+   * transport off (setup-soldr#797), so compile caching is expected too.
+   */
+  remoteTiers?: boolean;
   /** `soldr cache report` status: ok / missing / unsupported / error. */
   reportStatus: string;
   hits: number | null;
@@ -609,7 +614,7 @@ export function parseVerifyCompileCacheMode(value: string): VerifyCompileCacheMo
 /**
  * Verify the compile cache observed cacheable work. Pure: all I/O is hoisted
  * into the `input` snapshot so this is unit-testable. Returns `skipped` for
- * every legitimate bypass (mode off, passthrough stub, build-cache disabled,
+ * every legitimate bypass (mode off, passthrough stub, no build-cache tier,
  * unreadable report, or null counters) so the guard never fails a job that
  * wasn't supposed to compile.
  */
@@ -624,7 +629,7 @@ export function verifyCompileCacheActivity(
       message: "verify-compile-cache: skipped (enable:false passthrough — no soldr to measure).",
     };
   }
-  if (!input.buildCacheEnabled) {
+  if (!input.buildCacheEnabled && !input.remoteTiers) {
     return {
       status: "skipped",
       fail: false,

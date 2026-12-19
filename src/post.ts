@@ -3224,6 +3224,8 @@ async function runPost(): Promise<void> {
       mode: parseVerifyCompileCacheMode(rawInputs.verifyCompileCache),
       enabled: !passthrough,
       buildCacheEnabled: restoreState.buildCacheEnabled,
+      // setup-soldr#799: judge whichever compile-cache tier is active.
+      remoteTiers: core.getState("buildCacheRemoteTiers") === "true",
       reportStatus: finalSummary.compile_cache_report.status,
       hits: jobHits,
       misses: jobMisses,
