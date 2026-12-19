@@ -394,7 +394,10 @@ jobs:
   ci-summary:
     name: CI summary
     needs: [cancel-superseded, ci-mode, js-static, python-static, js-build, contract-tests, release-readiness, wheel-fallback-smoke, obs-public-install-smoke, pool-status]
-    if: ${{ always() && github.event.action != 'closed' }}
+    # !cancelled(), not always(): a cancelled run (superseded push, merged PR)
+    # has nobody to report to, and its summary would still queue for a Dell
+    # runner and pin the PR's concurrency group (gh-runner#1674).
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
