@@ -52237,6 +52237,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.renderInsights = renderInsights;
 exports.collectArchivedSessionStats = collectArchivedSessionStats;
+exports.sessionStatsFromCompileJournal = sessionStatsFromCompileJournal;
 exports.aggregateSessions = aggregateSessions;
 exports.renderMultiSessionRollup = renderMultiSessionRollup;
 exports.cookFlagsRequestRelease = cookFlagsRequestRelease;
@@ -52432,7 +52433,7 @@ function strField(stats, key) {
  * entries are silently skipped so one corrupt file doesn't poison the
  * whole roll-up. Non-object payloads are also skipped.
  */
-function collectArchivedSessionStats(archiveDir, accept = () => true) {
+function collectArchivedSessionStats(archiveDir, accept = () => true, journalFallback = false) {
     if (!archiveDir)
         return [];
     let entries;
@@ -52450,15 +52451,24 @@ function collectArchivedSessionStats(archiveDir, accept = () => true) {
         if (!ent.isDirectory())
             continue;
         const statsPath = path.join(archiveDir, ent.name, "last-session-stats.json");
-        if (!accept(statsPath))
-            continue;
         let raw;
         try {
             raw = fs.readFileSync(statsPath, "utf8");
         }
         catch {
+            // setup-soldr#816: soldr files a build's history without
+            // `last-session-stats.json` when BuildSessionEnd returns no compile
+            // stats; its build-scoped compile journal tail is then the only record.
+            const journalPath = path.join(archiveDir, ent.name, "compile_journal.jsonl");
+            const fromJournal = journalFallback && accept(journalPath)
+                ? sessionStatsFromCompileJournal(journalPath, ent.name)
+                : null;
+            if (fromJournal)
+                out.push(fromJournal);
             continue;
         }
+        if (!accept(statsPath))
+            continue;
         let parsed;
         try {
             parsed = JSON.parse(raw);
@@ -52478,6 +52488,47 @@ function collectArchivedSessionStats(archiveDir, accept = () => true) {
         out.push(stats);
     }
     return out;
+}
+/**
+ * Session stats derived from a zccache `compile_journal.jsonl` (one JSON
+ * record per compiler invocation). `miss` and `link_miss` are the outcomes
+ * that write a new cache entry, as zccache's own audit counts them; `hit`
+ * and `link_hit` are hits. Malformed lines are skipped. Returns null when
+ * the journal is missing or holds no records.
+ */
+function sessionStatsFromCompileJournal(journalPath, sessionId) {
+    let raw;
+    try {
+        raw = fs.readFileSync(journalPath, "utf8");
+    }
+    catch {
+        return null;
+    }
+    let records = 0;
+    let hits = 0;
+    let misses = 0;
+    for (const line of raw.split(/\r?\n/)) {
+        if (line.trim() === "")
+            continue;
+        let record;
+        try {
+            record = JSON.parse(line);
+        }
+        catch {
+            continue;
+        }
+        if (!record || typeof record !== "object" || Array.isArray(record))
+            continue;
+        records += 1;
+        const outcome = record["outcome"];
+        if (outcome === "miss" || outcome === "link_miss")
+            misses += 1;
+        else if (outcome === "hit" || outcome === "link_hit")
+            hits += 1;
+    }
+    if (records === 0)
+        return null;
+    return { status: "ok", session_id: sessionId, hits, misses, compilations: records, source: "compile_journal" };
 }
 /**
  * Roll a list of per-session `last-session-stats.json` payloads up into
@@ -68335,7 +68386,9 @@ function computeJobNewCompiles(buildCachePath, sinceMs) {
  * `<build-cache>/history/<id>/last-session-stats.json` after `sinceMs` (the
  * moment main finished restoring the build cache). History restored from the
  * cache keeps its old mtimes and is excluded. Without a baseline nothing is
- * returned, so restored history is never counted as new work.
+ * returned, so restored history is never counted as new work. A session
+ * filed without stats (soldr 0.9.69: "BuildSessionEnd returned no compile
+ * stats") is counted from its `compile_journal.jsonl` (setup-soldr#816).
  */
 function collectFreshHistorySessionStats(buildCachePath, sinceMs) {
     if (sinceMs === undefined || !Number.isFinite(sinceMs))
@@ -68348,7 +68401,7 @@ function collectFreshHistorySessionStats(buildCachePath, sinceMs) {
         catch {
             return false;
         }
-    });
+    }, true);
 }
 /**
  * Resolve a per-session zccache log file (e.g. `last-session-stats.json` or
