@@ -6,6 +6,11 @@
   fleet or S3 tier (#799). With `build-cache: false` plus `s3-bucket` or the
   fleet tier, the check used to report `skipped`, so `warn` and `error` never
   fired for the setup #797 recommends.
+- The build-cache save gate counts every new compile again with soldr 0.9.69
+  (#816). When `BuildSessionEnd` returns no compile stats, soldr files the
+  build's history with only its `compile_journal.jsonl`, so a 1,163-miss
+  `cargo nextest` run was counted as 0 and the S3 tier never saved. Fresh
+  history sessions without stats are now counted from their journal.
 - `dylint: true` works again with the default soldr 0.9.69 (#812). soldr 0.9.68
   and later materialize cargo-dylint and dylint-link 6.6.0, but the
   `cargo-dylint-version`/`dylint-link-version` defaults were still `6.2.0`, so
