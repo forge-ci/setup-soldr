@@ -52665,7 +52665,7 @@ function parseVerifyCompileCacheMode(value) {
 /**
  * Verify the compile cache observed cacheable work. Pure: all I/O is hoisted
  * into the `input` snapshot so this is unit-testable. Returns `skipped` for
- * every legitimate bypass (mode off, passthrough stub, build-cache disabled,
+ * every legitimate bypass (mode off, passthrough stub, no build-cache tier,
  * unreadable report, or null counters) so the guard never fails a job that
  * wasn't supposed to compile.
  */
@@ -52679,7 +52679,7 @@ function verifyCompileCacheActivity(input) {
             message: "verify-compile-cache: skipped (enable:false passthrough — no soldr to measure).",
         };
     }
-    if (!input.buildCacheEnabled) {
+    if (!input.buildCacheEnabled && !input.remoteTiers) {
         return {
             status: "skipped",
             fail: false,
@@ -70587,6 +70587,8 @@ async function runPost() {
             mode: (0, compile_cache_stats_js_1.parseVerifyCompileCacheMode)(rawInputs.verifyCompileCache),
             enabled: !passthrough,
             buildCacheEnabled: restoreState.buildCacheEnabled,
+            // setup-soldr#799: judge whichever compile-cache tier is active.
+            remoteTiers: core.getState("buildCacheRemoteTiers") === "true",
             reportStatus: finalSummary.compile_cache_report.status,
             hits: jobHits,
             misses: jobMisses,

@@ -863,7 +863,8 @@ inputs:
       (default, no check), "warn" (emit a GitHub Actions warning with the
       likely bypass cause), "error"/"true" (fail the post step). Legitimate
       bypasses are always skipped, never failed: enable:false passthrough,
-      build-cache:false, an unreadable compile-cache report, or unavailable
+      build-cache:false with no fleet or S3 tier configured, an unreadable
+      compile-cache report, or unavailable
       hit/miss counters. The diagnostic names RUSTC_WRAPPER, SOLDR_CACHE_DIR,
       ZCCACHE_CACHE_DIR, the shims dir, and the session stats path so the
       bypass is actionable. Sets the compile-cache-verification output to

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `verify-compile-cache` now checks jobs whose only build-cache tiers are the
+  fleet or S3 tier (#799). With `build-cache: false` plus `s3-bucket` or the
+  fleet tier, the check used to report `skipped`, so `warn` and `error` never
+  fired for the setup #797 recommends.
 - `dylint: true` works again with the default soldr 0.9.69 (#812). soldr 0.9.68
   and later materialize cargo-dylint and dylint-link 6.6.0, but the
   `cargo-dylint-version`/`dylint-link-version` defaults were still `6.2.0`, so
