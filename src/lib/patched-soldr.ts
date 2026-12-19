@@ -37,21 +37,10 @@ export interface PatchedSoldr {
   assets: Readonly<Record<string, PatchedAsset>>;
 }
 
-export const PATCHED_SOLDR: PatchedSoldr | null = {
-  base: "0.9.67",
-  version: "0.9.68+patch.afb40697c387",
-  repo: "forge-ci/soldr",
-  tag: "v0.9.68+patch.afb40697c387",
-  assets: {
-    "aarch64-apple-darwin": { name: "soldr-v0.9.68-patch.afb40697c387-aarch64-apple-darwin.tar.zst", sha256: "d9e8b3e7cab20d02fe604f2adda1e114f3b86459783d688c46a49ebcdb121810" },
-    "aarch64-pc-windows-msvc": { name: "soldr-v0.9.68-patch.afb40697c387-aarch64-pc-windows-msvc.tar.zst", sha256: "64fdaefbd774fcfcc30cd47216d73ab5de0868cde2041bf8fcc6df4a4a20dfd9" },
-    "aarch64-unknown-linux-gnu": { name: "soldr-v0.9.68-patch.afb40697c387-aarch64-unknown-linux-gnu.tar.zst", sha256: "17cb08fc3a35ee5b09e4031a6474520d6460b013c5c2d26394455f461ea6560b" },
-    "x86_64-apple-darwin": { name: "soldr-v0.9.68-patch.afb40697c387-x86_64-apple-darwin.tar.zst", sha256: "2ef5f5b452c604bf32f9a8e8261449becf10d74230a97e7bb6f3b045b114914f" },
-    "x86_64-pc-windows-msvc": { name: "soldr-v0.9.68-patch.afb40697c387-x86_64-pc-windows-msvc.tar.zst", sha256: "d6cd60ded9941a7b3527f4d97aa014fa44599a33e5c3592f967ae642f9e71dbd" },
-    "x86_64-unknown-linux-gnu": { name: "soldr-v0.9.68-patch.afb40697c387-x86_64-unknown-linux-gnu.tar.zst", sha256: "f41603c863e8d7aaed2f7b52bb98db0ccd1088b68034d9c55ed24a43d41cf667" },
-    "x86_64-unknown-linux-musl": { name: "soldr-v0.9.68-patch.afb40697c387-x86_64-unknown-linux-musl.tar.zst", sha256: "24ba3f6c69b8eaea626144d5b40a234404e2a8d725415f765252c98852afeeb7" },
-  },
-};
+// Retired with the move to soldr 0.9.69, which contains afb40697 (the
+// admission stall / Barrier deadlock fixes the last pin carried). The
+// machinery stays for the next fix that cannot wait for a release.
+export const PATCHED_SOLDR: PatchedSoldr | null = null;
 
 function archiveExt(name: string): SoldrOverride["archiveExt"] | null {
   if (name.endsWith(".tar.zst")) return "tar.zst";
