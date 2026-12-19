@@ -180,3 +180,34 @@ test("#475 soldr mini-cache rejects a structurally non-empty payload with an unu
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+// setup-soldr#796 item 2: the built-in patched soldr (and any operator
+// SETUP_SOLDR_SOLDR_URL) installs exact sha256-pinned bytes, so it is at least
+// as cacheable as a release. It used to skip the mini-cache, and every hosted
+// job downloaded the archive again (install=2.7s).
+test("#796: a downloaded sha256-pinned override is eligible, keyed by its digest", () => {
+  const sha256 = "f41603c863e8d7aaed2f7b52bb98db0ccd1088b68034d9c55ed24a43d41cf667";
+  const eligibility = isEligibleForMiniCache({
+    hasRef: false,
+    enable: true,
+    resolvedVersion: "0.9.68+patch.afb40697c387",
+    override: { sha256, localPath: null },
+  });
+  assert.deepEqual(eligibility, { eligible: true, reason: "eligible" });
+  const parts = { runnerOs: "linux", runnerArch: "x64", libc: "glibc", soldrVersion: "0.9.68+patch.afb40697c387" };
+  const pinned = buildMiniCacheKey({ ...parts, sha256 });
+  assert.ok(pinned.endsWith(`-sha${sha256}`), pinned);
+  assert.notEqual(pinned, buildMiniCacheKey(parts), "an override never shares a release's key");
+  assert.notEqual(pinned, buildMiniCacheKey({ ...parts, sha256: "0".repeat(64) }), "other bytes, other key");
+});
+
+test("#796: a local-file override stays off the mini-cache (it is already on the runner)", () => {
+  const eligibility = isEligibleForMiniCache({
+    hasRef: false,
+    enable: true,
+    resolvedVersion: "0.9.68",
+    override: { sha256: "a".repeat(64), localPath: "/opt/forge/soldr.tar.zst" },
+  });
+  assert.equal(eligibility.eligible, false);
+  assert.match(eligibility.reason, /local file/);
+});

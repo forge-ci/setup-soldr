@@ -323,3 +323,17 @@ test("Forge registry seed reuses the extracted tree and restores writable copies
   await restore(path.join(root, "hosted"), { SOLDR_EXTRACT_CACHE_DIR: "off" });
   assert.equal(extracts, 2);
 });
+
+// setup-soldr#796 item 3: the reported restore time ran from the start of the
+// download to the end of extraction, so it included whatever ran between them
+// (the parallel rustup install: obs-studio job 155542375425 logged 13.4s for a
+// lookup that took 0.2s). Only the download and the extraction count.
+test("#796: cargo-registry restore time counts the download and the extraction, not the wait between", async () => {
+  const { cargoRegistryRestoreMs } = await import("../src/lib/cargo-registry-archive.js");
+  assert.equal(
+    cargoRegistryRestoreMs({ startedMs: 1_000, downloadMs: 200 }, { extractStartedMs: 14_000, nowMs: 14_050 }),
+    250,
+  );
+  // A miss has no extraction phase of its own.
+  assert.equal(cargoRegistryRestoreMs({ startedMs: 1_000, downloadMs: 200 }, null), 200);
+});
