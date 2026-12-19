@@ -68739,7 +68739,10 @@ async function runPost() {
     const buildOutputGate = (0, failed_job_save_js_1.readBuildOutputSaveGate)(process.env);
     const buildSaveStart = Date.now();
     const buildCacheRestored = buildCacheMatched.trim().length > 0;
-    const buildDeltaMisses = restoreState.buildCacheEnabled
+    // setup-soldr#797: the fleet and S3 tiers publish the store even when the
+    // Actions transport (`build-cache`) is off.
+    const buildRemoteTiers = core.getState("buildCacheRemoteTiers") === "true";
+    const buildDeltaMisses = restoreState.buildCacheEnabled || buildRemoteTiers
         ? computeJobNewCompiles(result.buildCache.path, readBuildCacheBaselineMs())
         : null;
     const buildMinCompiles = (0, compile_cache_stats_js_1.parseMinCompiles)(rawInputs.buildCacheSaveMinCompiles);
@@ -68866,7 +68869,7 @@ async function runPost() {
     // (the same `buildOutputGate` the other tiers use). A failed publish is a
     // logged warning: a cache must not be able to fail a job.
     const fleetStateRaw = core.getState("fleetCache");
-    if (fleetStateRaw && restoreState.buildCacheEnabled) {
+    if (fleetStateRaw && (restoreState.buildCacheEnabled || buildRemoteTiers)) {
         try {
             const config = (0, fleet_cache_js_1.configFromEnv)(process.env);
             const session = config ? (0, fleet_restore_hook_js_1.attachFromState)(config, fleetStateRaw) : null;
@@ -68981,7 +68984,7 @@ async function runPost() {
     // the runner-local L2 dir; only merge_group runs sweep the bucket.
     const s3 = (0, s3_cache_js_1.configFromEnv)(process.env);
     const s3StateRaw = core.getState("s3BuildState");
-    if (s3 && s3StateRaw && restoreState.buildCacheEnabled) {
+    if (s3 && s3StateRaw && (restoreState.buildCacheEnabled || buildRemoteTiers)) {
         for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
             core.setSecret(secret);
         const s3Gate = (0, s3_cache_js_1.allowS3Save)(process.env);
@@ -68991,7 +68994,7 @@ async function runPost() {
                 log(`s3-cache: build save skipped: ${s3Gate.reason}`);
             }
             else if (!buildOutputGate.save || buildSaveGate.skip || buildSave.status === "oversize-skip") {
-                log(`s3-cache: build save skipped: ${buildSave.skip_reason ?? buildSave.status}`);
+                log(`s3-cache: build save skipped: ${!buildOutputGate.save ? buildOutputGate.reason : buildSaveGate.skip ? buildSaveGate.reason : (buildSave.skip_reason ?? buildSave.status)}`);
             }
             else {
                 let archivePath = s3State.exact ? "" : (buildSave.archive_path ?? "");

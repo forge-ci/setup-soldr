@@ -1841,6 +1841,7 @@ export async function resolveSetup(
   }
   const buildCache: BuildCachePlan = {
     enabled: buildCacheEnabled,
+    storeEligible: cacheUmbrellaEnabled && lockfileAvailable,
     key: buildCacheKey,
     restoreKeyParent: buildCacheParentKey,
     // setup-soldr#237: job-scoped fallback only — newest entry for THIS job at

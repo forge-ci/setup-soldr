@@ -151,6 +151,7 @@ import {
 import { dumpDiagnostics, loggingEnabled } from "./lib/diagnostics.js";
 import { configFromEnv as fleetConfigFromEnv, deriveIdentity as fleetIdentity, fleetRestoreSummary } from "./lib/fleet-cache.js";
 import { isFleetHit, runFleetRestore } from "./lib/fleet-restore-hook.js";
+import { planBuildCacheTiers } from "./lib/build-cache-tiers.js";
 import {
   isSnapshotHit,
   planPostSnapshotLegacyLayers,
@@ -1021,8 +1022,43 @@ export async function run(): Promise<void> {
     if (debugMode) debugLog(`[debug] target-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
   })();
 
+  // setup-soldr#797: `build-cache` gates only the Actions transport. The fleet
+  // and S3 tiers exist for the runs the Actions cache cannot serve (merge
+  // queues, the 10 GB repository budget), so they run whenever configured.
+  // #691: a cold root seeds through the normal restore order, S3 first when
+  // configured; allowS3Save refuses the upload on a root.
+  const s3Configured = Boolean(s3ConfigFromEnv(process.env));
+  const fleetConfig = fleetConfigFromEnv(process.env);
+  // The identity must carry the toolchain: `restoreKeyToolchain` is the
+  // toolchain+job prefix the actions/cache key already uses, and without it the
+  // identity would collapse to os/arch, which is the same on both sides of a
+  // rustc bump — a store that then hands a build artifacts from another
+  // compiler. There is no safe fallback, so the tier stays off instead.
+  const fleetToolchain = result.buildCache.restoreKeyToolchain.trim();
+  const buildTiers = planBuildCacheTiers({
+    storeEligible: result.buildCache.storeEligible ?? buildCacheEnabled,
+    actions: buildCacheEnabled,
+    fleetConfigured: Boolean(fleetConfig),
+    s3Configured,
+    fleetToolchain,
+    persistentRoot: result.persistentRoot ?? "",
+    seedLayer: Boolean(buildSeedLayer),
+  });
+  for (const line of buildTiers.skipped) logger.log(line);
+  // s3-bucket set but its credentials absent: say so even when the Actions
+  // transport is off, so a configured tier is never silently inert.
+  const s3Off = s3Configured || result.persistentRoot || !(result.buildCache.storeEligible ?? buildCacheEnabled)
+    ? null : s3OffNotice(process.env);
+  if (s3Off?.level === "warning") core.warning(s3Off.message);
+  else if (s3Off) logger.log(s3Off.message);
+  if (buildTiers.store && !buildTiers.actions) {
+    logger.log(`build-cache: actions/cache transport off (build-cache=false); remote tiers: ${[
+      buildTiers.fleet ? "fleet" : "", buildTiers.s3 ? "s3" : "",
+    ].filter(Boolean).join(", ")}`);
+  }
+  core.saveState("buildCacheRemoteTiers", buildTiers.fleet || buildTiers.s3 ? "true" : "false");
   const buildRestorePromise = (async (): Promise<void> => {
-    if (!buildCacheEnabled) return;
+    if (!buildTiers.store) return;
     const buildCachePath = result.buildCache.path;
     const archivePath = result.buildCache.archivePath ?? `${buildCachePath}.tar.zst`;
     const restoreKeys: string[] = [];
@@ -1040,7 +1076,9 @@ export async function run(): Promise<void> {
     let selectedKey = "";
     let localAncestorKey = false;
     let selectionTelemetry: AncestorTelemetry | null = null;
-    if (autoKeyEnabled(inputs.key, inputs.autoKey) && !result.persistentRoot) {
+    // The ancestor planner reads the Actions cache index; it has nothing to
+    // choose from when the Actions transport is off.
+    if (buildTiers.actions && autoKeyEnabled(inputs.key, inputs.autoKey) && !result.persistentRoot) {
       try {
         const fine = shortJsonHash({
           legacyKey, mode: result.buildCache.mode,
@@ -1091,37 +1129,22 @@ export async function run(): Promise<void> {
     // set). An S3 or L2-seed hit writes archivePath directly and skips the
     // actions/cache lookup; a miss falls through to it unchanged.
     let restore: { hit: boolean; matchedKey: string } = { hit: false, matchedKey: "" };
-    // #691: a cold root seeds through the normal restore order, S3 first when
-    // configured; allowS3Save refuses the upload on a root.
-    const s3 = result.persistentRoot && !buildSeedLayer ? null : s3ConfigFromEnv(process.env);
+    const s3 = buildTiers.s3 ? s3ConfigFromEnv(process.env) : null;
     if (s3 && buildSeedLayer) logger.log(`build-cache: seeding cold persistent root from the S3 tier first (#691)`);
-    const s3Off = s3 || result.persistentRoot ? null : s3OffNotice(process.env);
-    if (s3Off?.level === "warning") core.warning(s3Off.message);
-    else if (s3Off) logger.log(s3Off.message);
     // Fleet tier (forge-ci/cache): a store a merge_group run may publish to.
     // It runs before the S3 and Actions tiers and, on a hit, hands the build a
     // cache dir it can use immediately -- there is no archive to decompress
     // afterwards, which is what the `fleet:` marker tells the checks below.
-    const fleetConfig = fleetConfigFromEnv(process.env);
-    // The identity must carry the toolchain: `restoreKeyToolchain` is the
-    // toolchain+job prefix the actions/cache key already uses, and without it the
-    // identity would collapse to os/arch, which is the same on both sides of a
-    // rustc bump — a store that then hands a build artifacts from another
-    // compiler. There is no safe fallback, so the tier stays off instead.
-    const fleetToolchain = result.buildCache.restoreKeyToolchain.trim();
     const snapshotLegacyPlan = planPostSnapshotLegacyLayers(Boolean(snapshotRestore?.hit), {
-      fleetCache: Boolean(fleetConfig && fleetToolchain),
+      fleetCache: buildTiers.fleet,
       s3Cache: Boolean(s3),
-      actionsBuildCache: true,
+      actionsBuildCache: buildTiers.actions,
     });
     if (snapshotLegacyPlan.shortCircuited && snapshotRestore?.matchedKey) {
       restore = { hit: true, matchedKey: snapshotRestore.matchedKey };
       logger.log(
         `build-cache: short-circuited legacy restore tiers via snapshot-remote hit (${snapshotRestore.matchedKey})`,
       );
-    }
-    if (fleetConfig && !fleetToolchain && !snapshotLegacyPlan.shortCircuited) {
-      logger.log("fleet-cache: skipped — no build-cache toolchain prefix to key an identity on");
     }
     if (snapshotLegacyPlan.runFleetBuildCache && fleetConfig && fleetToolchain) {
       const fleet = await runFleetRestore({
@@ -1178,7 +1201,7 @@ export async function run(): Promise<void> {
     // gh-runner#75: a cold root reads the entry a hosted run saved. The
     // Actions cache keys an entry's version on the literal path, so ask for
     // the hosted path and move the archive from where it extracts here.
-    const seedPaths = buildSeedLayer && result.persistentRoot
+    const seedPaths = buildTiers.actions && buildSeedLayer && result.persistentRoot
       ? hostedSeedPaths({
         archivePath,
         persistentRoot: result.persistentRoot,

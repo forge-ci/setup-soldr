@@ -220,6 +220,13 @@ export interface SetupCachePlan {
 export interface BuildCachePlan {
   archivePath?: string;
   enabled: boolean;
+  /**
+   * setup-soldr#797: the store itself may be cached (the `cache` umbrella is on
+   * and a Cargo.lock exists for the yank audit), whatever the `build-cache`
+   * input says. `enabled` is the Actions transport only; the fleet and S3
+   * tiers run on `storeEligible`. Absent (older saved state) means `enabled`.
+   */
+  storeEligible?: boolean;
   key: string;
   restoreKeyParent: string;
   restoreKeyToolchain: string;
