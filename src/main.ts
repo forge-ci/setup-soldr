@@ -94,7 +94,11 @@ import { seedZccache } from "./lib/zccache-seed.js";
 import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
 import { cargoRegistryRestoreMs, restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
 import { defaultBranchFromEvent, diagnoseCacheMiss, githubCacheLister } from "./lib/cache-miss-diagnostic.js";
-import { catalogueCacheKeys, catalogueCachePaths, catalogueGeneration, resolveSharedToolsDir, SHARED_TOOLS_ENV, storeFingerprint } from "./lib/catalogue-cache.js";
+import {
+  catalogueBundleKey, catalogueBundlePaths, catalogueEntryDigests, catalogueExecutionContext,
+  catalogueGeneration, catalogueJobIdentity, cataloguePlanFile, cataloguePlanKeys,
+  catalogueValidDigestsFile, parseCataloguePlan, resolveSharedToolsDir, SHARED_TOOLS_ENV, type CatalogueKeyParts,
+} from "./lib/catalogue-cache.js";
 import { fetchToolchainFile } from "./lib/soldr-toolchain-origins.cjs";
 import { parseIsolatedSeedTargets, seedIsolatedBuildCache } from "./lib/seed-isolated-cache.js";
 import {
@@ -690,7 +694,6 @@ export async function run(): Promise<void> {
     core.exportVariable(SHARED_TOOLS_ENV, sharedTools.exportValue);
     process.env[SHARED_TOOLS_ENV] = sharedTools.exportValue;
   }
-  const catalogueCachePathList = catalogueCachePaths(result.soldrRoot, sharedTools.dir);
   core.saveState("catalogueCacheEnabled", "false");
   core.saveState("targetCacheEnabled", result.targetCache.enabled ? "true" : "false");
   core.saveState("targetCacheExactHit", "false");
@@ -1013,32 +1016,63 @@ export async function run(): Promise<void> {
     if (!catalogueCacheEnabled) return;
     const t0 = Date.now();
     let generation: string | null = null;
+    let validDigests: string[] = [];
     try {
       const file = await fetchToolchainFile("catalogue.v2.json", { env: process.env, fileTimeoutMs: 10_000, log: (m) => logger.log(m) });
-      generation = catalogueGeneration(file.body.toString("utf8"));
+      const body = file.body.toString("utf8");
+      generation = catalogueGeneration(body);
+      validDigests = catalogueEntryDigests(body);
     } catch (err) {
       logger.log(`catalogue-cache: generation lookup failed (${err instanceof Error ? err.message : String(err)}); keying on 'unknown'`);
     }
-    const keys = catalogueCacheKeys({
+    // #819: the bundle is keyed on the digests this job fetched last time,
+    // which its plan names; host and container layouts never share a key.
+    const keyParts: CatalogueKeyParts = {
       runnerOs: ctx.runnerOs.toLowerCase() || process.platform,
       runnerArch: ctx.runnerArch.toLowerCase() || process.arch,
       libc: detectLibc(),
+      context: catalogueExecutionContext({ soldrRoot: result.soldrRoot, dockerenv: fs.existsSync("/.dockerenv") }),
       soldrVersion: result.soldrVersionResolved.trim() || result.soldrVersionRequested.trim() || "unknown",
       generation,
-      targets: [detectTarget().target, ...result.toolchain.targets, ...result.dylintCache.crossTargets],
-    });
-    const restore = await restoreCacheSafe(catalogueCachePathList, keys.key, keys.restoreKeys, logger, {
+      job: catalogueJobIdentity(process.env, [detectTarget().target, ...result.toolchain.targets, ...result.dylintCache.crossTargets]),
+    };
+    const planFile = cataloguePlanFile(result.soldrRoot);
+    const validFile = catalogueValidDigestsFile(result.soldrRoot);
+    try {
+      fs.mkdirSync(path.dirname(validFile), { recursive: true });
+      fs.writeFileSync(validFile, JSON.stringify(validDigests));
+    } catch {
+      // Post then keeps every stored digest.
+    }
+    const planLookup = cataloguePlanKeys(keyParts, null);
+    const planRestore = await restoreCacheSafe([planFile], planLookup.key, planLookup.restoreKeys, logger, {
       layer: "catalogue-cache", immutable: true,
     });
-    logger.log(`catalogue-cache: key=${keys.key} hit=${restore.hit} matched=${restore.matchedKey || "(none)"} paths=${catalogueCachePathList.join(",")}`);
+    let planned: string[] = [];
+    try {
+      planned = planRestore.matchedKey ? parseCataloguePlan(fs.readFileSync(planFile, "utf8")) : [];
+    } catch {
+      planned = [];
+    }
+    const bundleKey = planned.length > 0 ? catalogueBundleKey(keyParts, planned) : "";
+    const bundleRestore = bundleKey
+      ? await restoreCacheSafe(catalogueBundlePaths(result.soldrRoot, planned), bundleKey, [], logger, {
+        layer: "catalogue-cache", immutable: true,
+      })
+      : { hit: false, matchedKey: "" };
+    logger.log(
+      `catalogue-cache: plan=${planRestore.matchedKey || "(none)"} digests=${planned.length} ` +
+      `bundle=${bundleKey || "(none)"} hit=${bundleRestore.hit} context=${keyParts.context}`,
+    );
     core.saveState("catalogueCacheEnabled", "true");
-    core.saveState("catalogueCacheKey", keys.key);
-    core.saveState("catalogueCachePaths", JSON.stringify(catalogueCachePathList));
-    core.saveState("catalogueCacheExactHit", restore.hit ? "true" : "false");
-    core.saveState("catalogueCacheFingerprint", storeFingerprint(catalogueCachePathList));
+    core.saveState("catalogueCacheKeyParts", JSON.stringify(keyParts));
+    core.saveState("catalogueCacheSoldrRoot", result.soldrRoot);
+    core.saveState("catalogueCachePlanKey", planRestore.matchedKey);
+    core.saveState("catalogueCacheBundleKey", bundleRestore.hit ? bundleKey : "");
     statsCollector.record({
-      label: "catalogue-cache", operation: "restore", hit: restore.hit,
-      key: keys.key, matchedKey: restore.matchedKey, restoreKeys: keys.restoreKeys,
+      label: "catalogue-cache", operation: "restore", hit: bundleRestore.hit,
+      key: bundleKey || planLookup.key, matchedKey: bundleRestore.matchedKey || planRestore.matchedKey,
+      restoreKeys: planLookup.restoreKeys,
       archiveBytes: null, inflatedBytes: null, fileCount: null,
       durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
     });
