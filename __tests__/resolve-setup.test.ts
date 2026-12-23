@@ -2803,3 +2803,57 @@ test("#795: the action.yml backend default does not override a job-level SOLDR_C
   assert.equal(neither.result.envExports["SOLDR_CODEGEN_BACKEND"], "auto");
   assert.ok(neither.infos.some((m) => /codegen backend=auto \(.*source=default/.test(m)), neither.infos.join("\n"));
 });
+
+test("resolveSetup warns via logger.warning when toolchain input disagrees with rust-toolchain.toml", async () => {
+  const runWithFiles = async (
+    files: Record<string, string>,
+    extraEnv: Record<string, string>,
+  ): Promise<{ result: ResolveResult; warnings: string[] }> => {
+    const { root, workspace, runnerTemp } = makeWorkspace({ files });
+    const ctx = makeContext(root, workspace, runnerTemp);
+    ctx.env = withInputs(ctx.env, extraEnv);
+    const warnings: string[] = [];
+    ctx.logger = {
+      info: () => {},
+      notice: () => {},
+      warning: (msg) => warnings.push(msg),
+      error: () => {},
+      debug: () => {},
+      log: () => {},
+    };
+    const inputs: RawInputs = readRawInputs(ctx.env);
+    const result = await resolveSetup(ctx, inputs, {
+      fetchReleaseTag: async () => "v0.7.11",
+      systemRustupOverride: async () => false,
+    });
+    return { result, warnings };
+  };
+
+  const drift = await runWithFiles(
+    { "rust-toolchain.toml": '[toolchain]\nchannel = "1.98.1"\n' },
+    { INPUT_TOOLCHAIN: "1.95.0" },
+  );
+  assert.equal(drift.result.toolchain.channel, "1.95.0");
+  assert.equal(drift.result.toolchain.source, "input");
+  assert.ok(
+    drift.warnings.some((m) => m.includes("1.95.0") && m.includes("1.98.1") && m.includes("rust-toolchain.toml")),
+    `expected toolchain override drift warning, got: ${JSON.stringify(drift.warnings)}`,
+  );
+
+  const aligned = await runWithFiles(
+    { "rust-toolchain.toml": '[toolchain]\nchannel = "1.98.1"\n' },
+    { INPUT_TOOLCHAIN: "1.98.1" },
+  );
+  assert.equal(
+    aligned.warnings.some((m) => m.includes("rust-toolchain.toml")),
+    false,
+    `expected no drift warning when override matches file, got: ${JSON.stringify(aligned.warnings)}`,
+  );
+
+  const noFile = await runWithFiles({}, { INPUT_TOOLCHAIN: "1.95.0" });
+  assert.equal(
+    noFile.warnings.some((m) => m.includes("overrides")),
+    false,
+    `expected no drift warning when no toolchain file exists, got: ${JSON.stringify(noFile.warnings)}`,
+  );
+});
