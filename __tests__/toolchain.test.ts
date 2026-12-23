@@ -189,6 +189,99 @@ test("loadToolchainSpec override beats file", async () => {
   assert.equal(spec.source, "input");
 });
 
+test("loadToolchainSpec warns when override disagrees with rust-toolchain.toml channel", async () => {
+  const ws = mkTmp("ws-");
+  fs.writeFileSync(
+    path.join(ws, "rust-toolchain.toml"),
+    '[toolchain]\nchannel = "1.98.1"\n',
+    "utf8",
+  );
+  const warnings: string[] = [];
+  const logs: string[] = [];
+  const spec = await loadToolchainSpec({
+    workspace: ws,
+    toolchainFile: "rust-toolchain.toml",
+    toolchainOverride: "1.95.0",
+    log: (msg) => logs.push(msg),
+    warn: (msg) => warnings.push(msg),
+  });
+  assert.equal(spec.channel, "1.95.0");
+  assert.equal(spec.source, "input");
+  assert.equal(warnings.length, 1, `expected 1 warning, got ${JSON.stringify(warnings)}`);
+  assert.match(warnings[0]!, /1\.95\.0/);
+  assert.match(warnings[0]!, /1\.98\.1/);
+  assert.match(warnings[0]!, /rust-toolchain\.toml/);
+  assert.match(warnings[0]!, /drift/i);
+  assert.equal(logs.length, 0, "should not duplicate warning into log when warn callback is provided");
+
+  // Fallback to log when warn callback is omitted.
+  const fallbackLogs: string[] = [];
+  await loadToolchainSpec({
+    workspace: ws,
+    toolchainFile: "rust-toolchain.toml",
+    toolchainOverride: "1.95.0",
+    log: (msg) => fallbackLogs.push(msg),
+  });
+  assert.equal(fallbackLogs.length, 1, `expected 1 fallback log warning, got ${JSON.stringify(fallbackLogs)}`);
+  assert.match(fallbackLogs[0]!, /1\.95\.0/);
+  assert.match(fallbackLogs[0]!, /1\.98\.1/);
+  assert.match(fallbackLogs[0]!, /rust-toolchain\.toml/);
+});
+
+test("loadToolchainSpec does not warn when override matches file or no file exists", async () => {
+  const wsWithFile = mkTmp("ws-match-");
+  fs.writeFileSync(
+    path.join(wsWithFile, "rust-toolchain.toml"),
+    '[toolchain]\nchannel = "1.98.1"\n',
+    "utf8",
+  );
+  const matchWarnings: string[] = [];
+  const matchLogs: string[] = [];
+  const matched = await loadToolchainSpec({
+    workspace: wsWithFile,
+    toolchainFile: "rust-toolchain.toml",
+    toolchainOverride: " 1.98.1 ",
+    log: (msg) => matchLogs.push(msg),
+    warn: (msg) => matchWarnings.push(msg),
+  });
+  assert.equal(matched.channel, "1.98.1");
+  assert.equal(matched.source, "input");
+  assert.deepEqual(matchWarnings, []);
+  assert.deepEqual(matchLogs, []);
+
+  // No rust-toolchain.toml (default source): explicit input should not warn.
+  const wsNoFile = mkTmp("ws-nofile-");
+  const noFileWarnings: string[] = [];
+  const noFileLogs: string[] = [];
+  const noFile = await loadToolchainSpec({
+    workspace: wsNoFile,
+    toolchainFile: "rust-toolchain.toml",
+    toolchainOverride: "1.95.0",
+    log: (msg) => noFileLogs.push(msg),
+    warn: (msg) => noFileWarnings.push(msg),
+  });
+  assert.equal(noFile.channel, "1.95.0");
+  assert.equal(noFile.source, "input");
+  assert.deepEqual(noFileWarnings, []);
+  assert.deepEqual(noFileLogs, []);
+
+  // rust-toolchain.toml without a channel key: explicit input should not warn.
+  const wsNoChannel = mkTmp("ws-nochannel-");
+  fs.writeFileSync(
+    path.join(wsNoChannel, "rust-toolchain.toml"),
+    '[toolchain]\ncomponents = ["clippy"]\n',
+    "utf8",
+  );
+  const noChannelWarnings: string[] = [];
+  await loadToolchainSpec({
+    workspace: wsNoChannel,
+    toolchainFile: "rust-toolchain.toml",
+    toolchainOverride: "1.95.0",
+    warn: (msg) => noChannelWarnings.push(msg),
+  });
+  assert.deepEqual(noChannelWarnings, []);
+});
+
 test("systemRustupSatisfiesRequest returns false when rustup missing", async () => {
   const ts: ToolchainSpec = {
     channel: "stable",

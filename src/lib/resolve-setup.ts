@@ -724,6 +724,7 @@ export async function resolveSetup(
       toolchainFile: inputs.toolchainFile || "rust-toolchain.toml",
       toolchainOverride: inputs.toolchain,
       log,
+      warn: (msg) => logger.warning(msg),
     }),
   );
   const crossTarget = parseSingleCrossTarget(inputs.crossTargets);

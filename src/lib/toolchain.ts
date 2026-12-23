@@ -145,8 +145,9 @@ export async function loadToolchainSpec(opts: {
   toolchainFile: string;
   toolchainOverride: string;
   log?: (msg: string) => void;
+  warn?: (msg: string) => void;
 }): Promise<ToolchainSpec> {
-  const { workspace, toolchainFile, toolchainOverride, log } = opts;
+  const { workspace, toolchainFile, toolchainOverride, log, warn } = opts;
 
   let channel = "stable";
   let profile = "minimal";
@@ -154,6 +155,7 @@ export async function loadToolchainSpec(opts: {
   let targets: string[] = [];
   let source = "default";
   let fileHash = "none";
+  let fileChannel = "";
 
   if (toolchainFile) {
     const filePath = path.join(workspace, toolchainFile);
@@ -173,7 +175,10 @@ export async function loadToolchainSpec(opts: {
         const toolchain = (data as Record<string, unknown>)["toolchain"];
         if (typeof toolchain === "object" && toolchain !== null) {
           const tc = toolchain as Record<string, unknown>;
-          if (typeof tc["channel"] === "string") channel = tc["channel"] as string;
+          if (typeof tc["channel"] === "string") {
+            channel = tc["channel"] as string;
+            fileChannel = channel.trim();
+          }
           if (typeof tc["profile"] === "string") profile = tc["profile"] as string;
           components = normalizeList(tc["components"]);
           targets = normalizeList(tc["targets"]);
@@ -182,8 +187,19 @@ export async function loadToolchainSpec(opts: {
     }
   }
 
-  if (toolchainOverride) {
-    channel = toolchainOverride.trim();
+  const trimmedOverride = toolchainOverride.trim();
+  if (trimmedOverride) {
+    if (source !== "default" && fileChannel && trimmedOverride !== fileChannel) {
+      const warning =
+        `Explicit \`toolchain\` input (${trimmedOverride}) overrides ${source} channel (${fileChannel}); ` +
+        `this may cause toolchain drift. Remove the \`toolchain\` input to follow ${source} or align both versions.`;
+      if (warn) {
+        warn(warning);
+      } else {
+        log?.(`WARNING: ${warning}`);
+      }
+    }
+    channel = trimmedOverride;
     source = "input";
   }
 
