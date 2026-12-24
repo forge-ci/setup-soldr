@@ -4,8 +4,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bumpDefaultSoldr } from "../scripts/bump-default-soldr.mjs";
-
 // setup-soldr#814: the ingest bump reads the release's own pins and refuses a
 // stale dylint-pins.ts before writing anything.
 const knownTools = (dylint: string, link = dylint): string =>
@@ -38,6 +36,7 @@ async function bumpIn(fetchKnownTools: (version: string) => Promise<string>) {
   let result = "";
   let error = "";
   try {
+    const { bumpDefaultSoldr } = await import("../scripts/bump-default-soldr.mjs");
     result = await bumpDefaultSoldr("0.9.70", { root, fetchKnownTools });
   } catch (err) {
     error = (err as Error).message;
