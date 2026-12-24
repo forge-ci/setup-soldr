@@ -39,6 +39,8 @@ EXPECTED_INPUTS = {
     "snapshot-capture",
     "cache-dir",
     "cache-key-suffix",
+    # Internal (#824, #825): defaults to the matrix leg; callers never set it.
+    "lane-matrix",
     "key",
     "auto-key",
     "auto-key-trusted-writers",
