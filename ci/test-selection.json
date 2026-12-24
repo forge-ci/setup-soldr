@@ -201,6 +201,7 @@
         "src/lib/normalize-source-mtime.ts",
         "src/lib/source-mtime-snapshot.ts",
         "src/lib/s3-cache.ts",
+        "src/lib/catalogue-s3.ts",
         "src/lib/fleet-cache.ts",
         "src/lib/fleet-cache-phase.ts",
         "src/lib/fleet-restore-hook.ts",

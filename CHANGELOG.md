@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- With S3 configured, catalogue bundles over 300 MB (the macOS and Windows
+  SDKs) no longer take Actions cache space (#826): each asset is stored once
+  as `catalogue/<sha256>.tar.zst` in the bucket and checked against that hash
+  on restore. Smaller bundles, and jobs without S3, use the Actions cache as
+  before. The `s3-cache-limit` janitor covers the new family.
+
 - Restores now work when an earlier step replaced `GITHUB_WORKSPACE` with a
   symlink (#826). Cache archives name files relative to the workspace, so
   entries outside it (the catalogue plan and bundle, the cargo registry, the

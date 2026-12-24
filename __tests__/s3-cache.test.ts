@@ -37,6 +37,7 @@ import {
   type TransportResponse,
 } from "../src/lib/s3-cache.js";
 import { laneHash } from "../src/lib/lane-identity.js";
+import { catalogueBundleBytes, restoreCatalogueFromS3, saveCatalogueToS3 } from "../src/lib/catalogue-s3.js";
 
 const NOW = new Date(Date.UTC(2026, 9, 30, 12, 0, 0));
 const EMPTY_SHA = crypto.createHash("sha256").update("").digest("hex");
@@ -666,4 +667,38 @@ test("#825 a lane's sweep and the janitor treat each lane's generation as live",
     object(`build/k-g3-2-l${LANE_A}.tar.zst`, 2 * DAY),
     object(`build/k-g3-l${LANE_B}.tar.zst`, DAY),
   ])].sort(), ["build/k-g1.tar.zst", `build/k-g2-l${LANE_A}.tar.zst`]);
+});
+
+// --- catalogue assets (setup-soldr#826) ---------------------------------------
+
+const sha = (body: string): string => crypto.createHash("sha256").update(body).digest("hex");
+
+test("#826 catalogue assets round-trip through S3 once each, verified by sha256", async () => {
+  const fake = new FakeS3();
+  const source = tmpDir();
+  const digests = ["sdk-a", "sdk-b"].map((body) => {
+    fs.writeFileSync(path.join(source, sha(body)), body);
+    return sha(body);
+  });
+  assert.equal(catalogueBundleBytes(source, digests), 10);
+  assert.equal(await saveCatalogueToS3(client(fake), { digests, assetsDir: source }), 2);
+  assert.equal(await saveCatalogueToS3(client(fake), { digests, assetsDir: source }), 0);
+
+  const target = path.join(tmpDir(), "assets");
+  assert.equal(await restoreCatalogueFromS3(client(fake), { digests, assetsDir: target, log: () => {} }), true);
+  assert.equal(fs.readFileSync(path.join(target, digests[0]!), "utf8"), "sdk-a");
+
+  const missing = path.join(tmpDir(), "assets");
+  assert.equal(await restoreCatalogueFromS3(client(fake), { digests: [sha("absent")], assetsDir: missing, log: () => {} }), false);
+
+  fake.objects.set(`catalogue/${digests[0]}.tar.zst`, stored("poisoned", MIN));
+  const poisoned = path.join(tmpDir(), "assets");
+  assert.equal(await restoreCatalogueFromS3(client(fake), { digests, assetsDir: poisoned, log: () => {} }), false);
+  assert.deepEqual(fs.readdirSync(poisoned), []);
+});
+
+test("#826 the janitor counts catalogue assets against the bucket limit", async () => {
+  const fake = new FakeS3({ [`catalogue/${sha("old")}.tar.zst`]: stored("x".repeat(100), 3 * DAY) });
+  await runJanitor(client(fake), { limit: 10, now: NOW, protectedNames: new Set(), log: () => {} });
+  assert.deepEqual(fake.deleted, [`catalogue/${sha("old")}.tar.zst`]);
 });

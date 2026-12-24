@@ -79,6 +79,7 @@ import {
   saveFamily as s3SaveFamily,
   type S3RestoreState,
 } from "./lib/s3-cache.js";
+import { CATALOGUE_ACTIONS_MAX_BYTES, catalogueBundleBytes, saveCatalogueToS3 } from "./lib/catalogue-s3.js";
 import {
   deleteCacheEntriesByKeys,
   evictIfOverBudget,
@@ -2805,7 +2806,20 @@ async function runPost(): Promise<void> {
       const planFile = cataloguePlanFile(soldrRoot);
       const catalogueSaveStart = Date.now();
       try {
-        if (bundleKey === core.getState("catalogueCacheBundleKey")) {
+        const assetsDir = catalogueAssetsDir(soldrRoot);
+        const assetS3 = s3ConfigFromEnv(process.env);
+        const bundleBytes = assetS3 ? catalogueBundleBytes(assetsDir, saveSet) : 0;
+        if (assetS3 && bundleBytes > CATALOGUE_ACTIONS_MAX_BYTES) {
+          // #826: never in the 10 GB Actions budget while S3 is set up.
+          const gate = allowS3Save(process.env);
+          if (!gate.save) {
+            log(`catalogue-cache: large bundle not saved (${bundleBytes} bytes): ${gate.reason}`);
+          } else {
+            for (const secret of s3CredentialValues(process.env)) core.setSecret(secret);
+            const uploaded = await saveCatalogueToS3(assetS3.client(), { digests: saveSet, assetsDir });
+            log(`catalogue-cache: large bundle (${bundleBytes} bytes) kept in S3, not the Actions cache; uploaded ${uploaded} of ${saveSet.length} assets`);
+          }
+        } else if (bundleKey === core.getState("catalogueCacheBundleKey")) {
           log(`catalogue-cache: bundle exact hit, not saved key=${bundleKey}`);
         } else {
           // The paths are a pure function of the digests the key names, so

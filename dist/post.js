@@ -52226,6 +52226,123 @@ function catalogueValidDigestsFile(soldrRoot) {
 
 /***/ }),
 
+/***/ 85993:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr#826: catalogue bundles too large for the 10 GB Actions budget.
+//
+// With S3 configured, a bundle over CATALOGUE_ACTIONS_MAX_BYTES lives in the
+// bucket as one object per asset, `catalogue/<sha256>.tar.zst` (the catalogue's
+// assets are tar.zst), so jobs with overlapping sets store each SDK once. The
+// name is the content hash, and restore checks it before the file reaches the
+// store, so a wrong object costs a download and nothing else.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.CATALOGUE_ACTIONS_MAX_BYTES = void 0;
+exports.catalogueBundleBytes = catalogueBundleBytes;
+exports.restoreCatalogueFromS3 = restoreCatalogueFromS3;
+exports.saveCatalogueToS3 = saveCatalogueToS3;
+const node_crypto_1 = __nccwpck_require__(77598);
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const promises_1 = __nccwpck_require__(46466);
+const optional_attempt_js_1 = __nccwpck_require__(57695);
+const s3_cache_js_1 = __nccwpck_require__(68810);
+exports.CATALOGUE_ACTIONS_MAX_BYTES = 300 * 1024 * 1024;
+function catalogueBundleBytes(assetsDir, digests) {
+    return digests.reduce((total, digest) => total + fs.statSync(path.join(assetsDir, digest)).size, 0);
+}
+async function sha256File(file) {
+    const hash = (0, node_crypto_1.createHash)("sha256");
+    await (0, promises_1.pipeline)(fs.createReadStream(file), hash);
+    return hash.digest("hex");
+}
+/**
+ * Put every planned asset in the store from S3. False when one is missing,
+ * wrong or unreachable; the caller then falls back to the Actions cache.
+ */
+async function restoreCatalogueFromS3(client, opts) {
+    // The default budget is for metadata; SDKs are hundreds of MB.
+    const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget(10 * 60_000, 5 * 60_000);
+    for (const digest of opts.digests) {
+        const dest = path.join(opts.assetsDir, digest);
+        if (fs.existsSync(dest))
+            continue;
+        // Not a digest name, so the post step never takes a partial for an asset.
+        const partial = `${dest}.s3-partial`;
+        try {
+            fs.mkdirSync(opts.assetsDir, { recursive: true });
+            const got = await budget.run((signal) => client.download((0, s3_cache_js_1.objectName)("catalogue", digest), partial, signal));
+            if (got.kind !== "completed")
+                throw got.error;
+            if (!got.value)
+                return false;
+            if (await sha256File(partial) !== digest) {
+                opts.log(`catalogue-cache: s3 object for ${digest} does not hash to its name; ignored`);
+                return false;
+            }
+            fs.renameSync(partial, dest);
+        }
+        catch (err) {
+            opts.log(`catalogue-cache: s3 restore failed: ${err instanceof Error ? err.message : String(err)}`);
+            return false;
+        }
+        finally {
+            fs.rmSync(partial, { force: true });
+        }
+    }
+    return true;
+}
+/** Upload the assets the bucket does not hold yet; returns how many. */
+async function saveCatalogueToS3(client, opts) {
+    let uploaded = 0;
+    for (const digest of opts.digests) {
+        const name = (0, s3_cache_js_1.objectName)("catalogue", digest);
+        if (await client.head(name))
+            continue;
+        await client.put(name, path.join(opts.assetsDir, digest));
+        uploaded += 1;
+    }
+    return uploaded;
+}
+
+
+/***/ }),
+
 /***/ 63355:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -61565,7 +61682,7 @@ exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
 exports.DEFAULT_LIMIT = "50G";
 exports.MIN_EVICT_AGE_MS = 30 * 60 * 1000;
-exports.FAMILIES = ["setup", "build"];
+exports.FAMILIES = ["setup", "build", "catalogue"];
 exports.SINGLETON_EVENT = "merge_group";
 const UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD";
 const SUFFIX = ".tar.zst";
@@ -68332,6 +68449,7 @@ const local_profile_js_1 = __nccwpck_require__(29720);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const persistent_root_js_1 = __nccwpck_require__(75163);
 const s3_cache_js_1 = __nccwpck_require__(68810);
+const catalogue_s3_js_1 = __nccwpck_require__(85993);
 const cache_eviction_js_1 = __nccwpck_require__(15795);
 const yank_audit_js_1 = __nccwpck_require__(23140);
 const source_mtime_snapshot_js_1 = __nccwpck_require__(38502);
@@ -70702,7 +70820,23 @@ async function runPost() {
             const planFile = (0, catalogue_cache_js_1.cataloguePlanFile)(soldrRoot);
             const catalogueSaveStart = Date.now();
             try {
-                if (bundleKey === core.getState("catalogueCacheBundleKey")) {
+                const assetsDir = (0, catalogue_cache_js_1.catalogueAssetsDir)(soldrRoot);
+                const assetS3 = (0, s3_cache_js_1.configFromEnv)(process.env);
+                const bundleBytes = assetS3 ? (0, catalogue_s3_js_1.catalogueBundleBytes)(assetsDir, saveSet) : 0;
+                if (assetS3 && bundleBytes > catalogue_s3_js_1.CATALOGUE_ACTIONS_MAX_BYTES) {
+                    // #826: never in the 10 GB Actions budget while S3 is set up.
+                    const gate = (0, s3_cache_js_1.allowS3Save)(process.env);
+                    if (!gate.save) {
+                        log(`catalogue-cache: large bundle not saved (${bundleBytes} bytes): ${gate.reason}`);
+                    }
+                    else {
+                        for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
+                            core.setSecret(secret);
+                        const uploaded = await (0, catalogue_s3_js_1.saveCatalogueToS3)(assetS3.client(), { digests: saveSet, assetsDir });
+                        log(`catalogue-cache: large bundle (${bundleBytes} bytes) kept in S3, not the Actions cache; uploaded ${uploaded} of ${saveSet.length} assets`);
+                    }
+                }
+                else if (bundleKey === core.getState("catalogueCacheBundleKey")) {
                     log(`catalogue-cache: bundle exact hit, not saved key=${bundleKey}`);
                 }
                 else {
