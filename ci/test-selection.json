@@ -158,6 +158,7 @@
         "src/lib/cache-keys.ts",
         "src/lib/cache-miss-diagnostic.ts",
         "src/lib/catalogue-cache.ts",
+        "src/lib/lane-identity.ts",
         "src/lib/cache-compress.ts",
         "src/lib/cache-encrypt.ts",
         "src/lib/cache-supersede.ts",

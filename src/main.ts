@@ -16,6 +16,7 @@ import {
   l2RootFor as s3L2RootFor,
   restoreFamily as s3RestoreFamily,
 } from "./lib/s3-cache.js";
+import { laneHash } from "./lib/lane-identity.js";
 import * as cache from "@actions/cache";
 import {
   PERSISTENT_ROOT_ENV,
@@ -1282,6 +1283,7 @@ export async function run(): Promise<void> {
         key: selectedKey || result.buildCache.key,
         restoreKeys: [...(selectedKey ? [result.buildCache.key] : []), ...restoreKeys],
         archivePath,
+        lane: laneHash(process.env),
         l2Root: s3L2RootFor(process.env, result.setupCache.setupCachePath),
         log: (m) => logger.log(m),
       });

@@ -557,7 +557,8 @@ export function pathForOutput(workspace: string, p: string | null): string {
 // wins and the bare exact key stays the fallback (see
 // `buildCacheRestoreRequests` for why it must be a separate lookup).
 
-const GENERATION_SUFFIX = /^\d+(?:-\d+)?$/;
+// The `-l<lane>` tail is the S3 tier's (#825); Actions generations have none.
+const GENERATION_SUFFIX = /^\d+(?:-\d+)?(?:-l[0-9a-f]{16})?$/;
 
 /** Restore prefix that matches every generation of `exactKey`. */
 export function buildCacheGenerationPrefix(exactKey: string): string {

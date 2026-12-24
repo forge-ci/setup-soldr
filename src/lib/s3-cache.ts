@@ -19,6 +19,12 @@
  * they are `MIN_EVICT_AGE_MS` old, and the janitor evicts superseded
  * generations first, so the bucket holds about one live generation per key.
  *
+ * Lanes (setup-soldr#825): many jobs share one build key and compile different
+ * units, so a generation is named `<key>-g<run>[-<attempt>]-l<lane>`
+ * (`laneHash`). Restore takes this lane's newest generation, else the newest of
+ * any lane; "superseded" is judged per lane. Names without `-l<lane>` still
+ * restore and are superseded by any newer generation of their key.
+ *
  * Eviction is owned by the merge-queue singleton: only a `merge_group` run
  * sweeps the bucket down to `s3-cache-limit`. Every other run only reads and
  * writes its own keys, so concurrent runs never race a sweep.
@@ -40,6 +46,7 @@ import { readDependencyLayerSaveGate } from "./failed-job-save.js";
 import { parseSaveCacheMode } from "./save-policy.js";
 import { activePersistentRoot } from "./persistent-root.js";
 import { buildCacheGenerationPrefix, isBuildCacheGenerationOf } from "./cache-keys.js";
+import { laneHash } from "./lane-identity.js";
 import { planBuildCacheSaveKey } from "./compile-cache-stats.js";
 
 export const ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
@@ -342,6 +349,11 @@ export interface S3RestoreState {
 const newestFirst = (a: { lastModified: Date; name: string }, b: { lastModified: Date; name: string }): number =>
   b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
 
+/** The lane a generation object was written by; empty for bare and legacy names. */
+function laneOf(name: string): string {
+  return /-g\d+(?:-\d+)?-l([0-9a-f]{16})\.tar\.zst$/.exec(name)?.[1] ?? "";
+}
+
 /** True when `name` is `key`'s bare object or one of its generations (#820). */
 export function isLineageObject(family: string, name: string, key: string): boolean {
   if (!name.endsWith(SUFFIX)) return false;
@@ -355,12 +367,13 @@ export function isLineageObject(family: string, name: string, key: string): bool
  * One LIST replaces the old exact HEAD, so a warm hit costs the same round trip.
  */
 export async function findRestoreObject(
-  client: S3Client, family: string, key: string, restorePrefixes: string[], signal?: AbortSignal,
+  client: S3Client, family: string, key: string, restorePrefixes: string[], signal?: AbortSignal, lane = "",
 ): Promise<RestoreHit | null> {
   const lineage = (await client.list(objectName(family, key).slice(0, -SUFFIX.length), signal))
     .filter((o) => isLineageObject(family, o.name, key))
     .sort(newestFirst);
-  if (lineage[0]) return { name: lineage[0].name, key: keyOfObject(family, lineage[0].name), exact: true };
+  const best = lineage.find((o) => lane !== "" && laneOf(o.name) === lane) ?? lineage[0];
+  if (best) return { name: best.name, key: keyOfObject(family, best.name), exact: true };
   for (const prefix of restorePrefixes) {
     if (!prefix) continue;
     const found = (await client.list(`${family}/${prefix}`, signal)).filter((o) => o.name.endsWith(SUFFIX)).sort(newestFirst);
@@ -370,9 +383,9 @@ export async function findRestoreObject(
 }
 
 export async function restoreState(
-  client: S3Client, family: string, key: string, restorePrefixes: string[], signal?: AbortSignal,
+  client: S3Client, family: string, key: string, restorePrefixes: string[], signal?: AbortSignal, lane = "",
 ): Promise<S3RestoreState> {
-  const hit = await findRestoreObject(client, family, key, restorePrefixes, signal);
+  const hit = await findRestoreObject(client, family, key, restorePrefixes, signal, lane);
   if (hit) return { hit: true, wipeDetected: false, exact: hit.exact, name: hit.name };
   // A miss in a family that still holds other objects is an ordinary cold
   // key; a family with *nothing* in it means the remote was wiped.
@@ -394,23 +407,26 @@ export interface EvictionPlan {
 }
 
 /** Only the build family writes generations. */
-const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?\.tar\.zst$/;
+const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?(?:-l[0-9a-f]{16})?\.tar\.zst$/;
 
 /**
- * Generations that a newer generation of the same key supersedes (#820).
- * The newest generation and every bare object stay live.
+ * Generations that a newer generation supersedes (#820): of the same key and
+ * lane (#825), or, for a name without a lane, of the same key. Bare objects and
+ * each lane's newest generation stay live.
  */
 export function supersededGenerations(objects: S3Object[]): Set<string> {
-  const newest = new Map<string, S3Object>();
-  const gens: [string, S3Object][] = [];
-  for (const o of objects) {
+  const superseded = new Set<string>();
+  const newerKeys = new Set<string>();
+  const newerLanes = new Set<string>();
+  for (const o of [...objects].sort(newestFirst)) {
     const base = GENERATION_NAME.exec(o.name)?.[1];
     if (base === undefined) continue;
-    gens.push([base, o]);
-    const cur = newest.get(base);
-    if (!cur || newestFirst(o, cur) < 0) newest.set(base, o);
+    const lane = laneOf(o.name);
+    if (lane ? newerLanes.has(`${base} ${lane}`) : newerKeys.has(base)) superseded.add(o.name);
+    newerKeys.add(base);
+    if (lane) newerLanes.add(`${base} ${lane}`);
   }
-  return new Set(gens.filter(([base, o]) => newest.get(base) !== o).map(([, o]) => o.name));
+  return superseded;
 }
 
 export function planEviction(
@@ -462,8 +478,9 @@ export type SaveAction = "skip" | "seed" | "save";
 
 /**
  * Delete `key`'s generations other than `keepName` once they are
- * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep). Only
- * `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
+ * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep): those of
+ * `keepName`'s lane and legacy ones without a lane (#825), never another
+ * lane's. Only `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
  * and a young generation may still be downloading in a concurrent job. Best
  * effort: a failure is logged, never thrown.
  */
@@ -475,6 +492,8 @@ export async function sweepSupersededGenerations(client: S3Client, opts: {
     const prefix = `${opts.family}/${buildCacheGenerationPrefix(opts.key)}`;
     for (const obj of await client.list(prefix)) {
       if (obj.name === opts.keepName || !isLineageObject(opts.family, obj.name, opts.key)) continue;
+      const lane = laneOf(obj.name);
+      if (lane && lane !== laneOf(opts.keepName)) continue;
       if (opts.now.getTime() - obj.lastModified.getTime() < MIN_EVICT_AGE_MS) continue;
       await client.delete(obj.name);
       deleted += 1;
@@ -677,6 +696,8 @@ export function planS3BuildSave(req: S3BuildSavePlanInput): { key: string; gener
     runAttempt: req.runAttempt,
   });
   if (!("key" in plan) || !plan.generation) return plan;
+  // #825: every lane of a run has the same run id.
+  const laned = { key: `${plan.key}-l${laneHash(req.env)}`, generation: true };
   const event = (req.env["GITHUB_EVENT_NAME"] ?? "").trim();
   let remote = "auto";
   try {
@@ -685,7 +706,7 @@ export function planS3BuildSave(req: S3BuildSavePlanInput): { key: string; gener
   if (PULL_REQUEST_EVENTS.has(event) && remote !== "true") {
     return { skip: `warm hit on ${req.exactKey}; a pull request does not write a generation the merge queue or default branch would restore (set save-cache-remote: true to opt in)` };
   }
-  return plan;
+  return laned;
 }
 
 /** Runner-local L2 seed directory (sibling of the action cache root). */
@@ -731,6 +752,8 @@ export interface FamilyRestore {
 export async function restoreFamily(client: S3Client, opts: {
   family: string; key: string; restoreKeys: string[]; archivePath: string; l2Root: string; log: Log;
   budget?: OptionalAttemptBudget;
+  /** This job's `laneHash` (#825); its generations are preferred. */
+  lane?: string;
 }): Promise<FamilyRestore> {
   const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
   const budget = opts.budget ?? new OptionalAttemptBudget();
@@ -738,7 +761,7 @@ export async function restoreFamily(client: S3Client, opts: {
   let state: S3RestoreState = { hit: false, wipeDetected: false, exact: false, name: "" };
   try {
     const remote = await budget.run(async (signal) => {
-      const found = await restoreState(client, family, key, restoreKeys, signal);
+      const found = await restoreState(client, family, key, restoreKeys, signal, opts.lane);
       if (!found.hit) return found;
       const parent = path.dirname(archivePath);
       fs.mkdirSync(parent, { recursive: true });
