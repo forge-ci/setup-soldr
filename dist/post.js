@@ -51333,7 +51333,8 @@ function pathForOutput(workspace, p) {
 // and restore looks up `<exact>-g` on its own first, so the newest generation
 // wins and the bare exact key stays the fallback (see
 // `buildCacheRestoreRequests` for why it must be a separate lookup).
-const GENERATION_SUFFIX = /^\d+(?:-\d+)?$/;
+// The `-l<lane>` tail is the S3 tier's (#825); Actions generations have none.
+const GENERATION_SUFFIX = /^\d+(?:-\d+)?(?:-l[0-9a-f]{16})?$/;
 /** Restore prefix that matches every generation of `exactKey`. */
 function buildCacheGenerationPrefix(exactKey) {
     return `${exactKey}-g`;
@@ -52035,7 +52036,8 @@ function cargoRegistryRestoreMs(download, extract) {
 // entry serve every Linux job, so the layer is now two entries:
 //   - a bundle of `assets/<sha256>` files, keyed on the set of digests a job
 //     fetched (jobs that fetch the same set share it);
-//   - a tiny per-job plan naming that set, keyed on the job, soldr version
+//   - a tiny per-job plan naming that set, keyed on the job (and matrix leg,
+//     #824), soldr version
 //     and catalogue generation, so the next run of the job knows which
 //     bundle to restore before soldr has run. Exact-digest keys from a soldr
 //     download plan (forge-ci/soldr#5187) can replace the plan later.
@@ -52094,6 +52096,7 @@ exports.catalogueValidDigestsFile = catalogueValidDigestsFile;
 const node_crypto_1 = __nccwpck_require__(77598);
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
+const lane_identity_js_1 = __nccwpck_require__(90208);
 exports.SHARED_TOOLS_ENV = "SOLDR_SHARED_TOOLS_DIR";
 const BUNDLE_PREFIX = "setup-soldr-catalogue-v2";
 const PLAN_PREFIX = "setup-soldr-catalogue-plan-v1";
@@ -52119,12 +52122,10 @@ function catalogueExecutionContext(o) {
         return "container";
     return o.soldrRoot.replace(/\\/g, "/").startsWith("/__w/") ? "container" : "host";
 }
-/** Workflow path (without its ref), job id and declared targets. */
+/** The lane (workflow path, job id, matrix leg; see laneIdentity) and declared targets. */
 function catalogueJobIdentity(env, targets) {
-    const workflow = (env["GITHUB_WORKFLOW_REF"] ?? env["GITHUB_WORKFLOW"] ?? "").split("@")[0].trim();
-    const job = (env["GITHUB_JOB"] ?? "").trim();
     const sorted = [...new Set(targets.map((t) => t.trim()).filter(Boolean))].sort();
-    return `${workflow}#${job}#${sorted.join(",")}`;
+    return `${(0, lane_identity_js_1.laneIdentity)(env)}#${sorted.join(",")}`;
 }
 /** The bundle key: layout plus the hash of the digest set. */
 function catalogueBundleKey(o, digests) {
@@ -58961,6 +58962,61 @@ async function restoreHouseActionsCache(paths, key, restoreKeys = [], options = 
 
 /***/ }),
 
+/***/ 90208:
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+
+"use strict";
+
+// setup-soldr#824 / #825: what tells one lane of a repository from another.
+//
+// Matrix legs share GITHUB_WORKFLOW_REF and GITHUB_JOB, and a JS action has no
+// matrix variable in its environment. The hidden `lane-matrix` input closes
+// that: its default is evaluated by the runner in the step's context (the same
+// technique github/codeql-action uses), so it arrives as INPUT_LANE-MATRIX in
+// both main and post.
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.laneIdentity = laneIdentity;
+exports.laneHash = laneHash;
+const node_crypto_1 = __nccwpck_require__(77598);
+function canonical(value) {
+    if (Array.isArray(value))
+        return `[${value.map(canonical).join(",")}]`;
+    if (value && typeof value === "object") {
+        const record = value;
+        return `{${Object.keys(record).sort().map((k) => `${JSON.stringify(k)}:${canonical(record[k])}`).join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "null";
+}
+/** The matrix leg as key-order-independent JSON; empty outside a matrix. */
+function matrixLeg(raw) {
+    let text = raw;
+    try {
+        text = canonical(JSON.parse(raw));
+    }
+    catch {
+        // Not JSON (a caller's own value): it still names the leg.
+    }
+    return text === "null" || text === "{}" ? "" : text;
+}
+/**
+ * Workflow path (without its ref) and job id, plus the matrix leg and
+ * `cache-key-suffix` when present.
+ */
+function laneIdentity(env) {
+    const workflow = (env["GITHUB_WORKFLOW_REF"] ?? env["GITHUB_WORKFLOW"] ?? "").split("@")[0].trim();
+    const job = (env["GITHUB_JOB"] ?? "").trim();
+    const matrix = matrixLeg((env["INPUT_LANE-MATRIX"] ?? "").trim());
+    const suffix = (env["INPUT_CACHE-KEY-SUFFIX"] ?? "").trim();
+    return `${workflow}#${job}${matrix ? `#matrix=${matrix}` : ""}${suffix ? `#suffix=${suffix}` : ""}`;
+}
+/** 16 hex characters of the lane identity, for object names. */
+function laneHash(env) {
+    return (0, node_crypto_1.createHash)("sha256").update(laneIdentity(env)).digest("hex").slice(0, 16);
+}
+
+
+/***/ }),
+
 /***/ 29720:
 /***/ ((__unused_webpack_module, exports) => {
 
@@ -61476,6 +61532,12 @@ exports.saveFamily = saveFamily;
  * they are `MIN_EVICT_AGE_MS` old, and the janitor evicts superseded
  * generations first, so the bucket holds about one live generation per key.
  *
+ * Lanes (setup-soldr#825): many jobs share one build key and compile different
+ * units, so a generation is named `<key>-g<run>[-<attempt>]-l<lane>`
+ * (`laneHash`). Restore takes this lane's newest generation, else the newest of
+ * any lane; "superseded" is judged per lane. Names without `-l<lane>` still
+ * restore and are superseded by any newer generation of their key.
+ *
  * Eviction is owned by the merge-queue singleton: only a `merge_group` run
  * sweeps the bucket down to `s3-cache-limit`. Every other run only reads and
  * writes its own keys, so concurrent runs never race a sweep.
@@ -61497,6 +61559,7 @@ const failed_job_save_js_1 = __nccwpck_require__(48188);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const persistent_root_js_1 = __nccwpck_require__(75163);
 const cache_keys_js_1 = __nccwpck_require__(15606);
+const lane_identity_js_1 = __nccwpck_require__(90208);
 const compile_cache_stats_js_1 = __nccwpck_require__(63355);
 exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
@@ -61724,6 +61787,10 @@ function keyOfObject(family, name) {
     return inner.endsWith(SUFFIX) ? inner.slice(0, -SUFFIX.length) : inner;
 }
 const newestFirst = (a, b) => b.lastModified.getTime() - a.lastModified.getTime() || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
+/** The lane a generation object was written by; empty for bare and legacy names. */
+function laneOf(name) {
+    return /-g\d+(?:-\d+)?-l([0-9a-f]{16})\.tar\.zst$/.exec(name)?.[1] ?? "";
+}
 /** True when `name` is `key`'s bare object or one of its generations (#820). */
 function isLineageObject(family, name, key) {
     if (!name.endsWith(SUFFIX))
@@ -61736,12 +61803,13 @@ function isLineageObject(family, name, key) {
  * (#820), else the newest match of the first restore prefix that has one.
  * One LIST replaces the old exact HEAD, so a warm hit costs the same round trip.
  */
-async function findRestoreObject(client, family, key, restorePrefixes, signal) {
+async function findRestoreObject(client, family, key, restorePrefixes, signal, lane = "") {
     const lineage = (await client.list(objectName(family, key).slice(0, -SUFFIX.length), signal))
         .filter((o) => isLineageObject(family, o.name, key))
         .sort(newestFirst);
-    if (lineage[0])
-        return { name: lineage[0].name, key: keyOfObject(family, lineage[0].name), exact: true };
+    const best = lineage.find((o) => lane !== "" && laneOf(o.name) === lane) ?? lineage[0];
+    if (best)
+        return { name: best.name, key: keyOfObject(family, best.name), exact: true };
     for (const prefix of restorePrefixes) {
         if (!prefix)
             continue;
@@ -61751,8 +61819,8 @@ async function findRestoreObject(client, family, key, restorePrefixes, signal) {
     }
     return null;
 }
-async function restoreState(client, family, key, restorePrefixes, signal) {
-    const hit = await findRestoreObject(client, family, key, restorePrefixes, signal);
+async function restoreState(client, family, key, restorePrefixes, signal, lane = "") {
+    const hit = await findRestoreObject(client, family, key, restorePrefixes, signal, lane);
     if (hit)
         return { hit: true, wipeDetected: false, exact: hit.exact, name: hit.name };
     // A miss in a family that still holds other objects is an ordinary cold
@@ -61766,24 +61834,28 @@ function sweepAllowed(eventName) {
     return eventName === exports.SINGLETON_EVENT;
 }
 /** Only the build family writes generations. */
-const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?\.tar\.zst$/;
+const GENERATION_NAME = /^(build\/.*)-g\d+(?:-\d+)?(?:-l[0-9a-f]{16})?\.tar\.zst$/;
 /**
- * Generations that a newer generation of the same key supersedes (#820).
- * The newest generation and every bare object stay live.
+ * Generations that a newer generation supersedes (#820): of the same key and
+ * lane (#825), or, for a name without a lane, of the same key. Bare objects and
+ * each lane's newest generation stay live.
  */
 function supersededGenerations(objects) {
-    const newest = new Map();
-    const gens = [];
-    for (const o of objects) {
+    const superseded = new Set();
+    const newerKeys = new Set();
+    const newerLanes = new Set();
+    for (const o of [...objects].sort(newestFirst)) {
         const base = GENERATION_NAME.exec(o.name)?.[1];
         if (base === undefined)
             continue;
-        gens.push([base, o]);
-        const cur = newest.get(base);
-        if (!cur || newestFirst(o, cur) < 0)
-            newest.set(base, o);
+        const lane = laneOf(o.name);
+        if (lane ? newerLanes.has(`${base} ${lane}`) : newerKeys.has(base))
+            superseded.add(o.name);
+        newerKeys.add(base);
+        if (lane)
+            newerLanes.add(`${base} ${lane}`);
     }
-    return new Set(gens.filter(([base, o]) => newest.get(base) !== o).map(([, o]) => o.name));
+    return superseded;
 }
 function planEviction(objects, opts) {
     const total = objects.reduce((n, o) => n + o.size, 0);
@@ -61830,8 +61902,9 @@ function seedL2(l2Root, family, key, archive) {
 }
 /**
  * Delete `key`'s generations other than `keepName` once they are
- * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep). Only
- * `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
+ * `MIN_EVICT_AGE_MS` old (#820, the S3 side of #682's supersede sweep): those of
+ * `keepName`'s lane and legacy ones without a lane (#825), never another
+ * lane's. Only `<family>/<key>-g*` objects are touched: the bare object stays the fallback,
  * and a young generation may still be downloading in a concurrent job. Best
  * effort: a failure is logged, never thrown.
  */
@@ -61841,6 +61914,9 @@ async function sweepSupersededGenerations(client, opts) {
         const prefix = `${opts.family}/${(0, cache_keys_js_1.buildCacheGenerationPrefix)(opts.key)}`;
         for (const obj of await client.list(prefix)) {
             if (obj.name === opts.keepName || !isLineageObject(opts.family, obj.name, opts.key))
+                continue;
+            const lane = laneOf(obj.name);
+            if (lane && lane !== laneOf(opts.keepName))
                 continue;
             if (opts.now.getTime() - obj.lastModified.getTime() < exports.MIN_EVICT_AGE_MS)
                 continue;
@@ -62016,6 +62092,8 @@ function planS3BuildSave(req) {
     });
     if (!("key" in plan) || !plan.generation)
         return plan;
+    // #825: every lane of a run has the same run id.
+    const laned = { key: `${plan.key}-l${(0, lane_identity_js_1.laneHash)(req.env)}`, generation: true };
     const event = (req.env["GITHUB_EVENT_NAME"] ?? "").trim();
     let remote = "auto";
     try {
@@ -62025,7 +62103,7 @@ function planS3BuildSave(req) {
     if (PULL_REQUEST_EVENTS.has(event) && remote !== "true") {
         return { skip: `warm hit on ${req.exactKey}; a pull request does not write a generation the merge queue or default branch would restore (set save-cache-remote: true to opt in)` };
     }
-    return plan;
+    return laned;
 }
 /** Runner-local L2 seed directory (sibling of the action cache root). */
 function l2RootFor(env, cacheRoot) {
@@ -62068,7 +62146,7 @@ async function restoreFamily(client, opts) {
     let state = { hit: false, wipeDetected: false, exact: false, name: "" };
     try {
         const remote = await budget.run(async (signal) => {
-            const found = await restoreState(client, family, key, restoreKeys, signal);
+            const found = await restoreState(client, family, key, restoreKeys, signal, opts.lane);
             if (!found.hit)
                 return found;
             const parent = path.dirname(archivePath);

@@ -143,3 +143,30 @@ test("setup-soldr#796: the shared tools dir is exported under the soldr root unl
   assert.deepEqual(resolveSharedToolsDir({ SOLDR_SHARED_TOOLS_DIR: "off" }, root), { dir: null, exportValue: null });
   assert.deepEqual(resolveSharedToolsDir({ SOLDR_SHARED_TOOLS_DIR: "0" }, root), { dir: null, exportValue: null });
 });
+
+test("#824: matrix legs of one job get distinct plan keys", () => {
+  const env = {
+    GITHUB_WORKFLOW_REF: "o/r/.github/workflows/ci.yml@refs/pull/1/merge", GITHUB_JOB: "rust-cross-lint",
+    "INPUT_LANE-MATRIX": '{"target":"x86_64-pc-windows-msvc","os":"linux"}',
+  };
+  const targets = ["x86_64-unknown-linux-gnu"];
+  const planFor = (e: Record<string, string>) =>
+    cataloguePlanKeys({ ...parts, job: catalogueJobIdentity(e, targets) }, null).restoreKeys;
+  const windows = planFor(env);
+  const darwin = planFor({ ...env, "INPUT_LANE-MATRIX": '{"target":"aarch64-apple-darwin","os":"linux"}' });
+  assert.notEqual(windows[1], darwin[1]);
+  // Key order and formatting of the matrix do not split a leg.
+  assert.deepEqual(planFor({ ...env, "INPUT_LANE-MATRIX": '{\n  "os": "linux",\n  "target": "x86_64-pc-windows-msvc"\n}' }), windows);
+  // Outside a matrix the identity is what it was, so existing plans still restore.
+  const plain = { GITHUB_WORKFLOW_REF: env.GITHUB_WORKFLOW_REF, GITHUB_JOB: env.GITHUB_JOB };
+  for (const none of ["", "null", "{}"]) {
+    assert.equal(catalogueJobIdentity({ ...plain, "INPUT_LANE-MATRIX": none }, targets),
+      "o/r/.github/workflows/ci.yml#rust-cross-lint#x86_64-unknown-linux-gnu");
+  }
+  assert.notEqual(catalogueJobIdentity({ ...plain, "INPUT_CACHE-KEY-SUFFIX": "release" }, targets), catalogueJobIdentity(plain, targets));
+});
+
+test("#824: action.yml hands the action the matrix leg", () => {
+  const yml = fs.readFileSync("action.yml", "utf8");
+  assert.match(yml, /^  lane-matrix:\n(?:    .*\n)*?    default: \$\{\{ toJSON\(matrix\) \}\}$/m);
+});

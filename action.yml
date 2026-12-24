@@ -196,6 +196,13 @@ inputs:
     description: Optional extra suffix appended to the cache key.
     required: false
     default: ""
+  lane-matrix:
+    description: >
+      Internal; leave unset. The job's matrix leg, which tells matrix legs apart
+      in the catalogue plan key and the S3 build-cache generation name
+      (setup-soldr#824, #825).
+    required: false
+    default: ${{ toJSON(matrix) }}
   key:
     description: 'Build-cache key override. "auto" opts into Phase 1 nearest clean ancestor selection; other cache families retain their identity keys.'
     required: false

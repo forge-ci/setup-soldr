@@ -29,12 +29,14 @@ import {
   runJanitor,
   saveFamily,
   savePhase,
+  supersededGenerations,
   sigv4Authorization,
   sweepAllowed,
   type S3Object,
   type TransportRequest,
   type TransportResponse,
 } from "../src/lib/s3-cache.js";
+import { laneHash } from "../src/lib/lane-identity.js";
 
 const NOW = new Date(Date.UTC(2026, 9, 30, 12, 0, 0));
 const EMPTY_SHA = crypto.createHash("sha256").update("").digest("hex");
@@ -567,8 +569,8 @@ test("#820 planS3BuildSave mirrors #682: warm hits save a generation only above 
   const warm = { hit: true, wipeDetected: false, exact: true, name: `build/${GKEY}.tar.zst` };
   const cold = { hit: false, wipeDetected: false, exact: false, name: "" };
   const base = { exactKey: GKEY, minCompiles: 1, runId: "777", runAttempt: "1", env: { GITHUB_EVENT_NAME: "push" } };
-  assert.deepEqual(planS3BuildSave({ ...base, state: warm, newCompiles: 1057 }), { key: `${GKEY}-g777`, generation: true });
-  assert.deepEqual(planS3BuildSave({ ...base, runAttempt: "2", state: warm, newCompiles: 5 }), { key: `${GKEY}-g777-2`, generation: true });
+  assert.deepEqual(planS3BuildSave({ ...base, state: warm, newCompiles: 1057 }), { key: `${GKEY}-g777-l${laneHash(base.env)}`, generation: true });
+  assert.deepEqual(planS3BuildSave({ ...base, runAttempt: "2", state: warm, newCompiles: 5 }), { key: `${GKEY}-g777-2-l${laneHash(base.env)}`, generation: true });
   const below = planS3BuildSave({ ...base, minCompiles: 10, state: warm, newCompiles: 9 });
   assert.ok("skip" in below && /9 new compile\(s\) < 10/.test(below.skip));
   assert.ok("skip" in planS3BuildSave({ ...base, state: warm, newCompiles: 0 }));
@@ -587,7 +589,7 @@ test("#820 a pull request never writes a generation the queue or master would re
   // An explicit save-cache-remote: true is the caller's own decision.
   assert.deepEqual(
     planS3BuildSave({ ...base, env: { GITHUB_EVENT_NAME: "pull_request", "INPUT_SAVE-CACHE-REMOTE": "true" } }),
-    { key: `${GKEY}-g777`, generation: true },
+    { key: `${GKEY}-g777-l${laneHash({})}`, generation: true },
   );
   for (const event of ["push", "merge_group", "schedule", "workflow_dispatch"]) {
     assert.ok("key" in planS3BuildSave({ ...base, env: { GITHUB_EVENT_NAME: event } }), event);
@@ -603,4 +605,65 @@ test("#820 the janitor evicts superseded generations before older live objects",
   ]);
   const plan = planEviction(list, { limit: 130, now: NOW, protectedNames: new Set() });
   assert.deepEqual(plan.toDelete.map((o) => o.name), ["build/k-g1.tar.zst"]);
+});
+
+// --- lanes (setup-soldr#825) --------------------------------------------------
+
+const LANE_A = laneHash({ GITHUB_WORKFLOW_REF: "o/r/.github/workflows/ci.yml@main", GITHUB_JOB: "fast-gate" });
+const LANE_B = laneHash({ GITHUB_WORKFLOW_REF: "o/r/.github/workflows/ci.yml@main", GITHUB_JOB: "macos-artifacts" });
+
+test("#825 two lanes of one run write distinct generations", () => {
+  const warm = { hit: true, wipeDetected: false, exact: true, name: `build/${GKEY}.tar.zst` };
+  const plan = (job: string, matrix: string) => planS3BuildSave({
+    state: warm, exactKey: GKEY, newCompiles: 5, minCompiles: 1, runId: "777", runAttempt: "1",
+    env: { GITHUB_EVENT_NAME: "push", GITHUB_JOB: job, "INPUT_LANE-MATRIX": matrix },
+  });
+  const a = plan("lint", '{"target":"windows"}');
+  const b = plan("lint", '{"target":"darwin"}');
+  assert.ok("key" in a && "key" in b);
+  assert.notEqual(a.key, b.key);
+  assert.match(a.key, new RegExp(`^${GKEY}-g777-l[0-9a-f]{16}$`));
+});
+
+test("#825 restore prefers this lane's newest generation, then any lane's, and reads legacy names", async () => {
+  const fake = new FakeS3({
+    [`build/${GKEY}.tar.zst`]: stored("bare", 4 * DAY),
+    [`build/${GKEY}-g50.tar.zst`]: stored("legacy", 3 * DAY),
+    [`build/${GKEY}-g100-l${LANE_A}.tar.zst`]: stored("a100", 2 * DAY),
+    [`build/${GKEY}-g200-l${LANE_B}.tar.zst`]: stored("b200", DAY),
+  });
+  const find = (lane: string) => findRestoreObject(client(fake), "build", GKEY, [], undefined, lane);
+  assert.equal((await find(LANE_A))?.name, `build/${GKEY}-g100-l${LANE_A}.tar.zst`);
+  assert.equal((await find(LANE_B))?.name, `build/${GKEY}-g200-l${LANE_B}.tar.zst`);
+  const fallback = await find("0000000000000000");
+  assert.equal(fallback?.name, `build/${GKEY}-g200-l${LANE_B}.tar.zst`);
+  assert.equal(fallback?.exact, true);
+
+  const legacy = new FakeS3({
+    [`build/${GKEY}.tar.zst`]: stored("bare", 4 * DAY),
+    [`build/${GKEY}-g50-2.tar.zst`]: stored("legacy", 3 * DAY),
+  });
+  assert.equal((await findRestoreObject(client(legacy), "build", GKEY, [], undefined, LANE_A))?.name, `build/${GKEY}-g50-2.tar.zst`);
+});
+
+test("#825 a lane's sweep and the janitor treat each lane's generation as live", async () => {
+  const fake = new FakeS3({
+    [`build/${GKEY}-g50.tar.zst`]: stored("legacy", 3 * DAY),
+    [`build/${GKEY}-g100-l${LANE_A}.tar.zst`]: stored("a100", 2 * DAY),
+    [`build/${GKEY}-g100-l${LANE_B}.tar.zst`]: stored("b100", 2 * DAY),
+  });
+  await savePhase(client(fake), {
+    family: "build", key: GKEY, generationKey: `${GKEY}-g300-l${LANE_A}`, archive: Buffer.from("a300"),
+    eventName: "push", limit: 1e9, now: NOW, l2Root: "/unused", log: () => {},
+    state: { hit: true, wipeDetected: false, exact: true, name: `build/${GKEY}-g100-l${LANE_A}.tar.zst` },
+  });
+  assert.deepEqual([...fake.deleted].sort(), [`build/${GKEY}-g100-l${LANE_A}.tar.zst`, `build/${GKEY}-g50.tar.zst`].sort());
+
+  const object = (name: string, age: number) => ({ name, size: 1, lastModified: new Date(NOW.getTime() - age) });
+  assert.deepEqual([...supersededGenerations([
+    object("build/k-g1.tar.zst", 4 * DAY),
+    object(`build/k-g2-l${LANE_A}.tar.zst`, 3 * DAY),
+    object(`build/k-g3-2-l${LANE_A}.tar.zst`, 2 * DAY),
+    object(`build/k-g3-l${LANE_B}.tar.zst`, DAY),
+  ])].sort(), ["build/k-g1.tar.zst", `build/k-g2-l${LANE_A}.tar.zst`]);
 });

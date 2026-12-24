@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Matrix legs and lanes sharing a build key no longer overwrite each other
+  (#824, #825). A lane is the workflow path, job id, matrix leg (the internal
+  `lane-matrix` input, filled by the runner) and `cache-key-suffix`. The
+  catalogue plan is keyed on it, so each leg restores its own bundle; a matrix
+  leg or suffixed job starts one cold run on the new key. S3 generations are
+  now `<key>-g<run>[-<attempt>]-l<lane>`; restore takes this lane's newest and
+  falls back to the newest of any lane, legacy names included.
+
 - `verify-compile-cache` no longer calls a job served by soldr's verdict
   ledger a bypass (obs-rust/obs-studio#7335). When soldr replays `clippy`,
   `fmt --check`, `dylint` and the like from a saved passing verdict, the check

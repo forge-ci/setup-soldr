@@ -17,7 +17,8 @@
 // entry serve every Linux job, so the layer is now two entries:
 //   - a bundle of `assets/<sha256>` files, keyed on the set of digests a job
 //     fetched (jobs that fetch the same set share it);
-//   - a tiny per-job plan naming that set, keyed on the job, soldr version
+//   - a tiny per-job plan naming that set, keyed on the job (and matrix leg,
+//     #824), soldr version
 //     and catalogue generation, so the next run of the job knows which
 //     bundle to restore before soldr has run. Exact-digest keys from a soldr
 //     download plan (forge-ci/soldr#5187) can replace the plan later.
@@ -27,6 +28,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { laneIdentity } from "./lane-identity.js";
 
 export const SHARED_TOOLS_ENV = "SOLDR_SHARED_TOOLS_DIR";
 const BUNDLE_PREFIX = "setup-soldr-catalogue-v2";
@@ -71,15 +73,13 @@ export function catalogueExecutionContext(o: { soldrRoot: string; dockerenv: boo
   return o.soldrRoot.replace(/\\/g, "/").startsWith("/__w/") ? "container" : "host";
 }
 
-/** Workflow path (without its ref), job id and declared targets. */
+/** The lane (workflow path, job id, matrix leg; see laneIdentity) and declared targets. */
 export function catalogueJobIdentity(
   env: Readonly<Record<string, string | undefined>>,
   targets: readonly string[],
 ): string {
-  const workflow = (env["GITHUB_WORKFLOW_REF"] ?? env["GITHUB_WORKFLOW"] ?? "").split("@")[0]!.trim();
-  const job = (env["GITHUB_JOB"] ?? "").trim();
   const sorted = [...new Set(targets.map((t) => t.trim()).filter(Boolean))].sort();
-  return `${workflow}#${job}#${sorted.join(",")}`;
+  return `${laneIdentity(env)}#${sorted.join(",")}`;
 }
 
 /** The bundle key: layout plus the hash of the digest set. */
