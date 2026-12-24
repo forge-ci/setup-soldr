@@ -17,6 +17,7 @@ import {
   restoreFamily as s3RestoreFamily,
 } from "./lib/s3-cache.js";
 import { laneHash } from "./lib/lane-identity.js";
+import { restoreCatalogueFromS3 } from "./lib/catalogue-s3.js";
 import {
   PERSISTENT_ROOT_ENV,
   activePersistentRoot,
@@ -95,7 +96,7 @@ import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
 import { cargoRegistryRestoreMs, restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
 import { defaultBranchFromEvent, diagnoseCacheMiss, githubCacheLister } from "./lib/cache-miss-diagnostic.js";
 import {
-  catalogueBundleKey, catalogueBundlePaths, catalogueEntryDigests, catalogueExecutionContext,
+  catalogueBundleKey, catalogueAssetsDir, catalogueBundlePaths, catalogueEntryDigests, catalogueExecutionContext,
   catalogueGeneration, catalogueJobIdentity, cataloguePlanFile, cataloguePlanKeys,
   catalogueValidDigestsFile, parseCataloguePlan, resolveSharedToolsDir, SHARED_TOOLS_ENV, type CatalogueKeyParts,
 } from "./lib/catalogue-cache.js";
@@ -1056,14 +1057,25 @@ export async function run(): Promise<void> {
       planned = [];
     }
     const bundleKey = planned.length > 0 ? catalogueBundleKey(keyParts, planned) : "";
-    const bundleRestore = bundleKey
-      ? await restoreCacheSafe(catalogueBundlePaths(result.soldrRoot, planned), bundleKey, [], logger, {
-        layer: "catalogue-cache", immutable: true,
-      })
-      : { hit: false, matchedKey: "" };
+    // #826: large bundles live in S3, so ask there first when it is set up.
+    const s3 = bundleKey && !remoteCacheBypassed("catalogue-cache", (m) => logger.log(m)) ? s3ConfigFromEnv(process.env) : null;
+    let fromS3 = false;
+    if (s3) {
+      for (const secret of s3CredentialValues(process.env)) core.setSecret(secret);
+      fromS3 = await restoreCatalogueFromS3(s3.client(), {
+        digests: planned, assetsDir: catalogueAssetsDir(result.soldrRoot), log: (m) => logger.log(m),
+      });
+    }
+    const bundleRestore = fromS3
+      ? { hit: true, matchedKey: bundleKey }
+      : bundleKey
+        ? await restoreCacheSafe(catalogueBundlePaths(result.soldrRoot, planned), bundleKey, [], logger, {
+          layer: "catalogue-cache", immutable: true,
+        })
+        : { hit: false, matchedKey: "" };
     logger.log(
       `catalogue-cache: plan=${planRestore.matchedKey || "(none)"} digests=${planned.length} ` +
-      `bundle=${bundleKey || "(none)"} hit=${bundleRestore.hit} context=${keyParts.context}`,
+      `bundle=${bundleKey || "(none)"} hit=${bundleRestore.hit} source=${fromS3 ? "s3" : "actions"} context=${keyParts.context}`,
     );
     core.saveState("catalogueCacheEnabled", "true");
     core.saveState("catalogueCacheKeyParts", JSON.stringify(keyParts));
