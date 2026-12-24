@@ -9,7 +9,7 @@
     "A changed test file selects the suite that lists it plus the suites of every test that imports it; an added/renamed/deleted test file, or one in no suite and not unlisted, selects everything.",
     "The selector then checks the declared result against the import graph of every test file and fails the run if a suite whose tests import the changed file was not selected (the under-selection guard).",
     "The rules were derived from the measured import graph (node ci/select-tests.mjs graph) and are kept honest by `check`: a synthetic edit to every file any test reads must select that test's suite through these rules alone.",
-    "opaque: tests whose string literals are data, not file reads (the selector's own test names fixture paths); the literal-path heuristic skips them, their imports still count."
+    "opaque: tests whose string literals are data, not file reads (the selector's own test names fixture paths; the soldr bump script and its test name the files it rewrites, which the test only reads as temp fixtures); the literal-path heuristic skips them, their imports still count."
   ],
   "suites": {
     "action": [
@@ -91,6 +91,7 @@
       "__tests__/soldr-mini-cache.test.ts",
       "__tests__/prepare-dylint.test.ts",
       "__tests__/dylint-pins.test.ts",
+      "__tests__/bump-default-soldr.test.ts",
       "__tests__/dylint-nightly.test.ts",
       "__tests__/blessed-cross-prepare.test.ts",
       "__tests__/tool-cache-store.test.ts",
@@ -258,6 +259,8 @@
         "src/lib/phase-timing.ts",
         "src/lib/prepare-dylint.ts",
         "src/lib/dylint-pins.ts",
+        "scripts/bump-default-soldr.mjs",
+        "scripts/bump-default-soldr.d.mts",
         "src/lib/python-json.ts",
         "src/lib/resolve-setup.ts",
         "src/lib/rustup-tool-cache.ts",
@@ -317,6 +320,8 @@
     }
   ],
   "opaque": [
-    "__tests__/select-tests.test.ts"
+    "__tests__/select-tests.test.ts",
+    "__tests__/bump-default-soldr.test.ts",
+    "scripts/bump-default-soldr.mjs"
   ]
 }
