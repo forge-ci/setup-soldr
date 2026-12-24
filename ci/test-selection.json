@@ -33,6 +33,7 @@
       "__tests__/release-readiness.test.ts",
       "__tests__/delete-run-scoped-caches.test.ts",
       "__tests__/yank-audit.test.ts",
+      "__tests__/cross-prepare-archive.test.ts",
       "__tests__/cook-delta-default.test.ts",
       "__tests__/failed-job-save.test.ts",
       "__tests__/save-policy.test.ts",
@@ -286,6 +287,9 @@
       "paths": [
         "cook/action.yml",
         ".github/workflows/rust-ci.yml",
+        ".github/workflows/cross-prepare.yml",
+        "scripts/cross-prepare-archive.mjs",
+        "scripts/cross-prepare-archive.d.mts",
         ".github/workflows/update-v0-tag.yml",
         ".github/workflows/cook-downstream-rematerialization.yml",
         "scripts/delete-run-scoped-caches.mjs",
@@ -322,6 +326,7 @@
   "opaque": [
     "__tests__/select-tests.test.ts",
     "__tests__/bump-default-soldr.test.ts",
-    "scripts/bump-default-soldr.mjs"
+    "scripts/bump-default-soldr.mjs",
+    "scripts/cross-prepare-archive.mjs"
   ]
 }
