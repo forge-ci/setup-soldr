@@ -102,6 +102,8 @@ export interface CookLayerRestoreInfo {
   matchedKey: string;
   archivePath: string;
   archiveBytes: number;
+  /** The cook store file a local, shared or peer hit was read from (#771). */
+  storeFile?: string;
   retryRemote?: () => Promise<CookLayerRestoreInfo>;
 }
 
@@ -688,7 +690,10 @@ async function restorePersistentBase(
     const bytes = await cookStoreGet(root, opts.baseKey, opts.baseArchivePath);
     if (bytes > 0) {
       opts.log(`${label}: local store hit key=${opts.baseKey} archive=${bytes}B (#675)`);
-      return { hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath, archiveBytes: bytes };
+      return {
+        hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath, archiveBytes: bytes,
+        storeFile: cookStorePath(root, opts.baseKey),
+      };
     }
   } catch (err) {
     warn(`${label}: local store read failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -701,7 +706,7 @@ async function restorePersistentBase(
         opts.log(`${label}: shared store hit key=${opts.baseKey} archive=${bytes}B (#765)`);
         return {
           hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath,
-          archiveBytes: bytes, retryRemote: restoreRemote,
+          archiveBytes: bytes, retryRemote: restoreRemote, storeFile: cookStorePath(sharedRoot, opts.baseKey),
         };
       }
     } catch (err) {
@@ -716,7 +721,7 @@ async function restorePersistentBase(
         opts.log(`${label}: peer store hit key=${opts.baseKey} archive=${bytes}B`);
         return {
           hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath,
-          archiveBytes: bytes, retryRemote: restoreRemote,
+          archiveBytes: bytes, retryRemote: restoreRemote, storeFile: cookStorePath(peer, opts.baseKey),
         };
       }
     } catch (err) {

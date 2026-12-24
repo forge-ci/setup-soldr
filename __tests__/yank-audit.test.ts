@@ -13,6 +13,8 @@ import {
   resolveYankAuditResult,
   type YankAuditDependency,
 } from "../src/lib/yank-audit.js";
+import { describeEviction, evictRestoredEntries, type EvictionDeps, type RestoredEntry } from "../src/lib/yank-evict.js";
+import { S3Client, type Transport } from "../src/lib/s3-cache.js";
 
 const CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index";
 
@@ -272,6 +274,107 @@ test("lost and hung bundled workers trigger a bounded foreground recheck", async
     writeYankAuditResult(result, { status: "pending" });
     const stalled = await resolveYankAuditResult(result, () => new Promise(() => {}), { backgroundDeadlineMs: 10, fallbackDeadlineMs: 10 });
     assert.equal(stalled.status, "not-checked");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// setup-soldr#771: the repair must go to the tier the entry was restored from.
+const restoredKey = "setup-soldr-buildcache-v3-linux-x64-abc-static-0864-s886";
+
+function evictionHarness(options: {
+  actionsIds?: number[];
+  actionsStatus?: number;
+  s3Status?: { head?: number; delete?: number };
+  s3Gate?: { save: boolean; reason: string };
+} = {}) {
+  const calls: string[] = [];
+  const transport: Transport = async (request) => {
+    calls.push(`s3 ${request.method} ${new URL(request.url).pathname}`);
+    const status = request.method === "HEAD" ? options.s3Status?.head ?? 200 : options.s3Status?.delete ?? 204;
+    return { status, body: Buffer.alloc(0) };
+  };
+  const deps: EvictionDeps = {
+    actions: {
+      owner: "o",
+      repo: "r",
+      token: "t",
+      listCachesForKey: async (key) => {
+        calls.push(`actions list ${key}`);
+        return (options.actionsIds ?? []).map((id) => ({ id, key, size_in_bytes: 1, created_at: "2026-01-01T00:00:00Z" }));
+      },
+      deleteCacheById: async (id) => {
+        calls.push(`actions delete ${id}`);
+        if (options.actionsStatus) throw Object.assign(new Error("denied"), { status: options.actionsStatus });
+      },
+    },
+    s3: new S3Client({ bucket: "b", endpoint: "s3.example", region: "r", accessKey: "a", secretKey: "s", transport }),
+    s3Gate: options.s3Gate ?? { save: true, reason: "" },
+    log: () => undefined,
+  };
+  return { calls, deps };
+}
+
+const restored = (tier: RestoredEntry["tier"], files?: string[]): RestoredEntry =>
+  ({ layer: "build-cache", key: restoredKey, tier, files });
+
+test("an S3-restored entry is deleted from S3, not looked up in the Actions cache", async () => {
+  const { calls, deps } = evictionHarness();
+  const [outcome] = await evictRestoredEntries([restored("s3")], deps);
+  assert.equal(outcome!.evicted, true);
+  assert.deepEqual(calls, [
+    `s3 HEAD /b/build/${restoredKey}.tar.zst`,
+    `s3 DELETE /b/build/${restoredKey}.tar.zst`,
+  ]);
+  const report = describeEviction([outcome!], ["serde"]);
+  assert.match(report, /^evicted layer=build-cache tier=s3 /);
+  assert.match(report, /cargo update -p serde/);
+});
+
+test("an Actions-restored entry is deleted from the Actions cache only", async () => {
+  const { calls, deps } = evictionHarness({ actionsIds: [7] });
+  const [outcome] = await evictRestoredEntries([restored("actions")], deps);
+  assert.equal(outcome!.evicted, true);
+  assert.deepEqual(calls, [`actions list ${restoredKey}`, "actions delete 7"]);
+});
+
+test("zero matched entries is reported as not evicted, naming key and tier", async () => {
+  for (const tier of ["actions", "s3"] as const) {
+    const { deps } = evictionHarness({ s3Status: { head: 404 } });
+    const outcomes = await evictRestoredEntries([restored(tier)], deps);
+    assert.equal(outcomes[0]!.evicted, false);
+    const report = describeEviction(outcomes, ["serde"]);
+    assert.ok(report.startsWith(`NOT evicted layer=build-cache tier=${tier} key=${restoredKey} (`), report);
+    assert.match(report, /cache: false/);
+    assert.doesNotMatch(report, /no longer restores/);
+  }
+});
+
+test("permission denied and forbidden S3 writes are not reported as evicted", async () => {
+  const cases: [RestoredEntry, Parameters<typeof evictionHarness>[0], RegExp][] = [
+    [restored("actions"), { actionsIds: [7], actionsStatus: 403 }, /actions: write/],
+    [restored("s3"), { s3Status: { delete: 403 } }, /HTTP 403/],
+    [restored("s3"), { s3Gate: { save: false, reason: "save-cache=false" } }, /save-cache=false/],
+    [restored("fleet"), {}, /cannot delete from the fleet tier/],
+    [restored("snapshot"), {}, /cannot delete from the snapshot tier/],
+  ];
+  for (const [entry, options, detail] of cases) {
+    const [outcome] = await evictRestoredEntries([entry], evictionHarness(options).deps);
+    assert.equal(outcome!.evicted, false);
+    assert.match(outcome!.detail, detail);
+  }
+});
+
+test("local copies of a restored entry are removed", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-yank-evict-"));
+  try {
+    for (const tier of ["l2", "cook-store", "s3"] as const) {
+      const file = path.join(root, `${tier}.tar.zst`);
+      fs.writeFileSync(file, "x");
+      const [outcome] = await evictRestoredEntries([restored(tier, [file])], evictionHarness().deps);
+      assert.equal(outcome!.evicted, true);
+      assert.equal(fs.existsSync(file), false);
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

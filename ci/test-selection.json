@@ -213,6 +213,7 @@
         "src/lib/stats-collector.ts",
         "src/lib/verdict-*.ts",
         "src/lib/yank-audit.ts",
+        "src/lib/yank-evict.ts",
         "src/lib/zccache-seed.ts",
         "src/lib/seed-isolated-cache.ts",
         "src/lib/detect-shared-target-warning.ts",

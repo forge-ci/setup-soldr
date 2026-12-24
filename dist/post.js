@@ -53916,7 +53916,10 @@ async function restorePersistentBase(root, opts, warn, restore) {
         const bytes = await (0, cook_local_store_js_1.cookStoreGet)(root, opts.baseKey, opts.baseArchivePath);
         if (bytes > 0) {
             opts.log(`${label}: local store hit key=${opts.baseKey} archive=${bytes}B (#675)`);
-            return { hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath, archiveBytes: bytes };
+            return {
+                hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath, archiveBytes: bytes,
+                storeFile: (0, cook_local_store_js_1.cookStorePath)(root, opts.baseKey),
+            };
         }
     }
     catch (err) {
@@ -53930,7 +53933,7 @@ async function restorePersistentBase(root, opts, warn, restore) {
                 opts.log(`${label}: shared store hit key=${opts.baseKey} archive=${bytes}B (#765)`);
                 return {
                     hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath,
-                    archiveBytes: bytes, retryRemote: restoreRemote,
+                    archiveBytes: bytes, retryRemote: restoreRemote, storeFile: (0, cook_local_store_js_1.cookStorePath)(sharedRoot, opts.baseKey),
                 };
             }
         }
@@ -53946,7 +53949,7 @@ async function restorePersistentBase(root, opts, warn, restore) {
                 opts.log(`${label}: peer store hit key=${opts.baseKey} archive=${bytes}B`);
                 return {
                     hit: true, matchedKey: opts.baseKey, archivePath: opts.baseArchivePath,
-                    archiveBytes: bytes, retryRemote: restoreRemote,
+                    archiveBytes: bytes, retryRemote: restoreRemote, storeFile: (0, cook_local_store_js_1.cookStorePath)(peer, opts.baseKey),
                 };
             }
         }
@@ -68351,6 +68354,146 @@ async function runYankAuditWorker(configPath, resultPath) {
 
 /***/ }),
 
+/***/ 40574:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.cookStoreFiles = cookStoreFiles;
+exports.evictRestoredEntries = evictRestoredEntries;
+exports.describeEviction = describeEviction;
+/**
+ * Eviction of restored entries that failed the yank audit (setup-soldr#771).
+ *
+ * The repair must go to the tier the entry was restored from: an S3 object is
+ * invisible to the Actions cache API, which reported `deleted=0/0` for it.
+ */
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const cache_eviction_js_1 = __nccwpck_require__(15795);
+const cook_local_store_js_1 = __nccwpck_require__(15509);
+const s3_cache_js_1 = __nccwpck_require__(68810);
+/** The cook store files a base-layer key may have been written to (#675, #765). */
+function cookStoreFiles(roots, key) {
+    return [...new Set(roots.filter((root) => Boolean(root)).map((root) => (0, cook_local_store_js_1.cookStorePath)(path.resolve(root), key)))];
+}
+function message(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+/** Remove the entry's local copies; returns how many existed. Throws on failure. */
+function removeFiles(files) {
+    let removed = 0;
+    for (const file of files) {
+        if (!fs.existsSync(file))
+            continue;
+        fs.rmSync(file);
+        removed += 1;
+    }
+    return removed;
+}
+async function evictRemote(entry, deps) {
+    if (entry.tier === "actions") {
+        const result = await (0, cache_eviction_js_1.deleteCacheEntriesByKeys)({ ...deps.actions, keys: [entry.key], log: deps.log });
+        const counts = `deleted=${result.deleted}/${result.found}`;
+        if (result.failed > 0) {
+            return { evicted: false, detail: `${counts}, failures=${result.failed}; deleting needs 'permissions: actions: write'` };
+        }
+        if (result.found === 0)
+            return { evicted: false, detail: "no Actions cache entry has this exact key" };
+        return { evicted: true, detail: counts };
+    }
+    if (entry.tier === "s3") {
+        if (!deps.s3)
+            return { evicted: false, detail: "S3 is not configured in the post step" };
+        const name = (0, s3_cache_js_1.objectName)("build", entry.key);
+        const where = `s3://${deps.s3.bucket}/${name}`;
+        if (!deps.s3Gate.save)
+            return { evicted: false, detail: `not allowed to delete ${where}: ${deps.s3Gate.reason}` };
+        if (!await deps.s3.head(name))
+            return { evicted: false, detail: `${where} does not exist` };
+        await deps.s3.delete(name);
+        return { evicted: true, detail: `deleted ${where}` };
+    }
+    if (entry.tier === "l2" || entry.tier === "cook-store")
+        return { evicted: false, detail: "no local copy was found" };
+    return { evicted: false, detail: `this action cannot delete from the ${entry.tier} tier` };
+}
+/** Evict exactly the given entries. Never throws: each failure is an outcome. */
+async function evictRestoredEntries(entries, deps) {
+    const outcomes = [];
+    for (const entry of entries) {
+        let remote;
+        try {
+            remote = await evictRemote(entry, deps);
+        }
+        catch (error) {
+            remote = { evicted: false, detail: message(error) };
+        }
+        // A surviving local copy would be restored again, and a local-only tier is
+        // evicted by removing it.
+        try {
+            const removed = removeFiles(entry.files ?? []);
+            if (removed > 0 && (entry.tier === "l2" || entry.tier === "cook-store")) {
+                remote = { evicted: true, detail: `removed ${entry.files.join(", ")}` };
+            }
+        }
+        catch (error) {
+            remote = { evicted: false, detail: `${remote.detail}; local copy could not be removed: ${message(error)}` };
+        }
+        outcomes.push({ entry, ...remote });
+    }
+    return outcomes;
+}
+/** The abort message's eviction report and a remedy that works. */
+function describeEviction(outcomes, crates) {
+    const lines = outcomes.map(({ entry, evicted, detail }) => `${evicted ? "evicted" : "NOT evicted"} layer=${entry.layer} tier=${entry.tier} key=${entry.key} (${detail})`);
+    const update = `cargo update ${[...new Set(crates)].map((name) => `-p ${name}`).join(" ")}`;
+    const stuck = !outcomes.length || outcomes.some((outcome) => !outcome.evicted);
+    return (`${lines.join("; ") || "no restored cache key was recorded"}. ` +
+        `Remedy: move Cargo.lock off the yanked version(s) (${update}) and rerun. ` +
+        "The audit reads Cargo.lock, so every restored cache aborts while it pins them. " +
+        (stuck
+            ? "An entry that was not evicted is restored again by a plain rerun; delete it by the key above, or set cache: false to build without it."
+            : "A rerun no longer restores the evicted entries; an older entry matching the same restore keys is audited again."));
+}
+
+
+/***/ }),
+
 /***/ 86661:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -68452,6 +68595,7 @@ const s3_cache_js_1 = __nccwpck_require__(68810);
 const catalogue_s3_js_1 = __nccwpck_require__(85993);
 const cache_eviction_js_1 = __nccwpck_require__(15795);
 const yank_audit_js_1 = __nccwpck_require__(23140);
+const yank_evict_js_1 = __nccwpck_require__(40574);
 const source_mtime_snapshot_js_1 = __nccwpck_require__(38502);
 const bundle_tool_cache_js_1 = __nccwpck_require__(45701);
 const failed_job_save_js_1 = __nccwpck_require__(48188);
@@ -69649,12 +69793,11 @@ async function runPost() {
     // new exact key or allowed to produce a successful job.
     if (core.getState("yankAuditStarted") === "true") {
         const auditPath = core.getState("yankAuditResultPath");
-        let cacheKeys = [];
+        let restoredEntries = [];
         try {
-            const parsed = JSON.parse(core.getState("yankAuditCacheKeys"));
-            if (Array.isArray(parsed)) {
-                cacheKeys = [...new Set(parsed.filter((key) => typeof key === "string" && key.length > 0))];
-            }
+            const parsed = JSON.parse(core.getState("yankAuditRestored"));
+            if (Array.isArray(parsed))
+                restoredEntries = parsed;
         }
         catch {
             // The result below will still be surfaced as not checked if state was
@@ -69691,7 +69834,7 @@ async function runPost() {
         }
         else if (audit.status === "clean") {
             log(`yank-audit: clean checked=${audit.checkedCount ?? 0}/${audit.dependencyCount ?? 0} ` +
-                `cache_keys=${cacheKeys.length}`);
+                `cache_keys=${restoredEntries.length}`);
         }
         else if (audit.status === "yanked") {
             const yanked = audit.yanked ?? [];
@@ -69700,21 +69843,22 @@ async function runPost() {
             const [owner, repo] = githubRepository.split("/");
             const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
                 (process.env["INPUT_TOKEN"] ?? "").trim();
-            const deletion = await (0, cache_eviction_js_1.deleteCacheEntriesByKeys)({
-                owner: owner ?? "",
-                repo: repo ?? "",
-                token,
-                keys: cacheKeys,
+            // #771: evict from the tier each entry was restored from, and drop its
+            // node-cache marker so this runner does not serve it again.
+            for (const entry of restoredEntries)
+                forge_node_cache_js_1.forgeNodeCache.reject(entry.layer);
+            const s3Config = (0, s3_cache_js_1.configFromEnv)(process.env);
+            if (s3Config)
+                for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
+                    core.setSecret(secret);
+            const outcomes = await (0, yank_evict_js_1.evictRestoredEntries)(restoredEntries, {
+                actions: { owner: owner ?? "", repo: repo ?? "", token },
+                s3: s3Config?.client() ?? null,
+                s3Gate: (0, s3_cache_js_1.allowS3Save)(process.env),
                 log,
             });
-            const deletionComplete = deletion.failed === 0 && deletion.deleted === deletion.found;
-            const repair = deletionComplete
-                ? `poisoned entries deleted=${deletion.deleted}/${deletion.found}; rerun to rebuild from a clean cache miss`
-                : `automatic deletion incomplete (deleted=${deletion.deleted}/${deletion.found}, failures=${deletion.failed}); ` +
-                    `grant the workflow actions: write permission or manually delete these exact cache keys before retrying`;
             core.setFailed(`yank-audit: restored dependency closure contains yanked crate(s): ${crates}; ` +
-                `cache key(s): ${cacheKeys.join(", ") || "unknown"}; ` +
-                `${repair}. This run is aborted.`);
+                `${(0, yank_evict_js_1.describeEviction)(outcomes, yanked.map((dependency) => dependency.name))} This run is aborted.`);
             return;
         }
     }
