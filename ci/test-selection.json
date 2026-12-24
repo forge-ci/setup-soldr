@@ -281,6 +281,7 @@
       "paths": [
         "cook/action.yml",
         ".github/workflows/rust-ci.yml",
+        ".github/workflows/update-v0-tag.yml",
         ".github/workflows/cook-downstream-rematerialization.yml",
         "scripts/delete-run-scoped-caches.mjs",
         "scripts/check-default-release-readiness.mjs"
