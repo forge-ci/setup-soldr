@@ -92,4 +92,12 @@ jobs:
           echo "Decision: v0 ${old_ref} -> ${TARGET_SHA}; dry_run=${DRY_RUN}"
           if [[ "${DRY_RUN}" == "true" ]]; then exit 0; fi
           git push --force-with-lease="refs/tags/v0:${old_ref}" origin "${TARGET_SHA}:refs/tags/v0"
-          test "$(git ls-remote origin refs/tags/v0 | cut -f1)" = "${TARGET_SHA}"
+          # The push already succeeded, but this read can reach a replica that
+          # has not caught up with it (#815). Retry for up to 15 s of backoff.
+          for delay in 1 2 4 8 0; do
+            new_ref="$(git ls-remote origin refs/tags/v0 | cut -f1)" || new_ref=""
+            if [[ "${new_ref}" == "${TARGET_SHA}" ]]; then exit 0; fi
+            sleep "${delay}"
+          done
+          echo "::error::v0 reads ${new_ref:-<unreadable>} after the push, expected ${TARGET_SHA}"
+          exit 1
