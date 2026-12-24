@@ -17,7 +17,6 @@ import {
   restoreFamily as s3RestoreFamily,
 } from "./lib/s3-cache.js";
 import { laneHash } from "./lib/lane-identity.js";
-import * as cache from "@actions/cache";
 import {
   PERSISTENT_ROOT_ENV,
   activePersistentRoot,
@@ -201,6 +200,7 @@ import {
   writeYankAuditResult,
   type YankAuditWorkerConfig,
 } from "./lib/yank-audit.js";
+import { restoreCache } from "./lib/symlinked-workspace.js";
 
 /**
  * Map (hit, matchedKey) → workflow-visible restore-status string.
@@ -505,7 +505,7 @@ async function restoreCacheSafe(
   try {
     const { onMiss, ...restoreOpts } = opts;
     const matched = await forgeNodeCache.restore({
-      ...restoreOpts, paths, key, restoreKeys, restore: cache.restoreCache, log: (message) => logger.log(message),
+      ...restoreOpts, paths, key, restoreKeys, restore: restoreCache, log: (message) => logger.log(message),
     });
     if (matched !== key && onMiss) await onMiss(matched ?? "");
     return { hit: matched === key, matchedKey: matched ?? "" };
@@ -1940,8 +1940,7 @@ export async function run(): Promise<void> {
     const tombstoneKey = soloTombstoneKey(soloKeys.exact);
     const soloArchive = soloCacheArchivePath(ctx.runnerTemp);
     const nodeSoloWarm = forgeNodeCache.hasExactMarker("solo-toolchain-cache", [soloArchive], soloKeys.exact);
-    const tombstoned = !nodeSoloWarm && await cache
-      .restoreCache([soloTombstonePath(ctx.runnerTemp)], tombstoneKey, [], { lookupOnly: true })
+    const tombstoned = !nodeSoloWarm && await restoreCache([soloTombstonePath(ctx.runnerTemp)], tombstoneKey, [], { lookupOnly: true })
       .then((hit) => hit === tombstoneKey, () => false);
     if (tombstoned) {
       core.warning(`solo-toolchain-cache: key=${soloKeys.exact} is tombstoned as poisoned; using ${soloKeys.exact}-repaired (#633)`);
@@ -1985,8 +1984,7 @@ export async function run(): Promise<void> {
         // #636: entries saved with an identity must also match its commit.
         const identityPath = soloIdentityPath(ctx.runnerTemp);
         const identityKey = soloIdentityKey(restored.matchedKey);
-        const recorded = forgeNodeCache.isWarm("solo-toolchain-cache") ? null : await cache
-          .restoreCache([identityPath], identityKey, [])
+        const recorded = forgeNodeCache.isWarm("solo-toolchain-cache") ? null : await restoreCache([identityPath], identityKey, [])
           .then((hit) => (hit === identityKey ? parseSoloIdentity(fs.readFileSync(identityPath, "utf8")) : null), () => null);
         const identityVerdict = compareSoloIdentity(recorded, verify.observedRelease
           ? { release: verify.observedRelease, commitHash: verify.observedCommit ?? null }

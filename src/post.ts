@@ -15,7 +15,6 @@ import * as core from "@actions/core";
 import { forgeNodeCache } from "./lib/forge-node-cache.js";
 import { verdictPost } from "./lib/verdict-setup.js";
 import { readSeenSummary, type SeenSummary, type VerdictPaths } from "./lib/verdict-cache.js";
-import * as cache from "@actions/cache";
 import { compressCache, type CachePayloadProfile } from "./lib/cache-compress.js";
 import {
   deleteCorruptSoloCacheEntries,
@@ -110,6 +109,7 @@ import {
   runSnapshotRemoteCapture,
   type SnapshotStatePayload,
 } from "./lib/snapshot-remote.js";
+import { restoreCache } from "./lib/symlinked-workspace.js";
 
 type RestoreStatus = "disabled" | "exact-hit" | "restore-key-hit" | "miss";
 type SaveStatus =
@@ -2219,7 +2219,7 @@ async function runPost(): Promise<void> {
               id,
               result.cargoRegistryCache.key,
               () =>
-                cache.restoreCache(
+                restoreCache(
                   result.cargoRegistryCache.archive.restorePaths,
                   result.cargoRegistryCache.key,
                   [],
@@ -2396,7 +2396,7 @@ async function runPost(): Promise<void> {
         // soloCacheArchivePath. The file does not need to exist for
         // lookupOnly (the library only hashes the path string).
         const probeArchivePath = soloCacheArchivePath(runnerTemp);
-        const existing = await cache.restoreCache(
+        const existing = await restoreCache(
           [probeArchivePath],
           soloExactKey,
           [],

@@ -5,7 +5,6 @@
  */
 import * as fs from "node:fs";
 import * as core from "@actions/core";
-import * as cache from "@actions/cache";
 import * as exec from "@actions/exec";
 import * as github from "@actions/github";
 import {
@@ -28,6 +27,7 @@ import {
 import { allowVerdictSave, gatedVerdictSave } from "./save-policy.js";
 import { ensureShims } from "./ensure-shims.js";
 import { verifySoldr } from "./verify-soldr.js";
+import { restoreCache } from "./symlinked-workspace.js";
 import type { ResolveResult } from "./types.js";
 
 export type VerdictsMode = "auto" | "restore" | "off";
@@ -79,7 +79,7 @@ export async function verdictPreflight(opts: {
   const staging = manifestStagingFile(opts.runnerTemp);
   let manifest: string | undefined;
   try {
-    manifest = await cache.restoreCache([staging], `${MANIFEST_PREFIX}${scope}-`, [`${MANIFEST_PREFIX}${scope}-`]);
+    manifest = await restoreCache([staging], `${MANIFEST_PREFIX}${scope}-`, [`${MANIFEST_PREFIX}${scope}-`]);
   } catch (err) {
     opts.log(`verdict: manifest restore failed: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -98,7 +98,7 @@ export async function verdictPreflight(opts: {
   resetSeen(paths);
   core.saveState("verdictPaths", JSON.stringify(paths));
   if (!prediction) return { lazy: false, paths, mode };
-  const restored = await restoreVerdicts(prediction.keys, paths, (p, k) => cache.restoreCache(p, k));
+  const restored = await restoreVerdicts(prediction.keys, paths, (p, k) => restoreCache(p, k));
   const lazy = opts.mode === "auto" && opts.shimsEnabled && isLazy(prediction, restored);
   opts.log(
     `verdict: manifest ${manifest} predicts ${prediction.keys.length} check(s); ` +

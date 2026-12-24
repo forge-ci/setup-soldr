@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Restores now work when an earlier step replaced `GITHUB_WORKSPACE` with a
+  symlink (#826). Cache archives name files relative to the workspace, so
+  entries outside it (the catalogue plan and bundle, the cargo registry, the
+  soldr binary) extracted into the wrong tree while the restore reported
+  success: the catalogue plan read as `digests=0`. They are now extracted from
+  a temporary sibling of the link.
+
 - Matrix legs and lanes sharing a build key no longer overwrite each other
   (#824, #825). A lane is the workflow path, job id, matrix leg (the internal
   `lane-matrix` input, filled by the runner) and `cache-key-suffix`. The

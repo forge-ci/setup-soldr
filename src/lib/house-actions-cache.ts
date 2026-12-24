@@ -8,6 +8,7 @@ import * as core from "@actions/core";
 import { getCacheServiceVersion } from "@actions/cache/lib/internal/config.js";
 import * as cacheUtils from "@actions/cache/lib/internal/cacheUtils.js";
 import { extractTar } from "@actions/cache/lib/internal/tar.js";
+import { restoreCache } from "./symlinked-workspace.js";
 
 const lookupPath = "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL";
 const delegatedPath = "/_soldr/actions/delegated/";
@@ -38,7 +39,7 @@ export async function restoreHouseActionsCache(
   key: string,
   restoreKeys: string[] = [],
   options: NonNullable<Parameters<typeof cache.restoreCache>[3]> = {},
-  github: typeof cache.restoreCache = cache.restoreCache,
+  github: typeof cache.restoreCache = restoreCache,
 ): Promise<string | undefined> {
   const origin = httpsOrigin(process.env.SETUP_SOLDR_HOUSE_CACHE_URL);
   const token = process.env.ACTIONS_RUNTIME_TOKEN;
