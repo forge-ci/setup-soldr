@@ -14,7 +14,7 @@ import {
   type YankAuditDependency,
 } from "../src/lib/yank-audit.js";
 import { describeEviction, evictRestoredEntries, type EvictionDeps, type RestoredEntry } from "../src/lib/yank-evict.js";
-import { S3Client, type Transport } from "../src/lib/s3-cache.js";
+import { restoreFamily, S3Client, type Transport } from "../src/lib/s3-cache.js";
 
 const CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index";
 
@@ -374,6 +374,49 @@ test("local copies of a restored entry are removed", async () => {
       const [outcome] = await evictRestoredEntries([restored(tier, [file])], evictionHarness().deps);
       assert.equal(outcome!.evicted, true);
       assert.equal(fs.existsSync(file), false);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// #771 with the per-lane generation names of #825: restore through the real S3
+// lookup, then evict what it returned.
+test("S3 eviction deletes only the restored generation, lane-named or legacy", async () => {
+  const lane = "0123456789abcdef";
+  const otherLane = "fedcba9876543210";
+  const cases: { lane: string; keys: [string, number][]; restored: string }[] = [
+    {
+      lane,
+      keys: [["", 1], ["-g10-l" + lane, 2], ["-g11-l" + otherLane, 3], ["-g9", 4]],
+      restored: "-g10-l" + lane,
+    },
+    { lane, keys: [["", 1], ["-g12-2", 2]], restored: "-g12-2" },
+  ];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-yank-lane-"));
+  try {
+    for (const [index, testCase] of cases.entries()) {
+      const listing = testCase.keys.map(([suffix, day]) =>
+        `<Contents><Key>build/${restoredKey}${suffix}.tar.zst</Key>` +
+        `<LastModified>2026-01-0${day}T00:00:00Z</LastModified><Size>1</Size></Contents>`).join("");
+      const deleted: string[] = [];
+      const transport: Transport = async (request) => {
+        if (request.method === "DELETE") deleted.push(new URL(request.url).pathname);
+        if (request.responseFile) fs.writeFileSync(request.responseFile, "x");
+        return { status: 200, body: Buffer.from(request.url.includes("list-type") ? listing : "") };
+      };
+      const client = new S3Client({ bucket: "b", endpoint: "s3.example", region: "r", accessKey: "a", secretKey: "s", transport });
+      const restore = await restoreFamily(client, {
+        family: "build", key: restoredKey, restoreKeys: [], archivePath: path.join(root, `archive-${index}`),
+        l2Root: path.join(root, "l2"), log: () => undefined, lane: testCase.lane,
+      });
+      assert.equal(restore.matchedKey, restoredKey + testCase.restored);
+      const [outcome] = await evictRestoredEntries(
+        [{ layer: "build-cache", key: restore.matchedKey, tier: "s3" }],
+        { ...evictionHarness().deps, s3: client },
+      );
+      assert.equal(outcome!.evicted, true);
+      assert.deepEqual(deleted, [`/b/build/${restoredKey}${testCase.restored}.tar.zst`]);
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
