@@ -39,7 +39,7 @@ async function assertDylintPin(version, fetchKnownTools) {
     const source = await fetchKnownTools(version);
     shipped = ["cargo-dylint", "dylint-link"].map((tool) => pinnedVersion(source, tool));
   } catch (error) {
-    throw new Error(`cannot verify the Dylint pin of soldr v${version}: ${error.message}`);
+    throw new Error(`cannot verify the Dylint pin of soldr v${version}: ${error.message}`, { cause: error });
   }
   const expected = dylintPinForSoldr(version);
   const stale = shipped.find((pin) => pin !== expected);
