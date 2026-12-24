@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   PYPI_WHEEL_PLATFORM_TAGS,
   REQUIRED_RELEASE_TARGETS,
@@ -133,4 +137,70 @@ test("exhausted 404 retries fail without a fallback version", async () => {
     /after 2 attempts.*404/,
   );
   assert.equal(calls, 2);
+});
+
+// #815: the post-push read of v0 can reach a replica that has not caught up.
+// Runs the real promotion step against a fake `git` and `sleep`.
+function runPromotion(opts: { staleReads: number; pushStatus?: number }) {
+  const workflow = readFileSync(".github/workflows/update-v0-tag.yml", "utf8");
+  const step = workflow.split("name: Report decision and compare-and-swap v0")[1] ?? "";
+  const script = (step.split(/\n\s+run: \|\n/)[1] ?? "").replace(/^ {10}/gm, "");
+  const dir = mkdtempSync(join(tmpdir(), "v0-promotion-"));
+  const oldSha = "a".repeat(40);
+  const newSha = "b".repeat(40);
+  writeFileSync(join(dir, "v0-contract-run-id"), "1\n");
+  writeFileSync(join(dir, "v0-canary-run-id"), "2\n");
+  writeFileSync(
+    join(dir, "git"),
+    `#!/usr/bin/env bash
+if [[ "$1" == push ]]; then touch "${dir}/pushed"; exit ${opts.pushStatus ?? 0}; fi
+if [[ "$3" == refs/heads/main ]]; then printf '%s\\trefs/heads/main\\n' ${newSha}; exit 0; fi
+sha=${oldSha}
+if [[ -e "${dir}/pushed" ]]; then
+  echo x >> "${dir}/reads"
+  if (( $(wc -l < "${dir}/reads") > ${opts.staleReads} )); then sha=${newSha}; fi
+fi
+printf '%s\\trefs/tags/v0\\n' "$sha"
+`,
+  );
+  writeFileSync(join(dir, "sleep"), `#!/usr/bin/env bash\necho "$1" >> "${dir}/sleeps"\n`);
+  chmodSync(join(dir, "git"), 0o755);
+  chmodSync(join(dir, "sleep"), 0o755);
+  const result = spawnSync("bash", ["--norc", "-eo", "pipefail", "-c", script], {
+    env: {
+      PATH: `${dir}:${process.env.PATH}`,
+      RUNNER_TEMP: dir,
+      TARGET_SHA: newSha,
+      DRY_RUN: "false",
+    },
+    encoding: "utf8",
+  });
+  const lines = (name: string) =>
+    existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8").trim().split("\n") : [];
+  const outcome = { status: result.status, stderr: result.stderr, pushed: existsSync(join(dir, "pushed")), reads: lines("reads").length, sleeps: lines("sleeps") };
+  rmSync(dir, { recursive: true, force: true });
+  return outcome;
+}
+
+const posixOnly = { skip: process.platform === "win32" };
+
+test("v0 promotion succeeds when the tag read is stale and then fresh", posixOnly, () => {
+  const outcome = runPromotion({ staleReads: 2 });
+  assert.equal(outcome.status, 0, outcome.stderr);
+  assert.equal(outcome.reads, 3);
+});
+
+test("v0 promotion fails after a bounded retry when the tag never moves", posixOnly, () => {
+  const outcome = runPromotion({ staleReads: 1000 });
+  assert.notEqual(outcome.status, 0);
+  assert.ok(outcome.reads > 1 && outcome.reads <= 8, `reads=${outcome.reads}`);
+  assert.ok(outcome.sleeps.reduce((sum, s) => sum + Number(s), 0) < 30);
+});
+
+test("v0 promotion fails immediately when the push fails", posixOnly, () => {
+  const outcome = runPromotion({ staleReads: 0, pushStatus: 1 });
+  assert.notEqual(outcome.status, 0);
+  assert.equal(outcome.pushed, true);
+  assert.equal(outcome.reads, 0);
+  assert.equal(outcome.sleeps.length, 0);
 });
