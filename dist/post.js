@@ -5250,7 +5250,7 @@ const Context = __importStar(__nccwpck_require__(51648));
 const Utils = __importStar(__nccwpck_require__(65156));
 // octokit + plugins
 const core_1 = __nccwpck_require__(38452);
-const plugin_rest_endpoint_methods_1 = __nccwpck_require__(53345);
+const plugin_rest_endpoint_methods_1 = __nccwpck_require__(75726);
 const plugin_paginate_rest_1 = __nccwpck_require__(37731);
 exports.context = new Context.Context();
 const baseUrl = Utils.getApiBaseUrl();
@@ -6485,7 +6485,7 @@ paginateRest.VERSION = VERSION;
 
 /***/ }),
 
-/***/ 53345:
+/***/ 75726:
 /***/ ((module) => {
 
 "use strict";
@@ -17092,7 +17092,7 @@ Object.defineProperty(exports, "readMessageOption", ({ enumerable: true, get: fu
 // Message operations via reflection
 var reflection_type_check_1 = __nccwpck_require__(25167);
 Object.defineProperty(exports, "ReflectionTypeCheck", ({ enumerable: true, get: function () { return reflection_type_check_1.ReflectionTypeCheck; } }));
-var reflection_create_1 = __nccwpck_require__(75726);
+var reflection_create_1 = __nccwpck_require__(53345);
 Object.defineProperty(exports, "reflectionCreate", ({ enumerable: true, get: function () { return reflection_create_1.reflectionCreate; } }));
 var reflection_scalar_default_1 = __nccwpck_require__(19526);
 Object.defineProperty(exports, "reflectionScalarDefault", ({ enumerable: true, get: function () { return reflection_scalar_default_1.reflectionScalarDefault; } }));
@@ -17288,7 +17288,7 @@ const reflection_json_reader_1 = __nccwpck_require__(46790);
 const reflection_json_writer_1 = __nccwpck_require__(11094);
 const reflection_binary_reader_1 = __nccwpck_require__(89611);
 const reflection_binary_writer_1 = __nccwpck_require__(66907);
-const reflection_create_1 = __nccwpck_require__(75726);
+const reflection_create_1 = __nccwpck_require__(53345);
 const reflection_merge_partial_1 = __nccwpck_require__(98044);
 const json_typings_1 = __nccwpck_require__(49999);
 const json_format_contract_1 = __nccwpck_require__(29367);
@@ -18364,7 +18364,7 @@ exports.containsMessageType = containsMessageType;
 
 /***/ }),
 
-/***/ 75726:
+/***/ 53345:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
@@ -53384,7 +53384,6 @@ const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 const toolrunner_js_1 = __nccwpck_require__(6665);
-const cache = __importStar(__nccwpck_require__(5116));
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const persistent_root_js_1 = __nccwpck_require__(75163);
 const cook_local_store_js_1 = __nccwpck_require__(15509);
@@ -53393,6 +53392,7 @@ const log_utils_js_1 = __nccwpck_require__(28129);
 const two_phase_actions_cache_js_1 = __nccwpck_require__(27190);
 const cache_supersede_js_1 = __nccwpck_require__(84412);
 const save_policy_js_1 = __nccwpck_require__(98097);
+const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 function layeredCookBaseReady(restore, loaded) {
     return restore.base.hit && loaded.baseLoaded;
 }
@@ -53658,7 +53658,7 @@ async function runCook(opts) {
 async function restoreCookCache(opts) {
     const { exactKey, archivePath, targetDir, longWindow, log } = opts;
     const warn = opts.warn ?? log;
-    const restore = opts.restoreCache ?? cache.restoreCache;
+    const restore = opts.restoreCache ?? symlinked_workspace_js_1.restoreCache;
     if ((0, persistent_root_js_1.remoteCacheBypassed)("cook-cache", log))
         return { hit: false, matchedKey: "", archiveBytes: 0 };
     await fsp.mkdir(path.dirname(archivePath), { recursive: true });
@@ -53840,7 +53840,7 @@ async function restorePersistentBase(root, opts, warn, restore) {
     return restoreRemote();
 }
 async function restoreLayeredCookCacheArchives(opts) {
-    const restore = opts.restoreCache ?? cache.restoreCache;
+    const restore = opts.restoreCache ?? symlinked_workspace_js_1.restoreCache;
     const warn = opts.warn ?? opts.log;
     // #295: parallel-restore base + delta instead of the previous serial
     // `await base; if (base.matchedKey) await delta` shape. The delta
@@ -58868,11 +58868,11 @@ const promises_1 = __nccwpck_require__(51455);
 const path = __importStar(__nccwpck_require__(76760));
 const node_stream_1 = __nccwpck_require__(57075);
 const promises_2 = __nccwpck_require__(46466);
-const cache = __importStar(__nccwpck_require__(5116));
 const core = __importStar(__nccwpck_require__(37484));
 const config_js_1 = __nccwpck_require__(17606);
 const cacheUtils = __importStar(__nccwpck_require__(98299));
 const tar_js_1 = __nccwpck_require__(95321);
+const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 const lookupPath = "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL";
 const delegatedPath = "/_soldr/actions/delegated/";
 const rpcTimeoutMs = 10_000;
@@ -58896,7 +58896,7 @@ function httpsOrigin(value) {
     if (url.protocol === "https:" && url.href === `${url.origin}/`)
         return url;
 }
-async function restoreHouseActionsCache(paths, key, restoreKeys = [], options = {}, github = cache.restoreCache) {
+async function restoreHouseActionsCache(paths, key, restoreKeys = [], options = {}, github = symlinked_workspace_js_1.restoreCache) {
     const origin = httpsOrigin(process.env.SETUP_SOLDR_HOUSE_CACHE_URL);
     const token = process.env.ACTIONS_RUNTIME_TOKEN;
     // Require the original step-time cache environment. The proxy uses its own
@@ -63839,11 +63839,11 @@ exports.isEligibleForMiniCache = isEligibleForMiniCache;
 const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
-const cache = __importStar(__nccwpck_require__(5116));
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_soldr_js_1 = __nccwpck_require__(49252);
+const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 // Schema segment `v2` (still inside the `soldr-mini-` eviction namespace):
 // v1 entries were archived by setup-soldr <= v0.9.64, whose bundled-payload
 // allowlist dropped `soldr-clang-shim` from the soldr release archive.
@@ -63879,7 +63879,7 @@ function buildMiniCacheKey(parts) {
 async function restoreMiniCache(opts) {
     const { exactKey, installDir, archivePath, longWindow, log } = opts;
     const warn = opts.warn ?? log;
-    const restore = opts.restoreCache ?? cache.restoreCache;
+    const restore = opts.restoreCache ?? symlinked_workspace_js_1.restoreCache;
     await fsp.mkdir(installDir, { recursive: true });
     await fsp.mkdir(path.dirname(archivePath), { recursive: true });
     await fsp.rm(archivePath, { force: true });
@@ -64896,7 +64896,7 @@ const house_actions_cache_js_1 = __nccwpck_require__(5254);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const toolrunner_js_1 = __nccwpck_require__(6665);
 const github = __importStar(__nccwpck_require__(93228));
-const cache_1 = __nccwpck_require__(5116);
+const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const toolchain_snapshot_js_1 = __nccwpck_require__(69589);
@@ -65478,7 +65478,7 @@ async function saveSoloCache(opts) {
             // @actions/cache cache "version" matches; otherwise the probe
             // sees MISS for entries that the actual restore would also miss
             // for the wrong reason (path-version mismatch, not key absence).
-            const existing = await (0, cache_1.restoreCache)([cacheArchive], key, [], { lookupOnly: true });
+            const existing = await (0, symlinked_workspace_js_1.restoreCache)([cacheArchive], key, [], { lookupOnly: true });
             if (existing) {
                 log(`solo-toolchain-cache: post-compress lookupOnly probe found existing key=${existing} — skipping upload (#313)`);
                 return {
@@ -66470,6 +66470,108 @@ class StatsCollector {
     }
 }
 exports.StatsCollector = StatsCollector;
+
+
+/***/ }),
+
+/***/ 87721:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr#826: restoring into a job whose GITHUB_WORKSPACE is a symlink.
+//
+// @actions/cache archives name files relative to GITHUB_WORKSPACE and extract
+// with `tar -P -C $GITHUB_WORKSPACE`. When a step before this action has
+// replaced the checkout with a symlink to a directory elsewhere
+// (obs-rust/obs-studio moves it to /opt/...), the kernel resolves `../..` from
+// the link's target, so an entry such as `../../_temp/.../plan.json` lands in
+// the wrong tree (or fails on a permission) while the restore reports success.
+// Entries outside the workspace are therefore extracted from an empty sibling
+// of the link, which has the same parents the saving job had.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.restoreCache = void 0;
+exports.workspaceSafeRestore = workspaceSafeRestore;
+const cache = __importStar(__nccwpck_require__(5116));
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+// GITHUB_WORKSPACE is process-wide, so restores take turns while it is moved.
+let turn = Promise.resolve();
+function isSymlink(p) {
+    try {
+        return fs.lstatSync(p).isSymbolicLink();
+    }
+    catch {
+        return false;
+    }
+}
+function outside(workspace, p) {
+    const rel = path.relative(workspace, p);
+    return rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+}
+/** `restore`, safe for paths outside a symlinked workspace. */
+function workspaceSafeRestore(restore) {
+    return (...args) => {
+        const workspace = process.env["GITHUB_WORKSPACE"];
+        if (!workspace || !isSymlink(workspace))
+            return restore(...args);
+        const run = turn.then(async () => {
+            if (!args[0].every((p) => outside(workspace, p)))
+                return restore(...args);
+            const sibling = fs.mkdtempSync(path.join(path.dirname(workspace), ".setup-soldr-cwd-"));
+            process.env["GITHUB_WORKSPACE"] = sibling;
+            try {
+                return await restore(...args);
+            }
+            finally {
+                process.env["GITHUB_WORKSPACE"] = workspace;
+                try {
+                    fs.rmdirSync(sibling);
+                }
+                catch {
+                    // Not empty: something was extracted relative to it; leave it.
+                }
+            }
+        });
+        turn = run.catch(() => undefined);
+        return run;
+    };
+}
+/** `@actions/cache.restoreCache` for every restore in this action. */
+exports.restoreCache = workspaceSafeRestore((...args) => cache.restoreCache(...args));
 
 
 /***/ }),
@@ -67468,13 +67570,13 @@ exports.verdictJanitor = verdictJanitor;
  */
 const fs = __importStar(__nccwpck_require__(73024));
 const core = __importStar(__nccwpck_require__(37484));
-const cache = __importStar(__nccwpck_require__(5116));
 const exec = __importStar(__nccwpck_require__(95236));
 const github = __importStar(__nccwpck_require__(93228));
 const verdict_cache_js_1 = __nccwpck_require__(59033);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_shims_js_1 = __nccwpck_require__(10202);
 const verify_soldr_js_1 = __nccwpck_require__(82947);
+const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 function parseVerdictsInput(raw) {
     const value = (raw ?? "").trim().toLowerCase();
     if (["off", "false", "0", "no"].includes(value))
@@ -67507,7 +67609,7 @@ async function verdictPreflight(opts) {
     const staging = (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp);
     let manifest;
     try {
-        manifest = await cache.restoreCache([staging], `${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`, [`${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`]);
+        manifest = await (0, symlinked_workspace_js_1.restoreCache)([staging], `${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`, [`${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`]);
     }
     catch (err) {
         opts.log(`verdict: manifest restore failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -67528,7 +67630,7 @@ async function verdictPreflight(opts) {
     core.saveState("verdictPaths", JSON.stringify(paths));
     if (!prediction)
         return { lazy: false, paths, mode };
-    const restored = await (0, verdict_cache_js_1.restoreVerdicts)(prediction.keys, paths, (p, k) => cache.restoreCache(p, k));
+    const restored = await (0, verdict_cache_js_1.restoreVerdicts)(prediction.keys, paths, (p, k) => (0, symlinked_workspace_js_1.restoreCache)(p, k));
     const lazy = opts.mode === "auto" && opts.shimsEnabled && (0, verdict_cache_js_1.isLazy)(prediction, restored);
     opts.log(`verdict: manifest ${manifest} predicts ${prediction.keys.length} check(s); ` +
         `${restored.length} verdict(s) restored; ` +
@@ -68202,7 +68304,6 @@ const core = __importStar(__nccwpck_require__(37484));
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const verdict_setup_js_1 = __nccwpck_require__(72510);
 const verdict_cache_js_1 = __nccwpck_require__(59033);
-const cache = __importStar(__nccwpck_require__(5116));
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const solo_toolchain_cache_js_1 = __nccwpck_require__(67901);
 const solo_poison_js_1 = __nccwpck_require__(36489);
@@ -68240,6 +68341,7 @@ const fleet_cache_js_1 = __nccwpck_require__(31544);
 const fleet_restore_hook_js_1 = __nccwpck_require__(70430);
 const fleet_cache_phase_js_1 = __nccwpck_require__(24002);
 const snapshot_remote_js_1 = __nccwpck_require__(34430);
+const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 /**
  * Whether the post step should hash and snapshot workspace source mtimes into
  * the build-cache directory (#752). On a persistent root the build-cache is
@@ -70049,7 +70151,7 @@ async function runPost() {
                     try {
                         const id = await (0, save_policy_js_1.gatedSaveCache)("cargo-registry-cache", result.cargoRegistryCache.archive.restorePaths, result.cargoRegistryCache.key, log);
                         const uploadMs = Date.now() - uploadStart;
-                        const status = await classifyCacheSaveReservation(id, result.cargoRegistryCache.key, () => cache.restoreCache(result.cargoRegistryCache.archive.restorePaths, result.cargoRegistryCache.key, [], { lookupOnly: true }));
+                        const status = await classifyCacheSaveReservation(id, result.cargoRegistryCache.key, () => (0, symlinked_workspace_js_1.restoreCache)(result.cargoRegistryCache.archive.restorePaths, result.cargoRegistryCache.key, [], { lookupOnly: true }));
                         if (status === "race-skip") {
                             log(`cargo-registry-cache: save returned id=${id}, and an exact-key probe confirmed ` +
                                 `a parallel job saved key=${result.cargoRegistryCache.key}`);
@@ -70209,7 +70311,7 @@ async function runPost() {
                 // soloCacheArchivePath. The file does not need to exist for
                 // lookupOnly (the library only hashes the path string).
                 const probeArchivePath = (0, solo_toolchain_cache_js_1.soloCacheArchivePath)(runnerTemp);
-                const existing = await cache.restoreCache([probeArchivePath], soloExactKey, [], { lookupOnly: true });
+                const existing = await (0, symlinked_workspace_js_1.restoreCache)([probeArchivePath], soloExactKey, [], { lookupOnly: true });
                 if (existing) {
                     raceSkipped = true;
                     log(`solo-toolchain-cache: pre-save lookupOnly probe found existing key=${existing} ` +

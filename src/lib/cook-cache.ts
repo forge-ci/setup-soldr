@@ -33,6 +33,7 @@ import { formatLogLine } from "./log-utils.js";
 import { isReservationConflict, saveReservedCache } from "./two-phase-actions-cache.js";
 import { deleteSupersededFamilyEntries } from "./cache-supersede.js";
 import { allowCacheSave } from "./save-policy.js";
+import { restoreCache } from "./symlinked-workspace.js";
 
 export interface CookCacheKeyParts {
   runnerOs: string;
@@ -530,7 +531,7 @@ export async function runCook(opts: CookRunOpts): Promise<CookRunResult> {
 export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookRestoreResult> {
   const { exactKey, archivePath, targetDir, longWindow, log } = opts;
   const warn = opts.warn ?? log;
-  const restore = opts.restoreCache ?? cache.restoreCache;
+  const restore = opts.restoreCache ?? restoreCache;
   if (remoteCacheBypassed("cook-cache", log)) return { hit: false, matchedKey: "", archiveBytes: 0 };
   await fsp.mkdir(path.dirname(archivePath), { recursive: true });
   await fsp.rm(archivePath, { force: true });
@@ -728,7 +729,7 @@ async function restorePersistentBase(
 export async function restoreLayeredCookCacheArchives(
   opts: CookLayeredRestoreOpts,
 ): Promise<CookLayeredRestoreResult> {
-  const restore = opts.restoreCache ?? cache.restoreCache;
+  const restore = opts.restoreCache ?? restoreCache;
   const warn = opts.warn ?? opts.log;
   // #295: parallel-restore base + delta instead of the previous serial
   // `await base; if (base.matchedKey) await delta` shape. The delta

@@ -28,6 +28,7 @@ import { forgeNodeCache } from "./forge-node-cache.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
 import { allowCacheSave, gatedSaveCache } from "./save-policy.js";
 import { installedSoldrReleaseIsUsable } from "./ensure-soldr.js";
+import { restoreCache } from "./symlinked-workspace.js";
 
 export interface MiniCacheKeyParts {
   runnerOs: string;
@@ -125,7 +126,7 @@ export function buildMiniCacheKey(parts: MiniCacheKeyParts): string {
 export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<MiniCacheRestoreResult> {
   const { exactKey, installDir, archivePath, longWindow, log } = opts;
   const warn = opts.warn ?? log;
-  const restore = opts.restoreCache ?? cache.restoreCache;
+  const restore = opts.restoreCache ?? restoreCache;
   await fsp.mkdir(installDir, { recursive: true });
   await fsp.mkdir(path.dirname(archivePath), { recursive: true });
   await fsp.rm(archivePath, { force: true });

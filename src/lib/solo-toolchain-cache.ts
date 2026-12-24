@@ -31,7 +31,7 @@ import { restoreHouseActionsCache } from "./house-actions-cache.js";
 import { forgeNodeCache } from "./forge-node-cache.js";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as github from "@actions/github";
-import { restoreCache } from "@actions/cache";
+import { restoreCache } from "./symlinked-workspace.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
 import { allowCacheSave, gatedSaveCache } from "./save-policy.js";
 import { diffSnapshots, type Snapshot, type SnapshotDiff, type SnapshotEntry } from "./toolchain-snapshot.js";

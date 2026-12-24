@@ -579,6 +579,7 @@ test("contract: every Actions-cache restore call site is gated or reviewed", () 
     "src/lib/cook-cache.ts": "restoreCookCache is gated; restoreLayeredCookCacheArchives reads its local store first and the remote base only on a miss (#675)",
     "src/lib/solo-toolchain-cache.ts": "solo-toolchain-cache is forced off by resolveSetup",
     "src/lib/soldr-mini-cache.ts": "soldr-mini-cache is forced off by resolveSetup",
+    "src/lib/symlinked-workspace.ts": "pass-through wrapper (#826); the gate stays with each caller, which this scan still lists",
     "src/lib/verdict-setup.ts": "verdicts are proof of finished work and stay on every profile",
   };
   const found: string[] = [];
