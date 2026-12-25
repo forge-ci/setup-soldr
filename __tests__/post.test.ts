@@ -797,3 +797,40 @@ test("#820: post plans S3 generations and never drops the archive on an exact hi
   assert.ok(/planS3BuildSave\(/.test(post), "post.ts must plan the S3 save key");
   assert.ok(/\bgenerationKey[,:]/.test(post), "post.ts must hand the generation key to the S3 save");
 });
+
+test("#547 an unfinished yank audit warns and lets the post step save caches", async () => {
+  const mod = (await import("../src/post.js")) as {
+    joinYankAudit: (log: (message: string) => void) => Promise<"none" | "clean" | "unknown" | "abort">;
+  };
+  const root = mkTmp("post-yank-unknown-");
+  const resultPath = path.join(root, "result.json");
+  fs.writeFileSync(resultPath, JSON.stringify({ status: "not-checked", errors: ["worker failed"] }));
+  // The foreground recheck cannot finish either: no index request is made.
+  const configPath = path.join(root, "config.json");
+  fs.writeFileSync(configPath, JSON.stringify({
+    dependencies: [{ name: "private", version: "1.0.0", source: "registry+https://registry.invalid/index" }],
+    requestTimeoutMs: 100, overallTimeoutMs: 100,
+  }));
+  const state: Record<string, string> = {
+    yankAuditStarted: "true", yankAuditResultPath: resultPath, yankAuditConfigPath: configPath,
+  };
+  const previousExitCode = process.exitCode;
+  const written: string[] = [];
+  const write = process.stdout.write.bind(process.stdout);
+  for (const [name, value] of Object.entries(state)) process.env[`STATE_${name}`] = value;
+  try {
+    process.stdout.write = ((chunk: string | Uint8Array) => { written.push(String(chunk)); return true; }) as typeof process.stdout.write;
+    let verdict: string;
+    try {
+      verdict = await mod.joinYankAudit(() => undefined);
+    } finally {
+      process.stdout.write = write;
+    }
+    assert.equal(verdict, "unknown");
+    assert.equal(process.exitCode, previousExitCode, "an unknown audit must not fail the job");
+    assert.match(written.join(""), /::warning::yank-audit: unknown .*private 1\.0\.0: registry/);
+  } finally {
+    for (const name of Object.keys(state)) delete process.env[`STATE_${name}`];
+    process.exitCode = previousExitCode;
+  }
+});

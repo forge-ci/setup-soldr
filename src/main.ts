@@ -202,6 +202,7 @@ import {
   readRegistryDependencies,
   runYankAuditWorker,
   writeYankAuditResult,
+  yankAuditWorkerEnv,
   type YankAuditWorkerConfig,
 } from "./lib/yank-audit.js";
 import { restoreCache } from "./lib/symlinked-workspace.js";
@@ -2848,7 +2849,7 @@ export async function run(): Promise<void> {
           child = spawn(
             process.execPath,
             [entrypoint, YANK_AUDIT_WORKER_ARG, configPath, resultPath],
-            { detached: true, stdio: ["ignore", "ignore", stderrFd], windowsHide: true },
+            { detached: true, env: yankAuditWorkerEnv(process.env), stdio: ["ignore", "ignore", stderrFd], windowsHide: true },
           );
         } finally {
           fs.closeSync(stderrFd);
