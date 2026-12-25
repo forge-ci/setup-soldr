@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { DEFAULT_SOLDR_VERSION } from "../src/lib/default-soldr-version.js";
@@ -27,7 +28,23 @@ test("unknown or unversioned soldr uses the newest catalogued pin", () => {
   assert.equal(dylintPinForSoldr("source-ref"), "6.6.0");
 });
 
+// The default moves with every automated bump, so read it, never spell it. The
+// bump itself refuses a release whose shipped pin differs from the table
+// (bump-default-soldr.test.ts); this pins what the committed tree must satisfy:
+// both places the action reads the default agree, and the default release, the
+// newest one, resolves to the newest catalogued pin.
+function assertDefaultPin(version: string): void {
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(dylintPinForSoldr(version), dylintPinForSoldr("latest"), `stale Dylint pin for default soldr ${version}`);
+}
+
 test("the default soldr release's Dylint pin is the one it ships (setup-soldr#793 regression)", () => {
-  assert.equal(DEFAULT_SOLDR_VERSION, "0.9.69");
-  assert.equal(dylintPinForSoldr(DEFAULT_SOLDR_VERSION), "6.6.0");
+  const action = readFileSync("action.yml", "utf8");
+  const input = /^  version:\r?\n[\s\S]*?^    default:\s*"([^"]+)"/m.exec(action)?.[1];
+  assert.equal(input, DEFAULT_SOLDR_VERSION);
+  assertDefaultPin(DEFAULT_SOLDR_VERSION);
+});
+
+test("a default that resolves to an older Dylint pin is caught", () => {
+  assert.throws(() => assertDefaultPin("0.9.67"), /stale Dylint pin for default soldr 0\.9\.67/);
 });
