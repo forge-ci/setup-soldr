@@ -153,10 +153,10 @@ function requestHeaders(githubToken: string, accept = "application/vnd.github+js
   return headers;
 }
 
-async function fetchJson(url: string, githubToken: string, source = "GitHub API"): Promise<Record<string, unknown>> {
-  const response = await fetch(url, { headers: requestHeaders(githubToken) });
+async function fetchJson(url: string, githubToken: string, source = "GitHub API", signal?: AbortSignal): Promise<Record<string, unknown>> {
+  const response = await fetch(url, { headers: requestHeaders(githubToken), signal });
   if (!response.ok) {
-    throw new Error(`${source} returned HTTP ${response.status} for ${url}`);
+    throw httpError(`${source} returned HTTP ${response.status} for ${url}`, response, Date.now());
   }
   const payload = (await response.json()) as unknown;
   if (typeof payload !== "object" || payload === null) {
@@ -230,17 +230,9 @@ async function fetchRelease(
   }
   const url = releaseUrl(repo, version);
   try {
-    const release = await retryReleaseRequest(() => fetchJson(url, githubToken), {
-      isRetryable: error => {
-        const message = error instanceof Error ? error.message : String(error);
-        const status = message.match(/HTTP\s+(\d{3})\b/)?.[1];
-        return status ? Number(status) >= 500 : error instanceof TypeError;
-      },
-      onRetry: (attempt, error) => {
-        const detail = error instanceof Error ? error.message : String(error);
-        core.info(`Release ${version || "latest"} was not ready (attempt ${attempt}/3): ${detail}; retrying exact tag`);
-      },
-    });
+    const release = await retryMetadataRequest(
+      timeoutMs => fetchJson(url, githubToken, "GitHub API", AbortSignal.timeout(timeoutMs)),
+    );
     if (devRelease && (release["tag_name"] !== version || release["prerelease"] !== true || release["draft"] === true)) {
       throw new Error(`expected a published Soldr prerelease with exact tag ${version}`);
     }
@@ -260,13 +252,7 @@ async function fetchPypiRelease(version: string): Promise<Record<string, unknown
   if (!normalized) throw new Error("cannot resolve a PyPI wheel without an exact soldr version");
   const url = `https://pypi.org/pypi/soldr/${encodeURIComponent(normalized)}/json`;
   try {
-    return await retryReleaseRequest(() => fetchJson(url, "", "PyPI"), {
-      isRetryable: error => {
-        const message = error instanceof Error ? error.message : String(error);
-        const status = message.match(/HTTP\s+(\d{3})\b/)?.[1];
-        return status ? Number(status) >= 500 : error instanceof TypeError;
-      },
-    });
+    return await retryMetadataRequest(timeoutMs => fetchJson(url, "", "PyPI", AbortSignal.timeout(timeoutMs)));
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`failed to fetch soldr ${normalized} wheel metadata from PyPI: ${detail}`, { cause: error });
@@ -1095,27 +1081,122 @@ export const DOWNLOAD_ATTEMPTS = 7;
 export const DOWNLOAD_RETRY_BUDGET_MS = 180_000;
 const DOWNLOAD_RETRY_DELAY_MS = DOWNLOAD_RETRY_BUDGET_MS / (2 ** (DOWNLOAD_ATTEMPTS - 1) - 1);
 
-// Transient = HTTP 5xx or a network-level failure (fetch threw or
-// the body stream broke). Other 4xx (404, 403, ...) are permanent and fail fast.
+// Wall-clock cap for one URL, requests and backoff together, and for one
+// request inside it, so a real outage fails in minutes and a hung socket is
+// abandoned while there is still time to retry (setup-soldr#668).
+export const DOWNLOAD_TOTAL_MS = 360_000;
+const DOWNLOAD_ATTEMPT_TIMEOUT_MS = 180_000;
+const METADATA_ATTEMPTS = 5;
+const METADATA_RETRY_DELAY_MS = 2_000;
+const METADATA_TOTAL_MS = 90_000;
+const METADATA_ATTEMPT_TIMEOUT_MS = 30_000;
+
+export interface RetryOptions {
+  attempts?: number;
+  delayMs?: number;
+  sleep?: (delayMs: number) => Promise<void>;
+  random?: () => number;
+  now?: () => number;
+  totalMs?: number;
+  attemptTimeoutMs?: number;
+}
+
+/** `Retry-After` in milliseconds: delta-seconds or an HTTP date. */
+function retryAfterMs(response: Response, now: number): number | undefined {
+  const value = response.headers.get("Retry-After")?.trim();
+  if (!value) return undefined;
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isFinite(delay) && delay > 0 ? delay : undefined;
+}
+
+function httpError(message: string, response: Response, now: number): Error {
+  return Object.assign(new Error(message), { retryAfterMs: retryAfterMs(response, now) });
+}
+
+function requestedDelay(error: unknown): number | undefined {
+  return (error as { retryAfterMs?: number } | undefined)?.retryAfterMs;
+}
+
+// A rate limit (429, or 403 naming a wait), a timeout or a server error.
+function isTransientStatus(message: string, error: unknown): boolean {
+  const code = Number(message.match(/HTTP\s+(\d{3})\b/)?.[1] ?? 0);
+  return code >= 500 || code === 408 || code === 429 || (code === 403 && requestedDelay(error) !== undefined);
+}
+
+// Transient = the above, or a network-level failure (fetch threw or the body
+// stream broke). Other 4xx (404, plain 403, ...) are permanent and fail fast.
 export function isRetryableDownloadError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   if (!message.includes("download failed for ")) return false;
-  if (message.includes(": network error: ")) return true;
-  const status = message.match(/HTTP\s+(\d{3})\b/)?.[1];
-  if (!status) return false;
-  const code = Number(status);
-  return code >= 500;
+  return message.includes(": network error: ") || isTransientStatus(message, error);
 }
 
-async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal?: AbortSignal): Promise<void> {
+function isRetryableMetadataError(error: unknown): boolean {
+  if (error instanceof TypeError || (error as Error | undefined)?.name === "TimeoutError") return true;
+  return isTransientStatus(error instanceof Error ? error.message : String(error), error);
+}
+
+/** Jittered exponential backoff, never shorter than `Retry-After`, under one time cap. */
+async function retryWithBackoff<T>(
+  request: (timeoutMs: number) => Promise<T>,
+  isRetryable: (error: unknown) => boolean,
+  options: Required<Pick<RetryOptions, "attempts" | "delayMs" | "totalMs" | "attemptTimeoutMs">> & RetryOptions,
+  report: (message: string) => void,
+): Promise<T> {
+  const { attempts, totalMs, attemptTimeoutMs } = options;
+  const sleep = options.sleep ?? ((delay: number) => new Promise<void>(resolve => setTimeout(resolve, delay)));
+  const now = options.now ?? Date.now;
+  const deadline = now() + totalMs;
+  let failed = 0;
+  let lastError: unknown;
+  const detail = (): string => lastError instanceof Error ? lastError.message : String(lastError);
+  return retryReleaseRequest(() => request(Math.max(1, Math.min(attemptTimeoutMs, deadline - now()))), {
+    attempts,
+    delayMs: options.delayMs,
+    backoffFactor: 2,
+    isRetryable,
+    onRetry: (attempt, error) => {
+      failed = attempt;
+      lastError = error;
+    },
+    sleep: async backoff => {
+      // Downward jitter spreads concurrent runners without exceeding the backoff.
+      const jittered = Math.floor(backoff * (0.8 + 0.2 * (options.random ?? Math.random)()));
+      const delay = Math.max(jittered, requestedDelay(lastError) ?? 0);
+      if (now() + delay >= deadline) {
+        throw new Error(
+          `release request gave up after ${failed} attempt${failed === 1 ? "" : "s"}: waiting ${Math.ceil(delay / 1000)}s ` +
+            `would pass the ${totalMs / 1000}s time limit; the server or network is unavailable or rate limiting: ${detail()}`,
+        );
+      }
+      report(`attempt ${failed}/${attempts} failed (${detail()}); retrying in ${delay}ms`);
+      await sleep(delay);
+    },
+  });
+}
+
+export async function retryMetadataRequest<T>(
+  request: (timeoutMs: number) => Promise<T>,
+  retry: RetryOptions = {},
+): Promise<T> {
+  return retryWithBackoff(request, isRetryableMetadataError, {
+    attempts: METADATA_ATTEMPTS,
+    delayMs: METADATA_RETRY_DELAY_MS,
+    totalMs: METADATA_TOTAL_MS,
+    attemptTimeoutMs: METADATA_ATTEMPT_TIMEOUT_MS,
+    ...retry,
+  }, message => core.info(`release lookup ${message}`));
+}
+
+async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal: AbortSignal, now: number): Promise<void> {
   // Never leave (or reuse) a stale/partial file from a previous attempt.
   fs.rmSync(dest, { force: true });
   let buffer: Buffer;
   try {
     const response = await fetch(url, { headers, signal });
     if (!response.ok || !response.body) {
-      if (signal) await response.body?.cancel();
-      throw new Error(`download failed for ${url}: HTTP ${response.status}`);
+      await response.body?.cancel();
+      throw httpError(`download failed for ${url}: HTTP ${response.status}`, response, now);
     }
     buffer = Buffer.from(await response.arrayBuffer());
   } catch (error) {
@@ -1123,7 +1204,7 @@ async function downloadOnce(url: string, dest: string, headers: Record<string, s
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`download failed for ${url}: network error: ${detail}`, { cause: error });
   }
-  signal?.throwIfAborted();
+  signal.throwIfAborted();
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, buffer);
 }
@@ -1132,32 +1213,26 @@ export async function downloadWithHeaders(
   url: string,
   dest: string,
   headers: Record<string, string>,
-  retry: { attempts?: number; delayMs?: number; sleep?: (delayMs: number) => Promise<void>; random?: () => number } = {},
+  retry: RetryOptions = {},
   signal?: AbortSignal,
 ): Promise<void> {
   // Manual fetch (not tc.downloadTool) for header parity with the Python
   // implementation. Transient GitHub CDN failures are retried with a bounded
   // delay; integrity (SHA-256 / trust mode) is checked by callers afterwards
-  // against the final, fully re-downloaded file.
-  const attempts = signal ? 1 : retry.attempts ?? DOWNLOAD_ATTEMPTS;
-  const sleep = retry.sleep ?? ((delay: number) => new Promise<void>(resolve => setTimeout(resolve, delay)));
-  let retryDetail = "";
-  await retryReleaseRequest(() => downloadOnce(url, dest, headers, signal), {
-    attempts,
-    delayMs: retry.delayMs ?? DOWNLOAD_RETRY_DELAY_MS,
-    backoffFactor: 2,
-    sleep: async delay => {
-      // Downward jitter spreads concurrent runners without exceeding the budget.
-      const jitteredDelay = Math.floor(delay * (0.8 + 0.2 * (retry.random ?? Math.random)()));
-      core.warning(`${retryDetail}; retrying in ${jitteredDelay}ms`);
-      await sleep(jitteredDelay);
+  // against the final, fully re-downloaded file. A caller's signal means one
+  // bounded optional attempt (a mirror), never a retry.
+  await retryWithBackoff(
+    timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)()),
+    isRetryableDownloadError,
+    {
+      delayMs: DOWNLOAD_RETRY_DELAY_MS,
+      totalMs: DOWNLOAD_TOTAL_MS,
+      attemptTimeoutMs: DOWNLOAD_ATTEMPT_TIMEOUT_MS,
+      ...retry,
+      attempts: signal ? 1 : retry.attempts ?? DOWNLOAD_ATTEMPTS,
     },
-    isRetryable: isRetryableDownloadError,
-    onRetry: (attempt, error) => {
-      const detail = error instanceof Error ? error.message : String(error);
-      retryDetail = `download attempt ${attempt}/${attempts} failed (${detail})`;
-    },
-  });
+    message => core.warning(`download ${message}`),
+  );
 }
 
 /**
@@ -1181,8 +1256,9 @@ async function downloadReleaseArchive(
       return;
     } catch (error) {
       // A transient failure stays transient: the caller's PyPI fallback owns
-      // that budget, and the anonymous url fails with it during an outage.
-      if (isRetryableDownloadError(error)) throw error;
+      // that budget, and the anonymous url fails with it during an outage. A
+      // rate limit is the API's own, so the public url is still worth trying.
+      if (isRetryableDownloadError(error) && !/HTTP 429\b/.test(String(error))) throw error;
       const detail = error instanceof Error ? error.message : String(error);
       log(`Release asset API unavailable for ${asset.name} (${detail}); using the public release url`);
     }
