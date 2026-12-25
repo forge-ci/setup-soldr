@@ -675,9 +675,9 @@ async function withResponses(
   });
 }
 
-const status = (code: number, retryAfter?: string) => (): Response =>
+const httpStatus = (code: number, retryAfter?: string) => (): Response =>
   new Response("error", { status: code, headers: retryAfter ? { "Retry-After": retryAfter } : {} });
-const payload = (): Response => new Response("payload");
+const okPayload = (): Response => new Response("payload");
 
 test("#668 a download waits at least Retry-After, in seconds or as a date", async () => {
   const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
@@ -686,7 +686,7 @@ test("#668 a download waits at least Retry-After, in seconds or as a date", asyn
     [429, "20", 20_000], [503, "Thu, 01 Jan 2026 00:00:30 GMT", 30_000], [403, "7", 7_000],
   ] as const) {
     const delays: number[] = [];
-    await withResponses([status(code, header), payload], async (dest, calls) => {
+    await withResponses([httpStatus(code, header), okPayload], async (dest, calls) => {
       await downloadWithHeaders(ASSET_URL, dest, {}, { now, sleep: async delay => { delays.push(delay); } });
       assert.equal(calls.count, 2);
       assert.deepEqual(delays, [expected]);
@@ -696,7 +696,7 @@ test("#668 a download waits at least Retry-After, in seconds or as a date", asyn
 
 test("#668 a Retry-After beyond the time cap fails at once with the reason", async () => {
   const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
-  await withResponses([status(429, "3600"), payload], async (dest, calls) => {
+  await withResponses([httpStatus(429, "3600"), okPayload], async (dest, calls) => {
     let sleeps = 0;
     await assert.rejects(
       downloadWithHeaders(ASSET_URL, dest, {}, { sleep: async () => { sleeps += 1; } }),
@@ -721,7 +721,7 @@ test("#668 time spent in slow failures counts against the cap", async () => {
 
 test("#668 a hung request is abandoned and retried", async () => {
   const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
-  await withResponses([() => new Promise<Response>(() => {}), payload], async (dest, calls) => {
+  await withResponses([() => new Promise<Response>(() => {}), okPayload], async (dest, calls) => {
     // AbortSignal.timeout does not hold the event loop open; a socket would.
     const alive = setInterval(() => {}, 1_000);
     try {
