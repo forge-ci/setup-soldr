@@ -15,6 +15,7 @@ import {
   s3OffNotice,
   l2RootFor as s3L2RootFor,
   restoreFamily as s3RestoreFamily,
+  objectName,
 } from "./lib/s3-cache.js";
 import { laneHash } from "./lib/lane-identity.js";
 import { restoreCatalogueFromS3 } from "./lib/catalogue-s3.js";
@@ -151,6 +152,8 @@ import {
   saveLayeredCookCache,
   supportsLayeredCookCache,
 } from "./lib/cook-cache.js";
+import { resolveSharedCookStoreRoot } from "./lib/cook-local-store.js";
+import { cookStoreFiles, type RestoredEntry } from "./lib/yank-evict.js";
 import {
   buildMiniCacheKey,
   isEligibleForMiniCache,
@@ -672,7 +675,12 @@ export async function run(): Promise<void> {
   const debugMode = result.debugMode;
   const debugLog = debugMode ? (msg: string): void => logger.log(msg) : (): void => undefined;
   const statsCollector = new StatsCollector();
-  const dependencyCacheMatchedKeys: string[] = [];
+  // setup-soldr#771: each restore that the yank audit covers, with the tier it
+  // came from, so the post step can evict it from that tier.
+  const dependencyRestores: RestoredEntry[] = [];
+  const restoredFromActions = (layer: string, key: string): void => {
+    dependencyRestores.push({ layer, key, tier: "actions" });
+  };
 
   // ---- source-mtime-normalize ----
   if (isTruthy(inputs.sourceMtimeNormalize)) {
@@ -1115,7 +1123,7 @@ export async function run(): Promise<void> {
     core.saveState("targetCacheExactHit", restore.hit ? "true" : "false");
     core.saveState("targetCacheMatchedKey", restore.matchedKey);
     targetCacheMatchedKey = restore.matchedKey;
-    if (restore.matchedKey) dependencyCacheMatchedKeys.push(restore.matchedKey);
+    if (restore.matchedKey) restoredFromActions("target-cache", restore.matchedKey);
     statsCollector.record({
       label: "target-cache", operation: "restore", hit: restore.hit,
       key: result.targetCache.key, matchedKey: restore.matchedKey, restoreKeys,
@@ -1238,6 +1246,7 @@ export async function run(): Promise<void> {
     // It runs before the S3 and Actions tiers and, on a hit, hands the build a
     // cache dir it can use immediately -- there is no archive to decompress
     // afterwards, which is what the `fleet:` marker tells the checks below.
+    let s3Source: { tier: "s3" | "l2"; files: string[] } | undefined;
     const snapshotLegacyPlan = planPostSnapshotLegacyLayers(Boolean(snapshotRestore?.hit), {
       fleetCache: buildTiers.fleet,
       s3Cache: Boolean(s3),
@@ -1301,6 +1310,8 @@ export async function run(): Promise<void> {
       });
       core.saveState("s3BuildState", JSON.stringify(s3Restore.state));
       restore = { hit: false, matchedKey: s3Restore.matchedKey };
+      const l2File = path.join(s3L2RootFor(process.env, result.setupCache.setupCachePath), objectName("build", s3Restore.matchedKey));
+      if (s3Restore.source !== "none") s3Source = { tier: s3Restore.source, files: [l2File] };
     }
     // gh-runner#75: a cold root reads the entry a hosted run saved. The
     // Actions cache keys an entry's version on the literal path, so ask for
@@ -1436,7 +1447,14 @@ export async function run(): Promise<void> {
     core.saveState("buildCacheMatchedKey", restore.matchedKey);
     // setup-soldr#573: post counts front-door history written after this.
     core.saveState("buildCacheBaselineMs", String(Date.now()));
-    if (restore.matchedKey) dependencyCacheMatchedKeys.push(restore.matchedKey);
+    if (restore.matchedKey) {
+      const tier = snapshotHit ? "snapshot" : fleetHit ? "fleet" : undefined;
+      dependencyRestores.push({
+        layer: "build-cache",
+        key: restore.matchedKey,
+        ...(tier ? { tier } : s3Source ?? { tier: "actions" }),
+      });
+    }
     // Source-mtime replay (preserve-source-mtimes opt-in). post.ts dropped
     // a `setup-soldr-source-mtimes.json` sidecar inside the build-cache
     // dir on the cold side; if it's present after decompress, walk it and
@@ -2372,7 +2390,7 @@ export async function run(): Promise<void> {
             markRegistryMiss();
           } else {
             forgeNodeCache.publish("cargo-registry-cache", (msg) => logger.log(msg));
-            dependencyCacheMatchedKeys.push(matched);
+            restoredFromActions("cargo-registry-cache", matched);
             if (registrySeedLayer) {
               seededLayers.add("cargo-home");
               logger.log(`cargo-registry: seeded cold persistent root from ${matched} (read-only, #691)`);
@@ -2516,10 +2534,20 @@ export async function run(): Promise<void> {
       persistentRoot: cookPersistentRoot,
     });
     if (baseReady && restore.base.matchedKey) {
-      dependencyCacheMatchedKeys.push(restore.base.matchedKey);
+      const key = restore.base.matchedKey;
+      // A persistent root may have read the base from, or written it back to,
+      // its cook store (#675, #765); that copy goes too.
+      dependencyRestores.push({
+        layer: "cook-cache-base",
+        key,
+        tier: restore.base.storeFile ? "cook-store" : "actions",
+        files: restore.base.storeFile
+          ? [restore.base.storeFile]
+          : cookStoreFiles(cookPersistentRoot ? [cookPersistentRoot, resolveSharedCookStoreRoot()] : [], key),
+      });
     }
     if (deltaReady && restore.delta.matchedKey) {
-      dependencyCacheMatchedKeys.push(restore.delta.matchedKey);
+      restoredFromActions("cook-cache-delta", restore.delta.matchedKey);
     }
     core.setOutput("cook-cache-base-hit", baseReady ? "true" : "false");
     core.setOutput("cook-cache-delta-hit", deltaReady ? "true" : "false");
@@ -2745,7 +2773,7 @@ export async function run(): Promise<void> {
     core.saveState("cookLayered", "false");
     core.saveState("cookExactKey", cookKey);
     core.saveState("cookMatchedKey", restore.matchedKey);
-    if (restore.hit && restore.matchedKey) dependencyCacheMatchedKeys.push(restore.matchedKey);
+    if (restore.hit && restore.matchedKey) restoredFromActions("cook-cache", restore.matchedKey);
     core.saveState("cookHit", restore.hit ? "true" : "false");
     core.saveState("cookRan", cookRan ? "true" : "false");
     core.saveState("cookTargetDir", cookTargetDir);
@@ -2773,7 +2801,7 @@ export async function run(): Promise<void> {
   // the network check only after every dependency-bearing restore has been
   // validated, then let it run concurrently with the consumer's build. The
   // post action joins this result before any cache save can report success.
-  const poisonedCandidates = [...new Set(dependencyCacheMatchedKeys.filter(Boolean))];
+  const poisonedCandidates = dependencyRestores;
   core.saveState("yankAuditStarted", "false");
   if (poisonedCandidates.length > 0) {
     const resultPath = path.join(ctx.runnerTemp, "setup-soldr-yank-audit", "result.json");
@@ -2800,7 +2828,7 @@ export async function run(): Promise<void> {
       core.saveState("yankAuditResultPath", resultPath);
       core.saveState("yankAuditConfigPath", configPath);
       core.saveState("yankAuditStartedAtMs", String(Date.now()));
-      core.saveState("yankAuditCacheKeys", JSON.stringify(poisonedCandidates));
+      core.saveState("yankAuditRestored", JSON.stringify(poisonedCandidates));
       if (dependencies.length === 0) {
         writeYankAuditResult(resultPath, {
           status: "clean",
@@ -2841,7 +2869,7 @@ export async function run(): Promise<void> {
       core.saveState("yankAuditStarted", "true");
       core.saveState("yankAuditResultPath", resultPath);
       core.saveState("yankAuditConfigPath", configPath);
-      core.saveState("yankAuditCacheKeys", JSON.stringify(poisonedCandidates));
+      core.saveState("yankAuditRestored", JSON.stringify(poisonedCandidates));
       logger.warning(
         `yank-audit: not checked: ${err instanceof Error ? err.message : String(err)}`,
       );

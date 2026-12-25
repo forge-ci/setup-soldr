@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A failed `yank-audit` now evicts each restored entry from the tier it came
+  from (#771). An S3-restored build cache was looked up only in the Actions
+  cache, so the run reported `deleted=0/0` and told the operator to rerun,
+  which restored the same object. S3 objects, L2 seeds and cook store files are
+  now deleted; an entry that cannot be evicted is named with its tier, key and
+  reason. The message also says to move `Cargo.lock` off the yanked version,
+  because the audit reads the lockfile.
+
 - With S3 configured, catalogue bundles over 300 MB (the macOS and Windows
   SDKs) no longer take Actions cache space (#826): each asset is stored once
   as `catalogue/<sha256>.tar.zst` in the bucket and checked against that hash

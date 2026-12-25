@@ -81,11 +81,11 @@ import {
 } from "./lib/s3-cache.js";
 import { CATALOGUE_ACTIONS_MAX_BYTES, catalogueBundleBytes, saveCatalogueToS3 } from "./lib/catalogue-s3.js";
 import {
-  deleteCacheEntriesByKeys,
   evictIfOverBudget,
   type CacheEvictionPolicy,
 } from "./lib/cache-eviction.js";
 import { auditDependencyYanks, readYankAuditResult, resolveYankAuditResult, type YankAuditWorkerConfig } from "./lib/yank-audit.js";
+import { describeEviction, evictRestoredEntries, type RestoredEntry } from "./lib/yank-evict.js";
 import {
   snapshotSourceMtimes,
   writeSnapshotFile,
@@ -1553,12 +1553,10 @@ async function runPost(): Promise<void> {
   // new exact key or allowed to produce a successful job.
   if (core.getState("yankAuditStarted") === "true") {
     const auditPath = core.getState("yankAuditResultPath");
-    let cacheKeys: string[] = [];
+    let restoredEntries: RestoredEntry[] = [];
     try {
-      const parsed = JSON.parse(core.getState("yankAuditCacheKeys")) as unknown;
-      if (Array.isArray(parsed)) {
-        cacheKeys = [...new Set(parsed.filter((key): key is string => typeof key === "string" && key.length > 0))];
-      }
+      const parsed = JSON.parse(core.getState("yankAuditRestored")) as unknown;
+      if (Array.isArray(parsed)) restoredEntries = parsed as RestoredEntry[];
     } catch {
       // The result below will still be surfaced as not checked if state was
       // damaged; never convert malformed state into a clean verdict.
@@ -1592,7 +1590,7 @@ async function runPost(): Promise<void> {
     } else if (audit.status === "clean") {
       log(
         `yank-audit: clean checked=${audit.checkedCount ?? 0}/${audit.dependencyCount ?? 0} ` +
-          `cache_keys=${cacheKeys.length}`,
+          `cache_keys=${restoredEntries.length}`,
       );
     } else if (audit.status === "yanked") {
       const yanked = audit.yanked ?? [];
@@ -1601,22 +1599,20 @@ async function runPost(): Promise<void> {
       const [owner, repo] = githubRepository.split("/");
       const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
         (process.env["INPUT_TOKEN"] ?? "").trim();
-      const deletion = await deleteCacheEntriesByKeys({
-        owner: owner ?? "",
-        repo: repo ?? "",
-        token,
-        keys: cacheKeys,
+      // #771: evict from the tier each entry was restored from, and drop its
+      // node-cache marker so this runner does not serve it again.
+      for (const entry of restoredEntries) forgeNodeCache.reject(entry.layer);
+      const s3Config = s3ConfigFromEnv(process.env);
+      if (s3Config) for (const secret of s3CredentialValues(process.env)) core.setSecret(secret);
+      const outcomes = await evictRestoredEntries(restoredEntries, {
+        actions: { owner: owner ?? "", repo: repo ?? "", token },
+        s3: s3Config?.client() ?? null,
+        s3Gate: allowS3Save(process.env),
         log,
       });
-      const deletionComplete = deletion.failed === 0 && deletion.deleted === deletion.found;
-      const repair = deletionComplete
-        ? `poisoned entries deleted=${deletion.deleted}/${deletion.found}; rerun to rebuild from a clean cache miss`
-        : `automatic deletion incomplete (deleted=${deletion.deleted}/${deletion.found}, failures=${deletion.failed}); ` +
-          `grant the workflow actions: write permission or manually delete these exact cache keys before retrying`;
       core.setFailed(
         `yank-audit: restored dependency closure contains yanked crate(s): ${crates}; ` +
-          `cache key(s): ${cacheKeys.join(", ") || "unknown"}; ` +
-          `${repair}. This run is aborted.`,
+          `${describeEviction(outcomes, yanked.map((dependency) => dependency.name))} This run is aborted.`,
       );
       return;
     }
