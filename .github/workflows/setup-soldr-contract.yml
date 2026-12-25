@@ -280,7 +280,8 @@ jobs:
             tests/test_release_rollout_contract.py \
             tests/test_v0_promotion_evidence.py \
             tests/test_release_lane_workflow.py \
-            tests/test_ci_summary.py
+            tests/test_ci_summary.py \
+            tests/test_ingest_orphan_branch.py
 
   release-readiness:
     needs: [pool-status, ci-mode]
