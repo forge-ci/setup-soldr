@@ -52012,6 +52012,112 @@ function cargoRegistryRestoreMs(download, extract) {
 
 /***/ }),
 
+/***/ 22959:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.UNUSABLE_REGISTRY_STATE = void 0;
+exports.cargoRegistryHasContent = cargoRegistryHasContent;
+exports.setRegistryEntryDeleterForTest = setRegistryEntryDeleterForTest;
+exports.deleteUnusableRegistryEntry = deleteUnusableRegistryEntry;
+/**
+ * Whether a cargo registry is worth caching.
+ *
+ * A job that downloads no crate (a rebase, a lint without a build) still has a
+ * `registry/` directory. Saving it put an empty entry under the shared key, and
+ * Actions cache keys are immutable, so every later job restored nothing.
+ */
+const fs = __importStar(__nccwpck_require__(51455));
+const path = __importStar(__nccwpck_require__(76760));
+const cache_eviction_js_1 = __nccwpck_require__(15795);
+/** Post-step state: the key main restored and found to hold nothing. */
+exports.UNUSABLE_REGISTRY_STATE = "cargoRegistryCacheUnusableKey";
+// Downloaded archives, unpacked sources and git dependencies. The index alone
+// is not worth an entry.
+const SOURCE_TREES = [["registry", "cache"], ["registry", "src"], ["git", "db"]];
+async function hasAnyFile(directory) {
+    let entries;
+    try {
+        entries = await fs.readdir(directory, { withFileTypes: true });
+    }
+    catch {
+        return false;
+    }
+    for (const entry of entries) {
+        if (!entry.isDirectory() || await hasAnyFile(path.join(directory, entry.name)))
+            return true;
+    }
+    return false;
+}
+async function cargoRegistryHasContent(cargoHome) {
+    for (const tree of SOURCE_TREES) {
+        if (await hasAnyFile(path.join(cargoHome, ...tree)))
+            return true;
+    }
+    return false;
+}
+let deleter = cache_eviction_js_1.deleteCacheEntriesByKeys;
+/** Test hook: replace the Actions cache deletion backend. */
+function setRegistryEntryDeleterForTest(replacement) {
+    deleter = replacement ?? cache_eviction_js_1.deleteCacheEntriesByKeys;
+}
+/**
+ * Free an immutable key that holds an empty entry, so this run's save can take
+ * it. Only for a run that is already allowed to save, and never for pull
+ * request code. Never fails the job.
+ */
+async function deleteUnusableRegistryEntry(key, env, log) {
+    if ((env["GITHUB_EVENT_NAME"] ?? "").startsWith("pull_request")) {
+        log(`cargo-registry-cache: empty entry key=${key} is left for a trusted run to replace`);
+        return;
+    }
+    const [owner = "", repo = ""] = (env["GITHUB_REPOSITORY"] ?? "").trim().split("/");
+    const token = (env["GITHUB_TOKEN"] ?? "").trim() || (env["INPUT_TOKEN"] ?? "").trim();
+    const result = await deleter({ owner, repo, token, keys: [key], log });
+    if (result.failed > 0) {
+        log(`cargo-registry-cache: the empty entry key=${key} could not be deleted, so it cannot be replaced; ` +
+            `give a trusted run 'permissions: actions: write', or run: gh cache delete '${key}' -R ${owner}/${repo}`);
+    }
+}
+
+
+/***/ }),
+
 /***/ 10777:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -68973,6 +69079,7 @@ const s3_cache_js_1 = __nccwpck_require__(68810);
 const catalogue_s3_js_1 = __nccwpck_require__(85993);
 const cache_eviction_js_1 = __nccwpck_require__(15795);
 const yank_audit_js_1 = __nccwpck_require__(23140);
+const cargo_registry_content_js_1 = __nccwpck_require__(22959);
 const yank_evict_js_1 = __nccwpck_require__(40574);
 const source_mtime_snapshot_js_1 = __nccwpck_require__(38502);
 const bundle_tool_cache_js_1 = __nccwpck_require__(45701);
@@ -69654,6 +69761,7 @@ function saveText(save) {
         case "exact-hit-skip":
             return "skipped exact hit";
         case "missing-dir-skip":
+        case "empty-skip":
             return "skipped missing dir";
         case "oversize-skip":
             return "skipped oversize payload";
@@ -70758,11 +70866,23 @@ async function runPost() {
     });
     if (result.cargoRegistryCache.enabled) {
         const regSaveStart = Date.now();
+        const registryHasContent = await (0, cargo_registry_content_js_1.cargoRegistryHasContent)(result.cargoHome);
+        // Main restored this exact key and found it empty: free it for this save.
+        if (registryHasContent && core.getState(cargo_registry_content_js_1.UNUSABLE_REGISTRY_STATE) === result.cargoRegistryCache.key &&
+            (0, save_policy_js_1.allowCacheSave)("cargo-registry-cache", log)) {
+            await (0, cargo_registry_content_js_1.deleteUnusableRegistryEntry)(result.cargoRegistryCache.key, process.env, log);
+        }
         if (!(0, save_policy_js_1.allowCacheSave)("cargo-registry-cache", log)) {
             cargoRegistrySave = Object.assign({ status: "policy-skip", cache_dir: result.cargoRegistryCache.path }, { archiveBytes: null, inflatedBytes: null, fileCount: null, payload: null });
         }
         else if (registryMatched === result.cargoRegistryCache.key) {
             cargoRegistrySave = Object.assign({ status: "exact-hit-skip", cache_dir: result.cargoRegistryCache.path }, { archiveBytes: null, inflatedBytes: null, fileCount: null, payload: null });
+        }
+        else if (!registryHasContent) {
+            // A job that downloaded nothing must not take the shared, immutable key.
+            // Also the normal state of a project with no registry dependencies.
+            log("cargo-registry-cache: save skipped: no crate or git source under CARGO_HOME");
+            cargoRegistrySave = Object.assign({ status: "empty-skip", cache_dir: result.cargoRegistryCache.path }, { archiveBytes: null, inflatedBytes: null, fileCount: null, payload: null });
         }
         else if (result.cargoRegistryCache.archive.format === "soldr-v2") {
             const compressStart = Date.now();

@@ -95,6 +95,7 @@ import { sharedExtractCachePath } from "./lib/extract-cache.js";
 import { seedZccache } from "./lib/zccache-seed.js";
 import { detectCompressMagic, decompressCache } from "./lib/cache-compress.js";
 import { cargoRegistryRestoreMs, restoreCargoRegistryArchive } from "./lib/cargo-registry-archive.js";
+import { cargoRegistryHasContent, UNUSABLE_REGISTRY_STATE } from "./lib/cargo-registry-content.js";
 import { defaultBranchFromEvent, diagnoseCacheMiss, githubCacheLister } from "./lib/cache-miss-diagnostic.js";
 import {
   catalogueBundleKey, catalogueAssetsDir, catalogueBundlePaths, catalogueEntryDigests, catalogueExecutionContext,
@@ -2405,12 +2406,14 @@ export async function run(): Promise<void> {
           archiveBytes = archiveResult.archiveBytes;
           restoredBytes = archiveResult.restoredBytes;
           restoredFiles = archiveResult.restoredFiles;
-          if (archiveBytes === 0 || restoredFiles === 0) {
-            logger.warning(
-              `cargo-registry: matched key ${matched} produced an unusable payload: ` +
-              `archive=${archiveBytes}B extracted_files=${restoredFiles} ` +
-              `extracted_bytes=${restoredBytes}; treating as miss`,
+          if (archiveBytes === 0 || restoredFiles === 0 || !(await cargoRegistryHasContent(result.cargoHome))) {
+            // Not a warning: an entry like this may predate the save guard
+            // for a project that has no registry dependencies at all.
+            logger.log(
+              `cargo-registry: matched key ${matched} holds no crate or git source ` +
+              `(archive=${archiveBytes}B extracted_files=${restoredFiles}); treating as miss`,
             );
+            core.saveState(UNUSABLE_REGISTRY_STATE, matched);
             markRegistryMiss();
           } else {
             forgeNodeCache.publish("cargo-registry-cache", (msg) => logger.log(msg));
@@ -2441,6 +2444,10 @@ export async function run(): Promise<void> {
           throw new Error(
             `cargo-registry archive extraction failed for ${registryDownload.hit ? "exact-hit" : "fallback-hit"} ${matched}: ${err instanceof Error ? err.message : String(err)}`, { cause: err },
           );
+        } else if (err instanceof Error && err.message.includes("restore reported no files")) {
+          logger.log(`cargo-registry: matched key ${matched} holds no files; treating as miss`);
+          core.saveState(UNUSABLE_REGISTRY_STATE, matched);
+          markRegistryMiss();
         } else {
           logger.warning(
             `cargo-registry: matched key ${matched} produced an unusable payload: ` +

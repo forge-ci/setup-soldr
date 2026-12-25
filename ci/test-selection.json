@@ -233,6 +233,7 @@
       "paths": [
         "src/lib/bundle-tool-cache.ts",
         "src/lib/cargo-registry-archive.ts",
+        "src/lib/cargo-registry-content.ts",
         "src/lib/ensure-shims.ts",
         "src/lib/ensure-soldr.ts",
         "src/lib/extract-cache.ts",
