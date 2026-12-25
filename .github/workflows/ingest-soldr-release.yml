@@ -101,21 +101,38 @@ jobs:
           set -euo pipefail
           branch="chore/default-soldr-${VERSION}"
           title="chore: default soldr ${VERSION}"
+          # setup-soldr#586: only an open PR makes an existing branch done. A
+          # branch with no PR is reused only when it holds exactly what this run
+          # builds; nothing here ever overwrites it.
+          exists=false
+          remedy="Check its commits, then delete it (git push origin --delete ${branch}) so the next run rebuilds it, or open its PR by hand."
           if git ls-remote --exit-code origin "refs/heads/${branch}" >/dev/null; then
-            open="$(gh pr list --head "${branch}" --state all --json number --jq 'length')"
-            if [[ "${open}" != "0" ]]; then
-              echo "PR for ${branch} already exists"
+            states="$(gh pr list --head "${branch}" --state all --json state --jq '.[].state')"
+            if grep -qx OPEN <<<"${states}"; then
+              echo "an open PR for ${branch} already exists"
               exit 0
             fi
-            echo "branch ${branch} exists without a PR; retrying PR creation"
+            if [[ -n "${states}" ]]; then
+              echo "::error title=Bump branch already used::Branch ${branch} exists and its PR was closed or merged. ${remedy}"
+              exit 1
+            fi
+            exists=true
+          fi
+          npm ci
+          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git add -A src/lib/default-soldr-version.ts action.yml README.md tests/test_action_target_cache_wiring.py dist
+          git commit -m "${title}"
+          if [[ "${exists}" == true ]]; then
+            git fetch --no-tags --depth=1 origin "refs/heads/${branch}"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" != "$(git rev-parse 'HEAD^{tree}')" ]]; then
+              echo "::error title=Bump branch differs::Branch ${branch} has no PR and its content is not what this run builds (main may have moved, or it was edited). ${remedy}"
+              exit 1
+            fi
+            echo "branch ${branch} matches this run and has no PR; opening it"
           else
-            npm ci
-            npm run build
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git switch -c "${branch}"
-            git add -A src/lib/default-soldr-version.ts action.yml README.md tests/test_action_target_cache_wiring.py dist
-            git commit -m "${title}"
             git push origin "${branch}"
           fi
           if ! out="$(gh pr create --base main --head "${branch}" --title "${title}" \
