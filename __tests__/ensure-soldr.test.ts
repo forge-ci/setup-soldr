@@ -619,9 +619,9 @@ test("downloadWithHeaders gives up after all attempts return HTTP 500", async ()
   });
 });
 
-test("downloadWithHeaders treats HTTP 429 as fatal and retries network errors", async () => {
+test("downloadWithHeaders retries rate limits and network errors but not permission errors", async () => {
   const { isRetryableDownloadError } = await import("../src/lib/ensure-soldr.js");
-  assert.equal(isRetryableDownloadError(new Error(`download failed for ${ASSET_URL}: HTTP 429`)), false);
+  assert.equal(isRetryableDownloadError(new Error(`download failed for ${ASSET_URL}: HTTP 429`)), true);
   assert.equal(isRetryableDownloadError(new Error(`download failed for ${ASSET_URL}: network error: fetch failed`)), true);
   assert.equal(isRetryableDownloadError(new Error(`download failed for ${ASSET_URL}: HTTP 403`)), false);
 });
@@ -657,6 +657,95 @@ test("release asset backoff stays within the three-minute budget at both jitter 
       assert.ok(total >= 144_000 - 6 && total <= DOWNLOAD_RETRY_BUDGET_MS, String(total));
     });
   }
+});
+
+async function withResponses(
+  responses: (() => Response | Promise<Response>)[],
+  body: (dest: string, calls: { count: number }) => Promise<void>,
+): Promise<void> {
+  await withFetchSequence([200], async (dest, calls) => {
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+      const make = responses[Math.min(calls.count, responses.length - 1)]!;
+      calls.count += 1;
+      return await Promise.race([make(), new Promise<never>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+      })]);
+    }) as typeof fetch;
+    await body(dest, calls);
+  });
+}
+
+const httpStatus = (code: number, retryAfter?: string) => (): Response =>
+  new Response("error", { status: code, headers: retryAfter ? { "Retry-After": retryAfter } : {} });
+const okPayload = (): Response => new Response("payload");
+
+test("#668 a download waits at least Retry-After, in seconds or as a date", async () => {
+  const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
+  const now = () => Date.parse("2026-01-01T00:00:00Z");
+  for (const [code, header, expected] of [
+    [429, "20", 20_000], [503, "Thu, 01 Jan 2026 00:00:30 GMT", 30_000], [403, "7", 7_000],
+  ] as const) {
+    const delays: number[] = [];
+    await withResponses([httpStatus(code, header), okPayload], async (dest, calls) => {
+      await downloadWithHeaders(ASSET_URL, dest, {}, { now, sleep: async delay => { delays.push(delay); } });
+      assert.equal(calls.count, 2);
+      assert.deepEqual(delays, [expected]);
+    });
+  }
+});
+
+test("#668 a Retry-After beyond the time cap fails at once with the reason", async () => {
+  const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
+  await withResponses([httpStatus(429, "3600"), okPayload], async (dest, calls) => {
+    let sleeps = 0;
+    await assert.rejects(
+      downloadWithHeaders(ASSET_URL, dest, {}, { sleep: async () => { sleeps += 1; } }),
+      /gave up after 1 attempt.*360s time limit.*HTTP 429/,
+    );
+    assert.equal(calls.count, 1);
+    assert.equal(sleeps, 0);
+  });
+});
+
+test("#668 time spent in slow failures counts against the cap", async () => {
+  const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
+  let clock = 0;
+  await withResponses([() => { clock += 100_000; return new Response("error", { status: 504 }); }], async (dest, calls) => {
+    await assert.rejects(
+      downloadWithHeaders(ASSET_URL, dest, {}, { now: () => clock, sleep: async delay => { clock += delay; } }),
+      /gave up after 4 attempts.*HTTP 504/,
+    );
+    assert.equal(calls.count, 4);
+  });
+});
+
+test("#668 a hung request is abandoned and retried", async () => {
+  const { downloadWithHeaders } = await import("../src/lib/ensure-soldr.js");
+  await withResponses([() => new Promise<Response>(() => {}), okPayload], async (dest, calls) => {
+    // AbortSignal.timeout does not hold the event loop open; a socket would.
+    const alive = setInterval(() => {}, 1_000);
+    try {
+      await downloadWithHeaders(ASSET_URL, dest, {}, { attemptTimeoutMs: 20, sleep: async () => {} });
+    } finally {
+      clearInterval(alive);
+    }
+    assert.equal(calls.count, 2);
+    assert.equal(fs.readFileSync(dest, "utf8"), "payload");
+  });
+});
+
+test("#668 release metadata lookups back off exponentially and honour Retry-After", async () => {
+  const { retryMetadataRequest } = await import("../src/lib/ensure-soldr.js");
+  const delays: number[] = [];
+  let calls = 0;
+  const result = await retryMetadataRequest(async () => {
+    calls += 1;
+    if (calls < 5) throw Object.assign(new Error("GitHub API returned HTTP 504 for u"), calls === 2 ? { retryAfterMs: 9_000 } : {});
+    return "ok";
+  }, { random: () => 1, sleep: async delay => { delays.push(delay); } });
+  assert.equal(result, "ok");
+  assert.deepEqual(delays, [2_000, 9_000, 8_000, 16_000]);
+  await assert.rejects(retryMetadataRequest(async () => { calls = -1; throw new Error("GitHub API returned HTTP 404 for u"); }), /HTTP 404/);
 });
 
 test("downloaded digest mismatch is fatal without another download or sleep", async () => {
@@ -742,6 +831,13 @@ test("exhausted GitHub 504 budget falls back to the exact digest-verified PyPI w
   });
 });
 
+test("#668 an exhausted rate limit falls back like any other outage", async () => {
+  await withReleaseDownload(429, 200, async (run, calls) => {
+    assert.equal((await run()).asset.source, "pypi-wheel");
+    assert.equal(calls.filter(url => url === ASSET_URL).length, 7);
+  });
+});
+
 test("both-fail error names GitHub and PyPI with both failure reasons", async () => {
   await withReleaseDownload(504, 404, async (run, calls) => {
     await assert.rejects(run(), /github-release:.*HTTP 504.*pypi-fallback:.*HTTP 404/s);
@@ -757,7 +853,7 @@ test("fallback digest mismatch is fatal without retry or alternate artifact", as
 });
 
 test("release download fails immediately for GitHub 4xx without fallback", async () => {
-  for (const status of [400, 403, 404, 429]) {
+  for (const status of [400, 403, 404]) {
     await withReleaseDownload(status, 200, async (run, calls) => {
       await assert.rejects(run(), new RegExp(`HTTP ${status}`));
       assert.deepEqual(calls, [ASSET_URL]);
@@ -766,7 +862,7 @@ test("release download fails immediately for GitHub 4xx without fallback", async
 });
 
 test("PyPI artifact 4xx is not retried and both sources remain in the error", async () => {
-  for (const status of [403, 404, 429]) {
+  for (const status of [403, 404]) {
     await withReleaseDownload(504, 200, async (run, calls) => {
       await assert.rejects(run(), new RegExp(`github-release:.*HTTP 504.*pypi-fallback:.*HTTP ${status}`, "s"));
       assert.equal(calls.filter(url => url === WHEEL_URL).length, 1);
@@ -802,7 +898,7 @@ test("fallback refuses wheel URLs outside the PyPI artifact CDN", async () => {
 test("GitHub release metadata 4xx is fatal without retry", async () => {
   const original = globalThis.fetch;
   try {
-    for (const status of [403, 404, 429]) {
+    for (const status of [403, 404]) {
       let calls = 0;
       globalThis.fetch = (async () => { calls += 1; return new Response("error", { status }); }) as typeof fetch;
       await assert.rejects(_internal.fetchRelease("forge-ci/soldr", FALLBACK_VERSION, "token", FALLBACK_TARGET), new RegExp(`HTTP ${status}`));

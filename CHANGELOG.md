@@ -16,6 +16,10 @@
   (a 22-byte entry under the shared key made later jobs restore nothing). Such
   an entry is treated as a miss, and a run allowed to save replaces it, which
   needs `actions: write`.
+- Release downloads and release lookups retry with jittered exponential
+  backoff, wait at least `Retry-After`, retry 408/429 as well as 5xx and network
+  errors, and stop at a wall-clock limit (360 s per download URL, 90 s per
+  lookup) with a message saying so (#668). Checksum verification is unchanged.
 
 - CI: cancelled or superseded pull request runs no longer hold their
   concurrency group while a finalizer waits for a Dell runner (#811). The
