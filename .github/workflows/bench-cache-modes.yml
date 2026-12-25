@@ -289,7 +289,9 @@ jobs:
       - pool-status
       - bench
       - real-cache-restore
-    if: always()
+    # !cancelled(), not always(): a cancelled run has no report reader, and
+    # this job would hold the concurrency group waiting for a Dell (#811).
+    if: ${{ !cancelled() }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4

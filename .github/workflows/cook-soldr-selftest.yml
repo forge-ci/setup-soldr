@@ -241,17 +241,22 @@ jobs:
     name: Delete run-scoped cache keys
     needs: [seed, warm]
     if: ${{ always() && github.event.action != 'closed' }}
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.seed.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    # Never the Dell pool (#811): a cancelled run keeps its concurrency group
+    # until this finalizer ends. forge-quick limits: 120 s, 256 MiB.
+    runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
+    timeout-minutes: 2
     permissions:
       contents: read
       actions: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: scripts/delete-run-scoped-caches.mjs
+          sparse-checkout-cone-mode: false
       - name: Delete this run's namespaced cache keys
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node "$GITHUB_WORKSPACE/scripts/delete-run-scoped-caches.mjs"
+        # The forge-quick image has no node on PATH, only the runner's own.
+        run: PATH="$PATH:/opt/actions-runner/externals/node24/bin" node "$GITHUB_WORKSPACE/scripts/delete-run-scoped-caches.mjs"

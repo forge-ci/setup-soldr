@@ -35,6 +35,10 @@ import { pathToFileURL } from "node:url";
 const API_PAGE_SIZE = 100;
 const VERIFY_ATTEMPTS = 3;
 const VERIFY_RETRY_MS = 2000;
+// The cleanup job runs on forge-quick, which kills a job at 120 s (#811).
+// Fail with a readable error well before that, leaving room for job start.
+const REQUEST_TIMEOUT_MS = 10_000;
+const TOTAL_DEADLINE_MS = 60_000;
 
 function isPermissionStatus(status) {
   return status === 401 || status === 403;
@@ -124,7 +128,9 @@ export async function deleteRunScopedCaches(deps) {
     repo,
     token,
     ref = "",
-    fetchImpl = globalThis.fetch,
+    fetchImpl: rawFetch = globalThis.fetch,
+    requestTimeoutMs = REQUEST_TIMEOUT_MS,
+    now = Date.now,
     apiBase = process.env.GITHUB_API_URL || "https://api.github.com",
     sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = deps;
@@ -132,6 +138,18 @@ export async function deleteRunScopedCaches(deps) {
   if (!token) throw new Error("no token supplied (GH_TOKEN / GITHUB_TOKEN); cannot delete caches.");
 
   const prefix = deriveNamespacePrefix(cacheGeneration, runId);
+  const deadline = now() + TOTAL_DEADLINE_MS;
+  const fetchImpl = async (url, init = {}) => {
+    const remaining = deadline - now();
+    if (remaining <= 0) {
+      throw new Error(
+        `cache cleanup exceeded its ${TOTAL_DEADLINE_MS / 1000} s deadline; keys under ${JSON.stringify(prefix)} may remain.`,
+      );
+    }
+    // Aborts the request and the body read.
+    const signal = AbortSignal.timeout(Math.min(requestTimeoutMs, remaining));
+    return rawFetch(url, { ...init, signal });
+  };
 
   let caches;
   try {

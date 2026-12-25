@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- CI: cancelled or superseded pull request runs no longer hold their
+  concurrency group while a finalizer waits for a Dell runner (#811). The
+  run-scoped cache cleanup jobs run on `forge-quick` with bounded API calls,
+  and report-only finalizers use `!cancelled()`.
+
 - A failed `yank-audit` now evicts each restored entry from the tier it came
   from (#771). An S3-restored build cache was looked up only in the Actions
   cache, so the run reported `deleted=0/0` and told the operator to rerun,
