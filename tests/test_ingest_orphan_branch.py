@@ -9,9 +9,9 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import unittest
 from pathlib import Path
 
-import pytest
 import yaml
 
 WORKFLOW = (
@@ -119,21 +119,22 @@ class Repo:
         )
 
 
-@pytest.fixture
-def repo(tmp_path: Path) -> Repo:
+def _repo(root: Path) -> Repo:
     if os.name == "nt":
-        pytest.skip("the step is bash on a Linux runner")
-    return Repo(tmp_path)
+        raise unittest.SkipTest("the step is bash on a Linux runner")
+    return Repo(root)
 
 
-def test_no_branch_pushes_and_opens_a_pr(repo: Repo) -> None:
+def test_no_branch_pushes_and_opens_a_pr(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
     result = repo.run()
     assert result.returncode == 0, result.stdout + result.stderr
     assert repo.remote_sha()
     assert repo.gh_calls() == ["pr create"]
 
 
-def test_orphan_branch_with_this_runs_content_gets_a_pr(repo: Repo) -> None:
+def test_orphan_branch_with_this_runs_content_gets_a_pr(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
     sha = repo.push_branch("built\n")
     result = repo.run()
     assert result.returncode == 0, result.stdout + result.stderr
@@ -141,7 +142,10 @@ def test_orphan_branch_with_this_runs_content_gets_a_pr(repo: Repo) -> None:
     assert repo.remote_sha() == sha
 
 
-def test_orphan_branch_with_other_content_fails_and_is_left_alone(repo: Repo) -> None:
+def test_orphan_branch_with_other_content_fails_and_is_left_alone(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path)
     sha = repo.push_branch("someone else's work\n")
     result = repo.run()
     assert result.returncode != 0
@@ -150,20 +154,27 @@ def test_orphan_branch_with_other_content_fails_and_is_left_alone(repo: Repo) ->
     assert repo.remote_sha() == sha
 
 
-def test_open_pr_is_the_only_skip(repo: Repo) -> None:
+def test_open_pr_is_the_only_skip(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
     repo.push_branch("built\n")
     result = repo.run("OPEN\n")
     assert result.returncode == 0, result.stdout + result.stderr
     assert repo.gh_calls() == ["pr list"]
 
 
-@pytest.mark.parametrize("state", ["CLOSED", "MERGED"])
-def test_branch_whose_pr_is_not_open_fails_with_instructions(
-    repo: Repo, state: str
-) -> None:
+def _assert_used_branch_fails(root: Path, state: str) -> None:
+    repo = _repo(root)
     sha = repo.push_branch("built\n")
     result = repo.run(f"{state}\n")
     assert result.returncode != 0
     assert f"git push origin --delete {BRANCH}" in result.stdout
     assert repo.gh_calls() == ["pr list"]
     assert repo.remote_sha() == sha
+
+
+def test_branch_whose_pr_was_closed_fails_with_instructions(tmp_path: Path) -> None:
+    _assert_used_branch_fails(tmp_path, "CLOSED")
+
+
+def test_branch_whose_pr_was_merged_fails_with_instructions(tmp_path: Path) -> None:
+    _assert_used_branch_fails(tmp_path, "MERGED")
