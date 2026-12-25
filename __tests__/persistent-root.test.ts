@@ -537,7 +537,20 @@ test("with a persistent root every save is skipped and every restore bypassed; v
   assert.equal(remoteCacheBypassed("build-cache", (m) => logs.push(m)), true);
   assert.equal(allowCacheSave("target-cache", (m) => logs.push(m)), false);
   assert.match(logs.join("\n"), /target-cache: save skipped: persistent-root \/srv\/root/);
-  assert.equal(allowVerdictSave(() => undefined), true);
+  // Verdicts publish from the default branch only (#847), so name it as a real push does.
+  const saved = { ref: process.env["GITHUB_REF"], event: process.env["GITHUB_EVENT_PATH"] };
+  const event = path.join(mkTmp(), "event.json");
+  fs.writeFileSync(event, JSON.stringify({ repository: { default_branch: "main" } }));
+  process.env["GITHUB_REF"] = "refs/heads/main";
+  process.env["GITHUB_EVENT_PATH"] = event;
+  try {
+    assert.equal(allowVerdictSave(() => undefined), true);
+  } finally {
+    if (saved.ref === undefined) delete process.env["GITHUB_REF"];
+    else process.env["GITHUB_REF"] = saved.ref;
+    if (saved.event === undefined) delete process.env["GITHUB_EVENT_PATH"];
+    else process.env["GITHUB_EVENT_PATH"] = saved.event;
+  }
 
   let calls = 0;
   const restoreCache = async (): Promise<string | undefined> => {

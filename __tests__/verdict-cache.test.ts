@@ -12,6 +12,7 @@ import {
   isLazy,
   janitorPlan,
   manifestKey,
+  manifestPrefixes,
   manifestScope,
   parseRekey,
   publishManifest,
@@ -71,7 +72,9 @@ test("job scope ignores the ref and tokens but not inputs", () => {
   assert.equal(manifestScope({ ...env, "INPUT_SOLDR-TOKEN": "t2" }), scope);
   assert.notEqual(manifestScope({ ...env, "INPUT_TARGET": "aarch64-apple-darwin" }), scope);
   assert.notEqual(manifestScope({ ...env, GITHUB_JOB: "dylint" }), scope);
-  assert.ok(manifestKey(scope, "12", "1").startsWith(`${MANIFEST_PREFIX}${scope}-`));
+  const run = { GITHUB_RUN_ID: "12", GITHUB_RUN_ATTEMPT: "1", RUNNER_ENVIRONMENT: "self-hosted" };
+  assert.equal(manifestKey(scope, run), `${MANIFEST_PREFIX}${scope}-selfhosted-12-1`);
+  assert.deepEqual(manifestPrefixes(scope, run), [`${MANIFEST_PREFIX}${scope}-selfhosted-`, `${MANIFEST_PREFIX}${scope}-`]);
 });
 
 test("job scope ignores the save policy: the run that publishes and the runs that read share it", () => {
@@ -107,9 +110,13 @@ test("verdict-scope gives a reusable workflow's callers one scope (#604)", () =>
 
 test("restore keeps only exact verdict hits", async () => {
   const paths = tmpPaths();
-  const restore = async (_p: string[], key: string): Promise<string | undefined> =>
-    key === "k1" ? key : key === "k2" ? "other" : undefined;
-  assert.deepEqual(await restoreVerdicts(["k1", "k2", "k3"], paths, restore), ["k1"]);
+  const restore = async ([file]: string[], key: string): Promise<string | undefined> => {
+    if (key === "k1" || key === "k2") fs.writeFileSync(file!, key);
+    // k4 reports a hit but delivers no file.
+    return key === "k2" ? "other" : key === "k3" ? undefined : key;
+  };
+  assert.deepEqual(await restoreVerdicts(["k1", "k2", "k3", "k4"], paths, restore), ["k1"]);
+  assert.deepEqual(fs.readdirSync(paths.records), ["k1.json"]);
 });
 
 test("publish saves each spooled verdict and the manifest", async () => {
@@ -121,18 +128,19 @@ test("publish saves each spooled verdict and the manifest", async () => {
   fs.writeFileSync(path.join(paths.spool, `${key}.json`), "{}");
   fs.writeFileSync(path.join(paths.spool, "stray.json"), "{}");
   const saved: string[] = [];
-  const save = async (_p: string[], k: string): Promise<number> => {
+  const contents: string[] = [];
+  const save = async ([file]: string[], k: string): Promise<number> => {
     saved.push(k);
+    contents.push(fs.readFileSync(file!, "utf8"));
     return 1;
   };
   assert.equal(await publishVerdicts(paths, save, () => undefined), 1);
   assert.deepEqual(saved, [key]);
 
-  const staging = path.join(paths.root, "staging", "seen.jsonl");
-  assert.equal(await publishManifest(paths, staging, "m", save), false, "no seen log yet");
+  assert.equal(await publishManifest(paths, "m", save), false, "no seen log yet");
   fs.writeFileSync(paths.seen, '{"tool":"clippy"}\n');
-  assert.equal(await publishManifest(paths, staging, "m", save), true);
-  assert.equal(fs.readFileSync(staging, "utf8"), '{"tool":"clippy"}\n');
+  assert.equal(await publishManifest(paths, "m", save), true);
+  assert.deepEqual(contents, ["{}", '{"tool":"clippy"}\n']);
   resetSeen(paths);
   assert.equal(fs.existsSync(paths.seen), false);
   assert.equal(fs.existsSync(paths.spool), false);
@@ -148,6 +156,8 @@ test("janitor keeps the newest verdicts and manifests per scope", () => {
     entries.push({ id: 10_000 + i, key: `${MANIFEST_PREFIX}aaaa-${i}-1`, last_accessed_at: at(i) });
   }
   entries.push({ id: 20_000, key: `${MANIFEST_PREFIX}bbbb-1-1`, last_accessed_at: at(0) });
+  // Same scope, another runner kind: not superseded by the manifests above.
+  entries.push({ id: 20_001, key: `${MANIFEST_PREFIX}aaaa-selfhosted-1-1`, last_accessed_at: at(0) });
   const doomed = janitorPlan(entries).map((e) => e.id).sort((a, b) => a - b);
   assert.deepEqual(doomed, [0, 1, 2, 10_000, 10_001]);
 });

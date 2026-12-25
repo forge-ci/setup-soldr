@@ -7,6 +7,14 @@
   the layers that are saved (`soldr-mini-cache`, `solo-toolchain-cache`,
   `catalogue-cache`), so `cache-hit` can now be `true`. `cache-key` is
   unchanged, and the cache summary shows `setup-cache` as disabled.
+- Lint verdicts now travel between runner slots and between hosted and
+  self-hosted runners (#847). Entries are stored under one relative path
+  instead of the runner's temp directory and soldr root, and cache-tuning
+  inputs no longer change the verdict scope.
+- Only a `push`, `schedule` or dispatch run on the default branch may publish
+  a verdict. `pull_request_target`, `workflow_run` and similar triggers could
+  before, and `save-cache-remote: true` no longer overrides this. Merge-queue
+  runs do not publish.
 
 - CI: the run-scoped cache cleanup jobs fetch their one script instead of
   checking out the repository, so they fit `forge-quick`'s 120 s on a loaded

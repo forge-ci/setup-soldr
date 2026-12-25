@@ -462,7 +462,7 @@ test("currentSaveDecision reads the default branch from the event payload (#587)
 });
 
 test("#597 verdicts ignore save-cache=false but keep the trust policy", async () => {
-  setEnv("push", "false");
+  setEnv("schedule", "false");
   assert.equal(allowCacheSave("build-cache", () => {}), false);
   assert.equal(allowVerdictSave(() => {}), true, "a lint-only job on main still publishes verdicts");
   const saved: string[] = [];
@@ -474,6 +474,6 @@ test("#597 verdicts ignore save-cache=false but keep the trust policy", async ()
   assert.deepEqual(saved, ["soldr-verdict-v1-k"]);
   setEnv("pull_request", "false");
   assert.equal(allowVerdictSave(() => {}), false, "pull requests only read");
-  setEnv("push", "true", undefined, undefined, "false");
+  setEnv("schedule", "true", undefined, undefined, "false");
   assert.equal(allowVerdictSave(() => {}), false, "save-cache-remote=false still forbids remote writes");
 });

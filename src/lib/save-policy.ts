@@ -200,17 +200,45 @@ export async function gatedSaveCache(
   return (backend ?? saveBackend)(paths, key);
 }
 
+/** Triggers that run the default branch's own workflow and code by default. */
+const VERDICT_EVENTS = new Set(["push", "schedule", "workflow_dispatch", "repository_dispatch"]);
+
+/**
+ * Who may publish a verdict (setup-soldr#847). A verdict makes other runs skip
+ * a check, so this is an allowlist and fails closed: a trusted trigger on the
+ * default branch, whatever `save-cache` or `save-cache-remote: true` say.
+ * `save-cache-remote: false` still forbids it.
+ *
+ * `pull_request_target`, `workflow_run` and `issue_comment` run on the default
+ * branch's ref, so their entries are visible to it, yet such jobs often check
+ * out a pull request. `merge_group` is refused too: its code is not on the
+ * default branch yet, and GitHub scopes its entries to the queue's own branch,
+ * which no later run can restore from.
+ */
+export function currentVerdictSaveDecision(env: NodeJS.ProcessEnv = process.env): SaveDecision {
+  const base = currentSaveDecision(env, "auto");
+  if (!base.save || isLocalRunner(env)) return base;
+  const refuse = (reason: string): SaveDecision => ({ save: false, mode: "auto", reason });
+  const event = (env["GITHUB_EVENT_NAME"] ?? "").trim();
+  if (!VERDICT_EVENTS.has(event)) return refuse(`${event || "unknown"} event may not publish verdicts`);
+  // A schedule always runs on the default branch, and its payload may not name it.
+  if (event === "schedule") return base;
+  const branch = defaultBranchFromEvent(env["GITHUB_EVENT_PATH"]);
+  if (!branch) return refuse("default branch unknown");
+  if (env["GITHUB_REF"] !== `refs/heads/${branch}`) return refuse(`ref ${env["GITHUB_REF"]} is not ${branch}`);
+  return base;
+}
+
 /**
  * The verdict ledger's gate (setup-soldr#597). `save-cache` governs build
  * output layers; a lint-only job sets it to `false` precisely so it never
  * uploads a build cache, and those are the jobs the ledger exists for.
- * Verdicts (~230 B) therefore follow only the trust policy: `auto` on this
- * run's event and ref, with `save-cache-remote` still honoured.
+ * Verdicts (~230 B) therefore follow only the trust policy below.
  */
 export function allowVerdictSave(log: (msg: string) => void = console.log): boolean {
   // Verdicts (~230 B) are proof of finished work, not files a persistent
   // root keeps, so they publish on every profile.
-  const decision = currentSaveDecision(process.env, "auto");
+  const decision = currentVerdictSaveDecision();
   if (decision.save) return true;
   if (!loggedSkips.has("verdict")) {
     loggedSkips.add("verdict");

@@ -3,7 +3,6 @@
  * pieces live in `verdict-cache.ts`; this module wires them to the Actions
  * cache, soldr and the action's state.
  */
-import * as fs from "node:fs";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import * as github from "@actions/github";
@@ -11,7 +10,7 @@ import {
   type SoldrRunner,
   type VerdictPaths,
   type CacheEntry,
-  MANIFEST_PREFIX,
+  type RestoreFn,
   janitorPlan,
   isLazy,
   manifestKey,
@@ -21,6 +20,7 @@ import {
   publishManifest,
   publishVerdicts,
   resetSeen,
+  restoreManifest,
   restoreVerdicts,
   verdictPaths,
 } from "./verdict-cache.js";
@@ -70,6 +70,8 @@ export async function verdictPreflight(opts: {
   soldrPath: string;
   runnerTemp: string;
   installSoldr: () => Promise<void>;
+  /** Test seam; the Actions cache by default. */
+  restore?: RestoreFn;
   log: (msg: string) => void;
 }): Promise<VerdictPreflight> {
   const mode: VerdictsMode = opts.enabled ? opts.mode : "off";
@@ -77,13 +79,14 @@ export async function verdictPreflight(opts: {
   if (mode === "off") return { lazy: false, paths: null, mode };
   const scope = manifestScope(process.env);
   const staging = manifestStagingFile(opts.runnerTemp);
+  const restore: RestoreFn = opts.restore ?? ((p, k, r) => restoreCache(p, k, r));
   let manifest: string | undefined;
   try {
-    manifest = await restoreCache([staging], `${MANIFEST_PREFIX}${scope}-`, [`${MANIFEST_PREFIX}${scope}-`]);
+    manifest = await restoreManifest(scope, staging, process.env, restore);
   } catch (err) {
     opts.log(`verdict: manifest restore failed: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (!manifest || !fs.existsSync(staging)) {
+  if (!manifest) {
     opts.log(`verdict: no job manifest for scope ${scope} yet`);
     return { lazy: false, paths: null, mode };
   }
@@ -98,7 +101,12 @@ export async function verdictPreflight(opts: {
   resetSeen(paths);
   core.saveState("verdictPaths", JSON.stringify(paths));
   if (!prediction) return { lazy: false, paths, mode };
-  const restored = await restoreVerdicts(prediction.keys, paths, (p, k) => restoreCache(p, k));
+  let restored: string[] = [];
+  try {
+    restored = await restoreVerdicts(prediction.keys, paths, restore);
+  } catch (err) {
+    opts.log(`verdict: restore failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
   const lazy = opts.mode === "auto" && opts.shimsEnabled && isLazy(prediction, restored);
   opts.log(
     `verdict: manifest ${manifest} predicts ${prediction.keys.length} check(s); ` +
@@ -157,7 +165,7 @@ export async function finishLazySetup(opts: {
 }
 
 /** Post step: publish this run's verdicts and job manifest. */
-export async function verdictPost(opts: { runnerTemp: string; log: (msg: string) => void }): Promise<void> {
+export async function verdictPost(opts: { log: (msg: string) => void }): Promise<void> {
   const mode = core.getState("verdictMode");
   const raw = core.getState("verdictPaths");
   if (!raw || mode === "off" || mode === "") return;
@@ -169,17 +177,14 @@ export async function verdictPost(opts: { runnerTemp: string; log: (msg: string)
   }
   if (!allowVerdictSave(opts.log)) return;
   const save = (p: string[], k: string): Promise<number> => gatedVerdictSave(p, k, opts.log);
-  const saved = await publishVerdicts(paths, save, opts.log);
-  const key = manifestKey(
-    manifestScope(process.env),
-    process.env["GITHUB_RUN_ID"] ?? "",
-    process.env["GITHUB_RUN_ATTEMPT"] ?? "",
-  );
+  let saved = 0;
+  const key = manifestKey(manifestScope(process.env), process.env);
   let manifestSaved = false;
   try {
-    manifestSaved = await publishManifest(paths, manifestStagingFile(opts.runnerTemp), key, save);
+    saved = await publishVerdicts(paths, save, opts.log);
+    manifestSaved = await publishManifest(paths, key, save);
   } catch (err) {
-    opts.log(`verdict: manifest not saved: ${err instanceof Error ? err.message : String(err)}`);
+    opts.log(`verdict: publish failed: ${err instanceof Error ? err.message : String(err)}`);
   }
   opts.log(`verdict: published ${saved} verdict(s)${manifestSaved ? ` and manifest ${key}` : ""}`);
   await verdictJanitor(opts.log);

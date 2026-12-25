@@ -59,18 +59,50 @@ export async function verdictPaths(run: SoldrRunner, cwd: string): Promise<Verdi
   }
 }
 
-/** Inputs that decide whether a run writes, or name the scope, not what it checks. */
-const SCOPE_FREE_INPUTS = new Set(["INPUT_SAVE-CACHE", "INPUT_SAVE-CACHE-REMOTE", "INPUT_VERDICTS", "INPUT_VERDICT-SCOPE"]);
+/**
+ * Inputs left out of the scope: they decide whether a run writes, name the
+ * scope, or tune where and how caches are stored. Repositories set the tuning
+ * ones per runner kind, which kept hosted and self-hosted runs of one job from
+ * sharing verdicts (#847). List only inputs that cannot change what a job
+ * checks; every other input, including one added later, stays in the scope.
+ */
+const SCOPE_FREE_INPUTS = new Set(
+  [
+    "save-cache",
+    "save-cache-remote",
+    "verdicts",
+    "verdict-scope",
+    "build-cache-mode",
+    "build-cache-save-min-compiles",
+    "cache-dir",
+    "cache-eviction-policy",
+    "cache-payload-max-bytes",
+    "cache-payload-oversize-action",
+    "cache-payload-top-n",
+    "cache-payload-warn-bytes",
+    "persistent-cook-peer-root",
+    "persistent-root",
+    "s3-cache-limit",
+    "solo-toolchain-cache-level",
+    "target-cache-compress",
+    "target-cache-compress-level",
+    "target-cache-save-min-compiles",
+    "zstd-level",
+  ].map((name) => `INPUT_${name.toUpperCase()}`),
+);
 
 /**
  * One job's identity across runs: the workflow file (not its ref), the job
- * id, the runner platform and every action input (a matrix leg normally
- * differs in at least one input, such as the target).
+ * id, the runner platform and every action input outside
+ * `SCOPE_FREE_INPUTS` (a matrix leg normally differs in at least one input,
+ * such as the target).
  *
- * The save policy is left out: the run that publishes (`save-cache-remote`
- * true on the default branch) and the runs that only read must share a
- * scope. `verdict-scope` replaces the workflow file, so the callers of one
- * reusable workflow (push.yaml on main, ci.yml on PRs) share it too (#604).
+ * The scope only selects which earlier job's list of checks to look at. It is
+ * never proof of a pass: soldr derives each check's key again from this
+ * checkout, toolchain and command. The run that publishes and the runs that
+ * only read must share a scope. `verdict-scope` replaces the workflow file, so
+ * the callers of one reusable workflow (push.yaml on main, ci.yml on PRs)
+ * share it too (#604).
  */
 export function manifestScope(env: NodeJS.ProcessEnv): string {
   const scope = env["INPUT_VERDICT-SCOPE"] ?? "";
@@ -88,13 +120,84 @@ export function manifestScope(env: NodeJS.ProcessEnv): string {
   return crypto.createHash("sha256").update(material).digest("hex").slice(0, 16);
 }
 
-export function manifestKey(scope: string, runId: string, attempt: string): string {
-  return `${MANIFEST_PREFIX}${scope}-${runId || "0"}-${attempt || "1"}`;
+/**
+ * Restore prefixes, best first: a manifest from the same kind of runner
+ * recorded the environment this job has, so it predicts this job's keys best;
+ * any other manifest of the scope still beats none (#847).
+ */
+export function manifestPrefixes(scope: string, env: NodeJS.ProcessEnv): [string, string] {
+  const kind = (env["RUNNER_ENVIRONMENT"] ?? "").replace(/[^a-z]/gi, "").toLowerCase() || "unknown";
+  return [`${MANIFEST_PREFIX}${scope}-${kind}-`, `${MANIFEST_PREFIX}${scope}-`];
 }
 
-/** Where the manifest lives while it is restored or saved. */
+export function manifestKey(scope: string, env: NodeJS.ProcessEnv): string {
+  const run = `${env["GITHUB_RUN_ID"] || "0"}-${env["GITHUB_RUN_ATTEMPT"] || "1"}`;
+  return `${manifestPrefixes(scope, env)[0]}${run}`;
+}
+
+/** Where a restored manifest is kept for soldr to read. */
 export function manifestStagingFile(runnerTemp: string): string {
   return path.join(runnerTemp, "soldr-verdict-manifest", "seen.jsonl");
+}
+
+/** Relative to the workspace; exists only while entries move in or out. */
+const TRANSFER_DIR = ".setup-soldr-verdict-transfer";
+const MANIFEST_NAME = "seen.jsonl";
+
+/**
+ * The path string a cache entry is saved and restored under (#847). The
+ * Actions cache hashes this string into the entry's version, so it must be the
+ * same on every runner: an absolute path names the runner's temp directory or
+ * soldr root, and no runner with another one can find the entry.
+ */
+function transferPath(name: string): string {
+  return `${TRANSFER_DIR}/${name}`;
+}
+
+/**
+ * Run `fn` with an empty transfer directory under the current directory, which
+ * the runner sets to the workspace, and remove it afterwards: soldr counts
+ * untracked files in the checkout. `@actions/cache` finds relative paths from
+ * the current directory but archives them relative to GITHUB_WORKSPACE; the two
+ * differ when the workspace is a symlink (#826), so they are aligned meanwhile.
+ */
+async function withTransferDir<T>(fn: () => Promise<T>): Promise<T> {
+  const base = process.cwd();
+  const dir = path.join(base, TRANSFER_DIR);
+  const workspace = process.env["GITHUB_WORKSPACE"];
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  process.env["GITHUB_WORKSPACE"] = base;
+  try {
+    return await fn();
+  } finally {
+    if (workspace === undefined) delete process.env["GITHUB_WORKSPACE"];
+    else process.env["GITHUB_WORKSPACE"] = workspace;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Save `file` under the portable `name`. Call inside `withTransferDir`. */
+async function saveAs(file: string, name: string, key: string, save: SaveFn): Promise<number> {
+  fs.copyFileSync(file, transferPath(name));
+  return save([transferPath(name)], key);
+}
+
+/** Restore the newest usable manifest of `scope` to `file`; returns its key. */
+export async function restoreManifest(
+  scope: string,
+  file: string,
+  env: NodeJS.ProcessEnv,
+  restore: RestoreFn,
+): Promise<string | undefined> {
+  const prefixes = manifestPrefixes(scope, env);
+  return withTransferDir(async () => {
+    const matched = await restore([transferPath(MANIFEST_NAME)], prefixes[0], prefixes);
+    if (!matched || !fs.existsSync(transferPath(MANIFEST_NAME))) return undefined;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.copyFileSync(transferPath(MANIFEST_NAME), file);
+    return matched;
+  });
 }
 
 /** What a previous run's manifest predicts for this checkout. */
@@ -148,14 +251,19 @@ export function recordPath(paths: VerdictPaths, key: string): string {
 /** Restore each predicted verdict; returns the keys that were found. */
 export async function restoreVerdicts(keys: string[], paths: VerdictPaths, restore: RestoreFn): Promise<string[]> {
   fs.mkdirSync(paths.records, { recursive: true });
-  const found = await Promise.all(
-    keys.map(async (key) => {
-      try {
-        return (await restore([recordPath(paths, key)], key)) === key ? key : null;
-      } catch {
-        return null;
-      }
-    }),
+  const found = await withTransferDir(() =>
+    Promise.all(
+      keys.map(async (key) => {
+        const staged = transferPath(`${key}.json`);
+        try {
+          if ((await restore([staged], key)) !== key) return null;
+          fs.copyFileSync(staged, recordPath(paths, key));
+          return key;
+        } catch {
+          return null;
+        }
+      }),
+    ),
   );
   return found.filter((key): key is string => key !== null);
 }
@@ -184,31 +292,26 @@ export function spooledKeys(paths: VerdictPaths): string[] {
 
 /** Publish spooled verdicts; returns how many were saved. */
 export async function publishVerdicts(paths: VerdictPaths, save: SaveFn, log: (msg: string) => void): Promise<number> {
-  let saved = 0;
-  for (const key of spooledKeys(paths)) {
-    const record = recordPath(paths, key);
-    if (!fs.existsSync(record)) continue;
-    try {
-      if ((await save([record], key)) !== -1) saved += 1;
-    } catch (err) {
-      // An entry that already exists is the common, harmless case.
-      log(`verdict: ${key} not saved: ${err instanceof Error ? err.message : String(err)}`);
+  return withTransferDir(async () => {
+    let saved = 0;
+    for (const key of spooledKeys(paths)) {
+      const record = recordPath(paths, key);
+      if (!fs.existsSync(record)) continue;
+      try {
+        if ((await saveAs(record, `${key}.json`, key, save)) !== -1) saved += 1;
+      } catch (err) {
+        // An entry that already exists is the common, harmless case.
+        log(`verdict: ${key} not saved: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
-  }
-  return saved;
+    return saved;
+  });
 }
 
-/** Copy this job's `seen.jsonl` to the staging path and publish it. */
-export async function publishManifest(
-  paths: VerdictPaths,
-  stagingFile: string,
-  key: string,
-  save: SaveFn,
-): Promise<boolean> {
+/** Publish this job's `seen.jsonl` as its manifest. */
+export async function publishManifest(paths: VerdictPaths, key: string, save: SaveFn): Promise<boolean> {
   if (!fs.existsSync(paths.seen) || fs.statSync(paths.seen).size === 0) return false;
-  fs.mkdirSync(path.dirname(stagingFile), { recursive: true });
-  fs.copyFileSync(paths.seen, stagingFile);
-  return (await save([stagingFile], key)) !== -1;
+  return withTransferDir(async () => (await saveAs(paths.seen, MANIFEST_NAME, key, save)) !== -1);
 }
 
 /**
@@ -333,8 +436,8 @@ export interface CacheEntry {
 /**
  * Janitor plan: entries to delete so verdicts stay a tiny, fresh family.
  * Keeps the newest `MAX_VERDICT_ENTRIES` verdicts and the newest
- * `MAX_MANIFESTS_PER_SCOPE` manifests of each scope; a superseded
- * manifest has no reader.
+ * `MAX_MANIFESTS_PER_SCOPE` manifests of each scope and runner kind; a
+ * superseded manifest has no reader.
  */
 export function janitorPlan(entries: CacheEntry[]): CacheEntry[] {
   const newest = (a: CacheEntry, b: CacheEntry): number =>
@@ -343,7 +446,7 @@ export function janitorPlan(entries: CacheEntry[]): CacheEntry[] {
   const doomed = verdicts.slice(MAX_VERDICT_ENTRIES);
   const byScope = new Map<string, CacheEntry[]>();
   for (const entry of entries.filter((e) => e.key.startsWith(MANIFEST_PREFIX))) {
-    const scope = entry.key.slice(MANIFEST_PREFIX.length).split("-")[0] ?? "";
+    const scope = entry.key.replace(/-\d+-\d+$/, "");
     byScope.set(scope, [...(byScope.get(scope) ?? []), entry]);
   }
   for (const group of byScope.values()) doomed.push(...group.sort(newest).slice(MAX_MANIFESTS_PER_SCOPE));
