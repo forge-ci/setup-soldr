@@ -506,6 +506,8 @@ test("#811 cache cleanup finalizers satisfy the forge-quick lane contract", () =
     assert.deepEqual(uses, [], name);
     assert.ok(job.body.includes("contents/scripts/delete-run-scoped-caches.mjs?ref=$GITHUB_SHA"), name);
     assert.match(job.body, /curl [^\n]*--max-time \d+ /, `${name}: the script fetch must be bounded`);
+    // The curl headers contain ": ", which is invalid YAML in a plain scalar.
+    assert.match(job.body, /^        run: 'curl [^'\n]*'$/m, `${name}: run must be a quoted YAML scalar`);
     // The forge-quick image has no node on PATH, only the runner's bundled one.
     assert.ok(job.body.includes("/opt/actions-runner/externals/node24/bin"), name);
   }

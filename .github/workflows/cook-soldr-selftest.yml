@@ -255,4 +255,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Fetch the one script: a checkout does not fit the lane's 120 s on a
         # loaded host. The forge-quick image has no node on PATH, only the runner's own.
-        run: curl -fsS --max-time 15 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" -o "$RUNNER_TEMP/delete-run-scoped-caches.mjs" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/delete-run-scoped-caches.mjs?ref=$GITHUB_SHA" && PATH="$PATH:/opt/actions-runner/externals/node24/bin" node "$RUNNER_TEMP/delete-run-scoped-caches.mjs"
+        run: 'curl -fsS --max-time 15 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" -o "$RUNNER_TEMP/delete-run-scoped-caches.mjs" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/delete-run-scoped-caches.mjs?ref=$GITHUB_SHA" && PATH="$PATH:/opt/actions-runner/externals/node24/bin" node "$RUNNER_TEMP/delete-run-scoped-caches.mjs"'
