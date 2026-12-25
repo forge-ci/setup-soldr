@@ -9,7 +9,8 @@ import {
   coldPath, coldPathRows, quietSaveSkip, QuietSkip, redactColdPathText, resetColdPathsForTest, writeColdPathSummary,
 } from "../src/lib/cold-path.js";
 import { recordMiss, missedOnPreviousRun } from "../src/lib/cold-marker.js";
-import { reportExactHits, reportMiniSkip, reportSetupCacheMiss, reportTierSkips } from "../src/lib/cold-path-rows.js";
+import { reportExactHits, reportMiniSkip, reportTierSkips } from "../src/lib/cold-path-rows.js";
+import { stateRootRestore } from "../src/lib/stats-collector.js";
 import { restoreCatalogueFromS3 } from "../src/lib/catalogue-s3.js";
 import { restoreFleetCache } from "../src/lib/fleet-cache-phase.js";
 import { buildCacheTierSkips } from "../src/lib/build-cache-tiers.js";
@@ -100,14 +101,19 @@ test("row: soldr-mini-cache skip warns for a local override, not for enable:fals
   assert.match(loud[0]!, /::warning .*soldr-mini-cache/);
 });
 
-test("row: setup-cache looked up without a match warns once", async () => {
-  assert.deepEqual(await annotations(() => reportSetupCacheMiss("key-matched", quietLog)), []);
-  const out = await annotations(() => {
-    reportSetupCacheMiss("", quietLog);
-    reportSetupCacheMiss("", quietLog);
-  });
-  assert.equal(out.length, 1);
-  assert.match(out[0]!, /setup-cache/);
+// #796 item 1: nothing ever saved setup-cache, so its lookup is retired.
+test("#796 cache-hit reports the state-root layers that can be saved", () => {
+  const op = (label: string, hit: boolean, matchedKey = hit ? "k" : "") =>
+    ({ label, operation: "restore", hit, matchedKey });
+  assert.deepEqual(stateRootRestore([]), { hit: false, status: "miss" });
+  assert.deepEqual(stateRootRestore([op("soldr-mini-cache", true), op("solo-toolchain-cache", true),
+    op("build-cache", false)]), { hit: true, status: "exact-hit" });
+  assert.deepEqual(stateRootRestore([op("soldr-mini-cache", true), op("catalogue-cache", false)]),
+    { hit: false, status: "restore-key-hit" });
+  assert.deepEqual(stateRootRestore([op("solo-toolchain-cache", false, "older")]),
+    { hit: false, status: "restore-key-hit" });
+  assert.deepEqual(stateRootRestore([op("solo-toolchain-cache", false), op("build-cache", true)]),
+    { hit: false, status: "miss" });
 });
 
 test("row: configured fleet and S3 tiers that are skipped warn, a disabled cache does not", async () => {
@@ -144,7 +150,7 @@ test("row: a failing S3 catalogue restore warns", async () => {
 
 test("row: 0/N exact-hit warns only when a previous writer run also missed", async () => {
   const op = (label: string, hit: boolean) => ({ label, operation: "restore" as const, hit, key: `k-${label}` });
-  const ops = [op("build-cache", false), op("setup-cache", false), op("cargo-registry", false)];
+  const ops = [op("build-cache", false), op("cargo-registry", false)];
   assert.deepEqual(await annotations(() => reportExactHits(ops, false, quietLog)), []);
   assert.deepEqual(await annotations(() => reportExactHits([op("build-cache", true)], true, quietLog)), []);
   const out = await annotations(() => reportExactHits(ops, true, quietLog));

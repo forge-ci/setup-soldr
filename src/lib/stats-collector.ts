@@ -284,3 +284,16 @@ export class StatsCollector {
     return c;
   }
 }
+
+/** The layers that hold the action-managed state root and are saved (#796). */
+const STATE_ROOT_LAYERS = new Set(["soldr-mini-cache", "solo-toolchain-cache", "catalogue-cache"]);
+
+/** Value of the `cache-hit` and `cache-restore-status` outputs. */
+export function stateRootRestore(
+  ops: readonly { label: string; operation: string; hit: boolean; matchedKey?: string }[],
+): { hit: boolean; status: "exact-hit" | "restore-key-hit" | "miss" } {
+  const restores = ops.filter((op) => op.operation === "restore" && STATE_ROOT_LAYERS.has(op.label));
+  const hit = restores.length > 0 && restores.every((op) => op.hit);
+  if (hit) return { hit, status: "exact-hit" };
+  return { hit, status: restores.some((op) => op.hit || op.matchedKey) ? "restore-key-hit" : "miss" };
+}

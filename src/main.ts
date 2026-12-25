@@ -111,7 +111,7 @@ import {
 } from "./lib/syslib-tool-cache.js";
 import { adoptBundleToolCache } from "./lib/bundle-tool-cache.js";
 import { adoptRustupToolCache, publishRustupToolCache, rustupStoreOffReason } from "./lib/rustup-tool-cache.js";
-import { StatsCollector } from "./lib/stats-collector.js";
+import { StatsCollector, stateRootRestore } from "./lib/stats-collector.js";
 import {
   walkSnapshot,
   diffSnapshots,
@@ -208,7 +208,7 @@ import {
 } from "./lib/yank-audit.js";
 import { restoreCache } from "./lib/symlinked-workspace.js";
 import { coldPath, writeColdPathSummary, type QuietSkip } from "./lib/cold-path.js";
-import { reportExactHits, reportMiniSkip, reportSetupCacheMiss, reportTierSkips, zeroExactHitScope } from "./lib/cold-path-rows.js";
+import { reportExactHits, reportMiniSkip, reportTierSkips, zeroExactHitScope } from "./lib/cold-path-rows.js";
 import { missedOnPreviousRun } from "./lib/cold-marker.js";
 import { currentSaveDecision } from "./lib/save-policy.js";
 
@@ -699,9 +699,8 @@ export async function run(): Promise<void> {
   const cacheEnabled = cacheFlags.setup;
   const buildCacheEnabled = cacheFlags.build;
   core.saveState("cacheUmbrellaEnabled", cacheEnabled ? "true" : "false");
-  core.saveState("setupCacheEnabled", cacheEnabled && result.setupCache.paths.length > 0 ? "true" : "false");
-  core.saveState("setupCacheExactHit", "false");
-  core.saveState("setupCacheMatchedKey", "");
+  // #796: setup-cache was never saved, so it is no longer looked up.
+  core.saveState("setupCacheEnabled", "false");
   // setup-soldr#796 item 1: catalogue binaries get a layer that saves. The
   // shared tools dir is exported now, before anything runs soldr.
   const catalogueCacheEnabled = cacheEnabled && result.enabled && !result.persistentRoot;
@@ -977,7 +976,7 @@ export async function run(): Promise<void> {
   core.saveState("snapshotRemote", JSON.stringify(snapshotState));
 
   // ---- parallel restores ----
-  // setup-cache, target-cache, build-cache, and cargo-registry write to
+  // target-cache, build-cache, and cargo-registry write to
   // disjoint paths and have no inter-dependencies, so they run concurrently.
   // Sequential previously: ~18s on warm runs (setup 0.2s + target 7.7s +
   // build 5s + cargo-registry 5s). Parallel: ~max(those) ≈ 8s. Saves ~10s.
@@ -989,7 +988,6 @@ export async function run(): Promise<void> {
   // moved into this parallel block because nothing the soldr install path
   // touches depends on its hydrated cargo registry state.
   await markPhase("parallel-restore");
-  let setupCacheExactHit = false;
   // Capture target-cache match status so we can skip the redundant cook restore.
   // target-cache (full prior build, ~1.5 GB) contains compiled deps; cook-cache
   // (~2.5 GB inflated) also contains compiled deps. When target-cache matched
@@ -999,37 +997,6 @@ export async function run(): Promise<void> {
   // A looser restoreKeyLockfile-only match (different shape) is NOT enough to
   // skip cook, since cook output may differ across shapes.
   let targetCacheMatchedKey = "";
-
-  const setupRestorePromise = (async (): Promise<void> => {
-    if (!(cacheEnabled && result.setupCache.paths.length > 0)) return;
-    const t0 = Date.now();
-    const restore = await restoreCacheSafe(
-      result.setupCache.paths,
-      result.setupCache.key,
-      [result.setupCache.restorePrefix],
-      logger,
-      { layer: "setup-cache", immutable: true },
-    );
-    setupCacheExactHit = restore.hit;
-    core.setOutput("cache-hit", restore.hit ? "true" : "false");
-    core.setOutput("cache-restore-status", deriveRestoreStatus(restore.hit, restore.matchedKey));
-    core.setOutput("setup_cache_hit", restore.hit ? "true" : "false");
-    core.setOutput("setup_cache_matched_key", restore.matchedKey);
-    core.saveState("setupCacheExactHit", restore.hit ? "true" : "false");
-    core.saveState("setupCacheMatchedKey", restore.matchedKey);
-    if (!result.persistentRoot) reportSetupCacheMiss(restore.matchedKey, (msg) => logger.log(msg));
-    // Expose for ensure_rust_toolchain to read via env. Must be visible by
-    // the time toolchain phase runs — guaranteed by the Promise.all below.
-    process.env["SETUP_SOLDR_SETUP_CACHE_EXACT_HIT"] = restore.hit ? "true" : "false";
-    statsCollector.record({
-      label: "setup-cache", operation: "restore", hit: restore.hit,
-      key: result.setupCache.key, matchedKey: restore.matchedKey,
-      restoreKeys: [result.setupCache.restorePrefix],
-      archiveBytes: null, inflatedBytes: null, fileCount: null,
-      durationMs: Date.now() - t0, timestamp: new Date().toISOString(),
-    });
-    if (debugMode) debugLog(`[debug] setup-cache: hit=${restore.hit} matched=${restore.matchedKey || "(none)"}`);
-  })();
 
   const catalogueRestorePromise = (async (): Promise<void> => {
     if (!catalogueCacheEnabled) return;
@@ -1541,7 +1508,7 @@ export async function run(): Promise<void> {
   } | null = null;
   // Download only. Archive extraction is deliberately deferred until after
   // ensureSoldr() + runtime verification because soldr-v2 needs the installed
-  // binary and must never race its setup-cache/mini-cache restore.
+  // binary and must never race its mini-cache restore.
   const cargoRegistryRestorePromise = (async (): Promise<void> => {
     if (!result.cargoRegistryCache.enabled) return;
     const t0 = Date.now();
@@ -1690,7 +1657,6 @@ export async function run(): Promise<void> {
   // try/catches, so this should only see rejections for genuine programming
   // bugs.
   await Promise.all([
-    setupRestorePromise,
     catalogueRestorePromise,
     targetRestorePromise,
     buildRestorePromise,
@@ -1702,8 +1668,8 @@ export async function run(): Promise<void> {
   await finishPhase("parallel-restore");
 
   // ---- syslib store in RUNNER_TOOL_CACHE (#553) ----
-  // After setup-cache restore (which may bring back a real bin/syslib dir,
-  // kept as-is) and before any soldr spawn that could install a syslib.
+  // After the restores and before any soldr spawn that could install a syslib.
+  // A real bin/syslib dir that is already there is kept as-is.
   if (result.enabled && cacheEnabled) {
     const syslibDecision = decideSyslibToolCache({
       env: process.env,
@@ -2097,6 +2063,13 @@ export async function run(): Promise<void> {
     core.saveState("soloToolchainEnabled", "false");
     core.saveState("soloToolchainRestoreInvalid", "false");
   }
+  if (cacheEnabled && result.setupCache.paths.length > 0) {
+    const stateRoot = stateRootRestore(statsCollector.snapshot());
+    core.setOutput("cache-hit", stateRoot.hit ? "true" : "false");
+    core.setOutput("cache-restore-status", stateRoot.status);
+    core.setOutput("setup_cache_hit", stateRoot.hit ? "true" : "false");
+    core.setOutput("setup_cache_matched_key", "");
+  }
   const baselineSnapshot = soloEnabled
     ? await timeSubPhase("toolchain", "snapshot-base", () => walkSnapshot(snapshotRoots))
     : null;
@@ -2148,7 +2121,7 @@ export async function run(): Promise<void> {
     await timeSubPhase("toolchain", "rustup-install", async () =>
       ensureRustToolchain({
         resolveResult: result,
-        setupCacheExactHit,
+        setupCacheExactHit: false,
         getBootstrapSoldr: ctx.getBootstrapSoldr,
         forceRepair: forceToolchainRepair,
         reuseNodeToolchain: Boolean(nodeCacheRoot && nodeRustup && result.rustupStrategy === "explicit"),

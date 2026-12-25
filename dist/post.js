@@ -66789,6 +66789,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.StatsCollector = void 0;
+exports.stateRootRestore = stateRootRestore;
 const fs = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 const core = __importStar(__nccwpck_require__(37484));
@@ -67053,6 +67054,16 @@ class StatsCollector {
     }
 }
 exports.StatsCollector = StatsCollector;
+/** The layers that hold the action-managed state root and are saved (#796). */
+const STATE_ROOT_LAYERS = new Set(["soldr-mini-cache", "solo-toolchain-cache", "catalogue-cache"]);
+/** Value of the `cache-hit` and `cache-restore-status` outputs. */
+function stateRootRestore(ops) {
+    const restores = ops.filter((op) => op.operation === "restore" && STATE_ROOT_LAYERS.has(op.label));
+    const hit = restores.length > 0 && restores.every((op) => op.hit);
+    if (hit)
+        return { hit, status: "exact-hit" };
+    return { hit, status: restores.some((op) => op.hit || op.matchedKey) ? "restore-key-hit" : "miss" };
+}
 
 
 /***/ }),
@@ -69266,14 +69277,9 @@ function reportLayeredCookSkip(warm, log) {
 function disabledSave() {
     return { status: "disabled" };
 }
-// setup-cache is intentionally restore-only. Its restore is kept so the
-// action's `cache-hit` output (wired from setupCacheExactHit in main.ts)
-// retains its public contract for downstream workflows, but the save path
-// is permanently inert: the soldr binary moved to soldr-mini-cache (#142)
-// and the rustup toolchain state moved to solo-toolchain-cache (#139),
-// both of which are content-addressable and coarser-keyed. Wiring a save
-// here would re-introduce a duplicate path and defeat those layers' LRU
-// access pattern. See setup-soldr#151 for the full decision rationale.
+// setup-cache was never saved (soldr-mini-cache #142 and solo-toolchain-cache
+// #139 hold its payload), so main no longer looks it up (#796) and the summary
+// reports it as disabled.
 function notManagedSave() {
     return { status: "not-managed-in-post" };
 }

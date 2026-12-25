@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The `setup-cache` lookup is retired: no step ever saved it, so it always
+  missed and warned (#796). `cache-hit` and `cache-restore-status` now report
+  the layers that are saved (`soldr-mini-cache`, `solo-toolchain-cache`,
+  `catalogue-cache`), so `cache-hit` can now be `true`. `cache-key` is
+  unchanged, and the cache summary shows `setup-cache` as disabled.
+
 - CI: the run-scoped cache cleanup jobs fetch their one script instead of
   checking out the repository, so they fit `forge-quick`'s 120 s on a loaded
   host (#811).

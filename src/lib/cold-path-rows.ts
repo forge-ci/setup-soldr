@@ -11,12 +11,6 @@ export function reportMiniSkip(skip: { reason: string; quiet?: QuietSkip }, log:
   });
 }
 
-/** #796 item 1: a layer that is looked up must be one that can be written. */
-export function reportSetupCacheMiss(matchedKey: string, log: Log): void {
-  if (matchedKey) return;
-  coldPath("setup-cache", "looked up and missed, and no step ever saves it (restore-only layer, setup-soldr#796)", { log });
-}
-
 export function reportTierSkips(
   skips: readonly { layer: string; reason: string; quiet?: QuietSkip }[],
   log: Log,
@@ -30,9 +24,9 @@ export function reportTierSkips(
 
 interface RestoreOp { label: string; operation: string; hit: boolean; key: string }
 
-/** Restore layers that can be saved; setup-cache never is and reports itself. */
+/** Restore operations that name the key they looked up. */
 function writableRestores(ops: readonly RestoreOp[]): RestoreOp[] {
-  return ops.filter((op) => op.operation === "restore" && op.label !== "setup-cache" && op.key);
+  return ops.filter((op) => op.operation === "restore" && op.key);
 }
 
 /** Marker scope of a run with no exact hit at all, or "" when something hit. */
