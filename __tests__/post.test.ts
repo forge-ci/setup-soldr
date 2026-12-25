@@ -819,7 +819,12 @@ test("#547 an unfinished yank audit warns and lets the post step save caches", a
   const write = process.stdout.write.bind(process.stdout);
   for (const [name, value] of Object.entries(state)) process.env[`STATE_${name}`] = value;
   try {
-    process.stdout.write = ((chunk: string | Uint8Array) => { written.push(String(chunk)); return true; }) as typeof process.stdout.write;
+    // Binary chunks are the test runner's own report and must pass through.
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      if (typeof chunk !== "string") return write(chunk);
+      written.push(chunk);
+      return true;
+    }) as typeof process.stdout.write;
     let verdict: string;
     try {
       verdict = await mod.joinYankAudit(() => undefined);
@@ -833,4 +838,134 @@ test("#547 an unfinished yank audit warns and lets the post step save caches", a
     for (const name of Object.keys(state)) delete process.env[`STATE_${name}`];
     process.exitCode = previousExitCode;
   }
+});
+
+// An empty registry saved under the shared key made every later job restore
+// nothing, and the key is immutable (obs-studio run 51700566673: 22 bytes).
+async function runRegistryPost(
+  files: string[],
+  options: { unusableKey?: string; event?: string } = {},
+): Promise<{ events: string[]; output: string; failed: boolean }> {
+  const { run } = (await import("../src/post.js")) as { run: () => Promise<void> };
+  const { setSaveCacheBackendForTest, resetSavePolicyLogForTest } = await import("../src/lib/save-policy.js");
+  const { setRegistryEntryDeleterForTest } = await import("../src/lib/cargo-registry-content.js");
+  const root = mkTmp("post-registry-");
+  const cargoHome = path.join(root, "cargo");
+  fs.mkdirSync(path.join(cargoHome, "registry"), { recursive: true });
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(path.join(cargoHome, file)), { recursive: true });
+    fs.writeFileSync(path.join(cargoHome, file), "x".repeat(64));
+  }
+  const events: string[] = [];
+  setSaveCacheBackendForTest(async (_paths, key) => { events.push(`save ${key}`); return 1; });
+  setRegistryEntryDeleterForTest(async ({ keys }) => {
+    events.push(`delete ${keys.join(",")}`);
+    return { found: 1, deleted: 1, failed: 0 };
+  });
+  const env: Record<string, string> = {
+    STATE_resolveResult: JSON.stringify({
+      enabled: true, cargoHome,
+      cargoRegistryCache: {
+        enabled: true, key: "reg-key", path: path.join(cargoHome, "registry"), extraBasenames: [],
+        archive: { format: "legacy-v1" },
+      },
+      buildCache: { path: path.join(root, "bc"), key: "b" },
+      targetCache: { targetPath: path.join(root, "target"), key: "t" },
+      blessedPrepareCache: {}, targetCacheCompress: "zstd", targetCacheCompressLevel: "3",
+    }),
+    STATE_cargoRegistryCacheEnabled: "true",
+    STATE_cargoRegistryCacheUnusableKey: options.unusableKey ?? "",
+    "INPUT_SAVE-CACHE": "true",
+    "INPUT_JOB-STATUS": "success",
+    GITHUB_EVENT_NAME: options.event ?? "push",
+    GITHUB_REPOSITORY: "o/r",
+    GITHUB_TOKEN: "t",
+  };
+  const previous = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
+  const previousExitCode = process.exitCode;
+  const written: string[] = [];
+  const write = process.stdout.write.bind(process.stdout);
+  resetSavePolicyLogForTest();
+  Object.assign(process.env, env);
+  try {
+    // Binary chunks are the test runner's own report and must pass through.
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      if (typeof chunk !== "string") return write(chunk);
+      written.push(chunk);
+      return true;
+    }) as typeof process.stdout.write;
+    // The minimal state stops the post step in its final summary, after every save.
+    await run().catch(() => undefined);
+  } finally {
+    process.stdout.write = write;
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    setSaveCacheBackendForTest(null);
+    setRegistryEntryDeleterForTest(null);
+    resetSavePolicyLogForTest();
+  }
+  const failed = process.exitCode !== previousExitCode;
+  process.exitCode = previousExitCode;
+  return { events, output: written.join(""), failed };
+}
+
+const CRATE = "registry/cache/index.crates.io-1/serde-1.0.0.crate";
+
+test("an empty cargo registry is never saved under the shared key", async () => {
+  for (const files of [[], ["registry/CACHEDIR.TAG"], ["registry/index/index.crates.io-1/config.json"]]) {
+    const { events, output } = await runRegistryPost(files);
+    assert.deepEqual(events, [], `${files.join()}\n${output}`);
+  }
+});
+
+test("a project with no registry dependencies neither fails nor warns", async () => {
+  const { output, failed } = await runRegistryPost([]);
+  assert.equal(failed, false, output);
+  assert.match(output, /cargo-registry-cache: save skipped: no crate or git source/);
+  assert.doesNotMatch(output, /::(warning|error)[^\n]*cargo-registry/);
+});
+
+test("a trusted run replaces an entry that restored nothing", async () => {
+  const trusted = await runRegistryPost([CRATE], { unusableKey: "reg-key" });
+  assert.deepEqual(trusted.events, ["delete reg-key", "save reg-key"], trusted.output);
+  // Only the exact key blocks a save, and a pull request run deletes nothing.
+  assert.deepEqual((await runRegistryPost([CRATE], { unusableKey: "older-key" })).events, ["save reg-key"]);
+  assert.deepEqual((await runRegistryPost([CRATE], { unusableKey: "reg-key", event: "pull_request" })).events, ["save reg-key"]);
+  assert.deepEqual((await runRegistryPost([], { unusableKey: "reg-key" })).events, [], "nothing to replace it with");
+});
+
+test("a restored entry holding no crate source is recognised", async () => {
+  const { cargoRegistryHasContent } = await import("../src/lib/cargo-registry-content.js");
+  const home = mkTmp("registry-content-");
+  assert.equal(await cargoRegistryHasContent(home), false);
+  fs.mkdirSync(path.join(home, "registry", "cache", "index.crates.io-1"), { recursive: true });
+  assert.equal(await cargoRegistryHasContent(home), false);
+  for (const file of [CRATE, "registry/src/i/serde-1.0.0/Cargo.toml", "git/db/dep-1/HEAD"]) {
+    const only = mkTmp("registry-content-one-");
+    fs.mkdirSync(path.dirname(path.join(only, file)), { recursive: true });
+    fs.writeFileSync(path.join(only, file), "x");
+    assert.equal(await cargoRegistryHasContent(only), true, file);
+  }
+});
+
+test("main records a restored empty registry entry for replacement", async () => {
+  const { restoreCargoRegistryArchive, planCargoRegistryArchive } = await import("../src/lib/cargo-registry-archive.js");
+  const { cargoRegistryHasContent } = await import("../src/lib/cargo-registry-content.js");
+  const { compressCache } = await import("../src/lib/cache-compress.js");
+  // Build the entry the old code saved: an archive of a registry with no files.
+  const root = mkTmp("registry-empty-restore-");
+  const cargoHome = path.join(root, "cargo");
+  fs.mkdirSync(path.join(cargoHome, "registry"), { recursive: true });
+  const plan = planCargoRegistryArchive({ format: "legacy-v1", cargoHome, runnerTemp: root });
+  await compressCache({ cacheDir: path.join(cargoHome, "registry"), codec: "zstd", level: "3", log: () => undefined });
+  assert.ok(fs.statSync(plan.registryArchivePath).size < 64);
+  const restored = await restoreCargoRegistryArchive({
+    plan, cargoHome, soldrPath: "", soldrVersion: "0.0.0", cacheKey: "reg-key", env: {},
+  });
+  assert.equal(restored.restoredFiles, 0);
+  assert.equal(await cargoRegistryHasContent(cargoHome), false);
+  const main = fs.readFileSync(path.join(process.cwd(), "src", "main.ts"), "utf8");
+  assert.ok(main.includes("core.saveState(UNUSABLE_REGISTRY_STATE, matched);"));
 });

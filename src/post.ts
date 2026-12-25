@@ -85,6 +85,9 @@ import {
   type CacheEvictionPolicy,
 } from "./lib/cache-eviction.js";
 import { auditDependencyYanks, readYankAuditResult, resolveYankAuditResult, type YankAuditWorkerConfig } from "./lib/yank-audit.js";
+import {
+  cargoRegistryHasContent, deleteUnusableRegistryEntry, UNUSABLE_REGISTRY_STATE,
+} from "./lib/cargo-registry-content.js";
 import { describeEviction, evictRestoredEntries, type RestoredEntry } from "./lib/yank-evict.js";
 import {
   snapshotSourceMtimes,
@@ -123,6 +126,7 @@ type SaveStatus =
   | "oversize-skip"
   | "race-skip"
   | "tiny-delta-skip"
+  | "empty-skip"
   | "policy-skip"
   | typeof FAILED_JOB_SKIP_STATUS
   | "saved"
@@ -993,6 +997,7 @@ function saveText(save: CacheSaveResult): string {
     case "exact-hit-skip":
       return "skipped exact hit";
     case "missing-dir-skip":
+    case "empty-skip":
       return "skipped missing dir";
     case "oversize-skip":
       return "skipped oversize payload";
@@ -2164,6 +2169,12 @@ async function runPost(): Promise<void> {
   });
   if (result.cargoRegistryCache.enabled) {
     const regSaveStart = Date.now();
+    const registryHasContent = await cargoRegistryHasContent(result.cargoHome);
+    // Main restored this exact key and found it empty: free it for this save.
+    if (registryHasContent && core.getState(UNUSABLE_REGISTRY_STATE) === result.cargoRegistryCache.key &&
+        allowCacheSave("cargo-registry-cache", log)) {
+      await deleteUnusableRegistryEntry(result.cargoRegistryCache.key, process.env, log);
+    }
     if (!allowCacheSave("cargo-registry-cache", log)) {
       cargoRegistrySave = Object.assign(
         { status: "policy-skip" as const, cache_dir: result.cargoRegistryCache.path },
@@ -2172,6 +2183,14 @@ async function runPost(): Promise<void> {
     } else if (registryMatched === result.cargoRegistryCache.key) {
       cargoRegistrySave = Object.assign(
         { status: "exact-hit-skip" as const, cache_dir: result.cargoRegistryCache.path },
+        { archiveBytes: null, inflatedBytes: null, fileCount: null, payload: null },
+      );
+    } else if (!registryHasContent) {
+      // A job that downloaded nothing must not take the shared, immutable key.
+      // Also the normal state of a project with no registry dependencies.
+      log("cargo-registry-cache: save skipped: no crate or git source under CARGO_HOME");
+      cargoRegistrySave = Object.assign(
+        { status: "empty-skip" as const, cache_dir: result.cargoRegistryCache.path },
         { archiveBytes: null, inflatedBytes: null, fileCount: null, payload: null },
       );
     } else if (result.cargoRegistryCache.archive.format === "soldr-v2") {

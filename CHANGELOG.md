@@ -12,6 +12,10 @@
 - Silent cold paths are now annotated (#799): one warning (or notice) per layer
   per job titled `setup-soldr cold path: <layer>`, plus a "Cold paths" table in
   the job summary. Skips you asked for stay plain log lines. See the README.
+- A cargo registry with no downloaded crate or git source is no longer saved
+  (a 22-byte entry under the shared key made later jobs restore nothing). Such
+  an entry is treated as a miss, and a run allowed to save replaces it, which
+  needs `actions: write`.
 
 - CI: cancelled or superseded pull request runs no longer hold their
   concurrency group while a finalizer waits for a Dell runner (#811). The
