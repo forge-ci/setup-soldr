@@ -385,6 +385,8 @@ export function sessionStatsFromCompileJournal(
       continue;
     }
     if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    // #849: `event` lines are session records, not compilations.
+    if ("event" in record) continue;
     records += 1;
     const outcome = (record as Record<string, unknown>)["outcome"];
     if (outcome === "miss" || outcome === "link_miss") misses += 1;
