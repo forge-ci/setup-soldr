@@ -62829,6 +62829,7 @@ exports.resetSavePolicyLogForTest = resetSavePolicyLogForTest;
 exports.allowCacheSave = allowCacheSave;
 exports.setSaveCacheBackendForTest = setSaveCacheBackendForTest;
 exports.gatedSaveCache = gatedSaveCache;
+exports.currentVerdictSaveDecision = currentVerdictSaveDecision;
 exports.allowVerdictSave = allowVerdictSave;
 exports.gatedVerdictSave = gatedVerdictSave;
 /**
@@ -63007,17 +63008,48 @@ async function gatedSaveCache(layer, paths, key, log, backend) {
         return -1;
     return (backend ?? saveBackend)(paths, key);
 }
+/** Triggers that run the default branch's own workflow and code by default. */
+const VERDICT_EVENTS = new Set(["push", "schedule", "workflow_dispatch", "repository_dispatch"]);
+/**
+ * Who may publish a verdict (setup-soldr#847). A verdict makes other runs skip
+ * a check, so this is an allowlist and fails closed: a trusted trigger on the
+ * default branch, whatever `save-cache` or `save-cache-remote: true` say.
+ * `save-cache-remote: false` still forbids it.
+ *
+ * `pull_request_target`, `workflow_run` and `issue_comment` run on the default
+ * branch's ref, so their entries are visible to it, yet such jobs often check
+ * out a pull request. `merge_group` is refused too: its code is not on the
+ * default branch yet, and GitHub scopes its entries to the queue's own branch,
+ * which no later run can restore from.
+ */
+function currentVerdictSaveDecision(env = process.env) {
+    const base = currentSaveDecision(env, "auto");
+    if (!base.save || (0, local_profile_js_1.isLocalRunner)(env))
+        return base;
+    const refuse = (reason) => ({ save: false, mode: "auto", reason });
+    const event = (env["GITHUB_EVENT_NAME"] ?? "").trim();
+    if (!VERDICT_EVENTS.has(event))
+        return refuse(`${event || "unknown"} event may not publish verdicts`);
+    // A schedule always runs on the default branch, and its payload may not name it.
+    if (event === "schedule")
+        return base;
+    const branch = defaultBranchFromEvent(env["GITHUB_EVENT_PATH"]);
+    if (!branch)
+        return refuse("default branch unknown");
+    if (env["GITHUB_REF"] !== `refs/heads/${branch}`)
+        return refuse(`ref ${env["GITHUB_REF"]} is not ${branch}`);
+    return base;
+}
 /**
  * The verdict ledger's gate (setup-soldr#597). `save-cache` governs build
  * output layers; a lint-only job sets it to `false` precisely so it never
  * uploads a build cache, and those are the jobs the ledger exists for.
- * Verdicts (~230 B) therefore follow only the trust policy: `auto` on this
- * run's event and ref, with `save-cache-remote` still honoured.
+ * Verdicts (~230 B) therefore follow only the trust policy below.
  */
 function allowVerdictSave(log = console.log) {
     // Verdicts (~230 B) are proof of finished work, not files a persistent
     // root keeps, so they publish on every profile.
-    const decision = currentSaveDecision(process.env, "auto");
+    const decision = currentVerdictSaveDecision();
     if (decision.save)
         return true;
     if (!loggedSkips.has("verdict")) {
@@ -67794,8 +67826,10 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.MAX_MANIFESTS_PER_SCOPE = exports.MAX_VERDICT_ENTRIES = exports.MANIFEST_PREFIX = exports.VERDICT_PREFIX = void 0;
 exports.verdictPaths = verdictPaths;
 exports.manifestScope = manifestScope;
+exports.manifestPrefixes = manifestPrefixes;
 exports.manifestKey = manifestKey;
 exports.manifestStagingFile = manifestStagingFile;
+exports.restoreManifest = restoreManifest;
 exports.parseRekey = parseRekey;
 exports.predict = predict;
 exports.recordPath = recordPath;
@@ -67856,17 +67890,47 @@ async function verdictPaths(run, cwd) {
         return null;
     }
 }
-/** Inputs that decide whether a run writes, or name the scope, not what it checks. */
-const SCOPE_FREE_INPUTS = new Set(["INPUT_SAVE-CACHE", "INPUT_SAVE-CACHE-REMOTE", "INPUT_VERDICTS", "INPUT_VERDICT-SCOPE"]);
+/**
+ * Inputs left out of the scope: they decide whether a run writes, name the
+ * scope, or tune where and how caches are stored. Repositories set the tuning
+ * ones per runner kind, which kept hosted and self-hosted runs of one job from
+ * sharing verdicts (#847). List only inputs that cannot change what a job
+ * checks; every other input, including one added later, stays in the scope.
+ */
+const SCOPE_FREE_INPUTS = new Set([
+    "save-cache",
+    "save-cache-remote",
+    "verdicts",
+    "verdict-scope",
+    "build-cache-mode",
+    "build-cache-save-min-compiles",
+    "cache-dir",
+    "cache-eviction-policy",
+    "cache-payload-max-bytes",
+    "cache-payload-oversize-action",
+    "cache-payload-top-n",
+    "cache-payload-warn-bytes",
+    "persistent-cook-peer-root",
+    "persistent-root",
+    "s3-cache-limit",
+    "solo-toolchain-cache-level",
+    "target-cache-compress",
+    "target-cache-compress-level",
+    "target-cache-save-min-compiles",
+    "zstd-level",
+].map((name) => `INPUT_${name.toUpperCase()}`));
 /**
  * One job's identity across runs: the workflow file (not its ref), the job
- * id, the runner platform and every action input (a matrix leg normally
- * differs in at least one input, such as the target).
+ * id, the runner platform and every action input outside
+ * `SCOPE_FREE_INPUTS` (a matrix leg normally differs in at least one input,
+ * such as the target).
  *
- * The save policy is left out: the run that publishes (`save-cache-remote`
- * true on the default branch) and the runs that only read must share a
- * scope. `verdict-scope` replaces the workflow file, so the callers of one
- * reusable workflow (push.yaml on main, ci.yml on PRs) share it too (#604).
+ * The scope only selects which earlier job's list of checks to look at. It is
+ * never proof of a pass: soldr derives each check's key again from this
+ * checkout, toolchain and command. The run that publishes and the runs that
+ * only read must share a scope. `verdict-scope` replaces the workflow file, so
+ * the callers of one reusable workflow (push.yaml on main, ci.yml on PRs)
+ * share it too (#604).
  */
 function manifestScope(env) {
     const scope = env["INPUT_VERDICT-SCOPE"] ?? "";
@@ -67883,12 +67947,76 @@ function manifestScope(env) {
         .join("\n");
     return crypto.createHash("sha256").update(material).digest("hex").slice(0, 16);
 }
-function manifestKey(scope, runId, attempt) {
-    return `${exports.MANIFEST_PREFIX}${scope}-${runId || "0"}-${attempt || "1"}`;
+/**
+ * Restore prefixes, best first: a manifest from the same kind of runner
+ * recorded the environment this job has, so it predicts this job's keys best;
+ * any other manifest of the scope still beats none (#847).
+ */
+function manifestPrefixes(scope, env) {
+    const kind = (env["RUNNER_ENVIRONMENT"] ?? "").replace(/[^a-z]/gi, "").toLowerCase() || "unknown";
+    return [`${exports.MANIFEST_PREFIX}${scope}-${kind}-`, `${exports.MANIFEST_PREFIX}${scope}-`];
 }
-/** Where the manifest lives while it is restored or saved. */
+function manifestKey(scope, env) {
+    const run = `${env["GITHUB_RUN_ID"] || "0"}-${env["GITHUB_RUN_ATTEMPT"] || "1"}`;
+    return `${manifestPrefixes(scope, env)[0]}${run}`;
+}
+/** Where a restored manifest is kept for soldr to read. */
 function manifestStagingFile(runnerTemp) {
     return path.join(runnerTemp, "soldr-verdict-manifest", "seen.jsonl");
+}
+/** Relative to the workspace; exists only while entries move in or out. */
+const TRANSFER_DIR = ".setup-soldr-verdict-transfer";
+const MANIFEST_NAME = "seen.jsonl";
+/**
+ * The path string a cache entry is saved and restored under (#847). The
+ * Actions cache hashes this string into the entry's version, so it must be the
+ * same on every runner: an absolute path names the runner's temp directory or
+ * soldr root, and no runner with another one can find the entry.
+ */
+function transferPath(name) {
+    return `${TRANSFER_DIR}/${name}`;
+}
+/**
+ * Run `fn` with an empty transfer directory under the current directory, which
+ * the runner sets to the workspace, and remove it afterwards: soldr counts
+ * untracked files in the checkout. `@actions/cache` finds relative paths from
+ * the current directory but archives them relative to GITHUB_WORKSPACE; the two
+ * differ when the workspace is a symlink (#826), so they are aligned meanwhile.
+ */
+async function withTransferDir(fn) {
+    const base = process.cwd();
+    const dir = path.join(base, TRANSFER_DIR);
+    const workspace = process.env["GITHUB_WORKSPACE"];
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    process.env["GITHUB_WORKSPACE"] = base;
+    try {
+        return await fn();
+    }
+    finally {
+        if (workspace === undefined)
+            delete process.env["GITHUB_WORKSPACE"];
+        else
+            process.env["GITHUB_WORKSPACE"] = workspace;
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+/** Save `file` under the portable `name`. Call inside `withTransferDir`. */
+async function saveAs(file, name, key, save) {
+    fs.copyFileSync(file, transferPath(name));
+    return save([transferPath(name)], key);
+}
+/** Restore the newest usable manifest of `scope` to `file`; returns its key. */
+async function restoreManifest(scope, file, env, restore) {
+    const prefixes = manifestPrefixes(scope, env);
+    return withTransferDir(async () => {
+        const matched = await restore([transferPath(MANIFEST_NAME)], prefixes[0], prefixes);
+        if (!matched || !fs.existsSync(transferPath(MANIFEST_NAME)))
+            return undefined;
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.copyFileSync(transferPath(MANIFEST_NAME), file);
+        return matched;
+    });
 }
 /** Parse `soldr verdict rekey --json` output. */
 function parseRekey(stdout) {
@@ -67929,14 +68057,18 @@ function recordPath(paths, key) {
 /** Restore each predicted verdict; returns the keys that were found. */
 async function restoreVerdicts(keys, paths, restore) {
     fs.mkdirSync(paths.records, { recursive: true });
-    const found = await Promise.all(keys.map(async (key) => {
+    const found = await withTransferDir(() => Promise.all(keys.map(async (key) => {
+        const staged = transferPath(`${key}.json`);
         try {
-            return (await restore([recordPath(paths, key)], key)) === key ? key : null;
+            if ((await restore([staged], key)) !== key)
+                return null;
+            fs.copyFileSync(staged, recordPath(paths, key));
+            return key;
         }
         catch {
             return null;
         }
-    }));
+    })));
     return found.filter((key) => key !== null);
 }
 /**
@@ -67963,29 +68095,29 @@ function spooledKeys(paths) {
 }
 /** Publish spooled verdicts; returns how many were saved. */
 async function publishVerdicts(paths, save, log) {
-    let saved = 0;
-    for (const key of spooledKeys(paths)) {
-        const record = recordPath(paths, key);
-        if (!fs.existsSync(record))
-            continue;
-        try {
-            if ((await save([record], key)) !== -1)
-                saved += 1;
+    return withTransferDir(async () => {
+        let saved = 0;
+        for (const key of spooledKeys(paths)) {
+            const record = recordPath(paths, key);
+            if (!fs.existsSync(record))
+                continue;
+            try {
+                if ((await saveAs(record, `${key}.json`, key, save)) !== -1)
+                    saved += 1;
+            }
+            catch (err) {
+                // An entry that already exists is the common, harmless case.
+                log(`verdict: ${key} not saved: ${err instanceof Error ? err.message : String(err)}`);
+            }
         }
-        catch (err) {
-            // An entry that already exists is the common, harmless case.
-            log(`verdict: ${key} not saved: ${err instanceof Error ? err.message : String(err)}`);
-        }
-    }
-    return saved;
+        return saved;
+    });
 }
-/** Copy this job's `seen.jsonl` to the staging path and publish it. */
-async function publishManifest(paths, stagingFile, key, save) {
+/** Publish this job's `seen.jsonl` as its manifest. */
+async function publishManifest(paths, key, save) {
     if (!fs.existsSync(paths.seen) || fs.statSync(paths.seen).size === 0)
         return false;
-    fs.mkdirSync(path.dirname(stagingFile), { recursive: true });
-    fs.copyFileSync(paths.seen, stagingFile);
-    return (await save([stagingFile], key)) !== -1;
+    return withTransferDir(async () => (await saveAs(paths.seen, MANIFEST_NAME, key, save)) !== -1);
 }
 /** cargo subcommands that never invoke rustc, so an ungated one is not work to verify. */
 const NON_COMPILING_SUBCOMMANDS = new Set([
@@ -68091,8 +68223,8 @@ function resetSeen(paths) {
 /**
  * Janitor plan: entries to delete so verdicts stay a tiny, fresh family.
  * Keeps the newest `MAX_VERDICT_ENTRIES` verdicts and the newest
- * `MAX_MANIFESTS_PER_SCOPE` manifests of each scope; a superseded
- * manifest has no reader.
+ * `MAX_MANIFESTS_PER_SCOPE` manifests of each scope and runner kind; a
+ * superseded manifest has no reader.
  */
 function janitorPlan(entries) {
     const newest = (a, b) => Date.parse(b.last_accessed_at ?? b.created_at ?? "") - Date.parse(a.last_accessed_at ?? a.created_at ?? "");
@@ -68100,7 +68232,7 @@ function janitorPlan(entries) {
     const doomed = verdicts.slice(exports.MAX_VERDICT_ENTRIES);
     const byScope = new Map();
     for (const entry of entries.filter((e) => e.key.startsWith(exports.MANIFEST_PREFIX))) {
-        const scope = entry.key.slice(exports.MANIFEST_PREFIX.length).split("-")[0] ?? "";
+        const scope = entry.key.replace(/-\d+-\d+$/, "");
         byScope.set(scope, [...(byScope.get(scope) ?? []), entry]);
     }
     for (const group of byScope.values())
@@ -68162,7 +68294,6 @@ exports.verdictJanitor = verdictJanitor;
  * pieces live in `verdict-cache.ts`; this module wires them to the Actions
  * cache, soldr and the action's state.
  */
-const fs = __importStar(__nccwpck_require__(73024));
 const core = __importStar(__nccwpck_require__(37484));
 const exec = __importStar(__nccwpck_require__(95236));
 const github = __importStar(__nccwpck_require__(93228));
@@ -68201,14 +68332,15 @@ async function verdictPreflight(opts) {
         return { lazy: false, paths: null, mode };
     const scope = (0, verdict_cache_js_1.manifestScope)(process.env);
     const staging = (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp);
+    const restore = opts.restore ?? ((p, k, r) => (0, symlinked_workspace_js_1.restoreCache)(p, k, r));
     let manifest;
     try {
-        manifest = await (0, symlinked_workspace_js_1.restoreCache)([staging], `${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`, [`${verdict_cache_js_1.MANIFEST_PREFIX}${scope}-`]);
+        manifest = await (0, verdict_cache_js_1.restoreManifest)(scope, staging, process.env, restore);
     }
     catch (err) {
         opts.log(`verdict: manifest restore failed: ${err instanceof Error ? err.message : String(err)}`);
     }
-    if (!manifest || !fs.existsSync(staging)) {
+    if (!manifest) {
         opts.log(`verdict: no job manifest for scope ${scope} yet`);
         return { lazy: false, paths: null, mode };
     }
@@ -68224,7 +68356,13 @@ async function verdictPreflight(opts) {
     core.saveState("verdictPaths", JSON.stringify(paths));
     if (!prediction)
         return { lazy: false, paths, mode };
-    const restored = await (0, verdict_cache_js_1.restoreVerdicts)(prediction.keys, paths, (p, k) => (0, symlinked_workspace_js_1.restoreCache)(p, k));
+    let restored = [];
+    try {
+        restored = await (0, verdict_cache_js_1.restoreVerdicts)(prediction.keys, paths, restore);
+    }
+    catch (err) {
+        opts.log(`verdict: restore failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
     const lazy = opts.mode === "auto" && opts.shimsEnabled && (0, verdict_cache_js_1.isLazy)(prediction, restored);
     opts.log(`verdict: manifest ${manifest} predicts ${prediction.keys.length} check(s); ` +
         `${restored.length} verdict(s) restored; ` +
@@ -68286,14 +68424,15 @@ async function verdictPost(opts) {
     if (!(0, save_policy_js_1.allowVerdictSave)(opts.log))
         return;
     const save = (p, k) => (0, save_policy_js_1.gatedVerdictSave)(p, k, opts.log);
-    const saved = await (0, verdict_cache_js_1.publishVerdicts)(paths, save, opts.log);
-    const key = (0, verdict_cache_js_1.manifestKey)((0, verdict_cache_js_1.manifestScope)(process.env), process.env["GITHUB_RUN_ID"] ?? "", process.env["GITHUB_RUN_ATTEMPT"] ?? "");
+    let saved = 0;
+    const key = (0, verdict_cache_js_1.manifestKey)((0, verdict_cache_js_1.manifestScope)(process.env), process.env);
     let manifestSaved = false;
     try {
-        manifestSaved = await (0, verdict_cache_js_1.publishManifest)(paths, (0, verdict_cache_js_1.manifestStagingFile)(opts.runnerTemp), key, save);
+        saved = await (0, verdict_cache_js_1.publishVerdicts)(paths, save, opts.log);
+        manifestSaved = await (0, verdict_cache_js_1.publishManifest)(paths, key, save);
     }
     catch (err) {
-        opts.log(`verdict: manifest not saved: ${err instanceof Error ? err.message : String(err)}`);
+        opts.log(`verdict: publish failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     opts.log(`verdict: published ${saved} verdict(s)${manifestSaved ? ` and manifest ${key}` : ""}`);
     await verdictJanitor(opts.log);
@@ -69095,7 +69234,6 @@ exports.closePersistentRootIfComplete = closePersistentRootIfComplete;
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 const node_child_process_1 = __nccwpck_require__(31421);
-const os = __importStar(__nccwpck_require__(48161));
 const core = __importStar(__nccwpck_require__(37484));
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const verdict_setup_js_1 = __nccwpck_require__(72510);
@@ -70362,9 +70500,8 @@ async function runPost() {
     }
     // setup-soldr#594: a lazy job restored no build layers, so it has none to
     // save; publishing its verdicts and manifest is the whole post step.
-    const verdictTemp = process.env["RUNNER_TEMP"] || os.tmpdir();
     if (core.getState("verdictLazy") === "true") {
-        await (0, verdict_setup_js_1.verdictPost)({ runnerTemp: verdictTemp, log });
+        await (0, verdict_setup_js_1.verdictPost)({ log });
         return;
     }
     // #557: publish soldr tool bundles (LLVM, ...) this job installed to
@@ -71916,7 +72053,7 @@ async function runPost() {
         log(saveTotals);
     // setup-soldr#593: this run's verdicts and job manifest.
     try {
-        await (0, verdict_setup_js_1.verdictPost)({ runnerTemp: verdictTemp, log });
+        await (0, verdict_setup_js_1.verdictPost)({ log });
     }
     catch (err) {
         log(`verdict: post failed: ${err instanceof Error ? err.message : String(err)}`);

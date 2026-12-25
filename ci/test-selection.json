@@ -62,6 +62,7 @@
       "__tests__/snapshot-remote-perf.test.ts",
       "__tests__/source-build-cargo-chef.test.ts",
       "__tests__/verdict-cache.test.ts",
+      "__tests__/verdict-portable.test.ts",
       "__tests__/shutdown-cache.test.ts",
       "__tests__/compile-cache-stats.test.ts",
       "__tests__/cache-supersede.test.ts",

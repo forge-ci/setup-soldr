@@ -10,7 +10,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
-import * as os from "node:os";
 import * as core from "@actions/core";
 import { forgeNodeCache } from "./lib/forge-node-cache.js";
 import { verdictPost } from "./lib/verdict-setup.js";
@@ -1583,9 +1582,8 @@ async function runPost(): Promise<void> {
 
   // setup-soldr#594: a lazy job restored no build layers, so it has none to
   // save; publishing its verdicts and manifest is the whole post step.
-  const verdictTemp = process.env["RUNNER_TEMP"] || os.tmpdir();
   if (core.getState("verdictLazy") === "true") {
-    await verdictPost({ runnerTemp: verdictTemp, log });
+    await verdictPost({ log });
     return;
   }
 
@@ -3233,7 +3231,7 @@ async function runPost(): Promise<void> {
 
   // setup-soldr#593: this run's verdicts and job manifest.
   try {
-    await verdictPost({ runnerTemp: verdictTemp, log });
+    await verdictPost({ log });
   } catch (err) {
     log(`verdict: post failed: ${err instanceof Error ? err.message : String(err)}`);
   }

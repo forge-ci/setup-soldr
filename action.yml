@@ -1132,8 +1132,9 @@ inputs:
       a pass of `soldr cargo clippy`, `fmt --check`, `dylint`,
       `test --doc`, ... keyed on its exact inputs and replays it instead of
       re-running. "auto" (default) restores the verdicts this job's previous
-      trusted run predicts, publishes new ones under the `save-cache`
-      policy, and when every check this job runs already passed skips the
+      trusted run predicts, publishes new ones from a push, schedule or
+      dispatch run on the default branch (all other runs only read; only
+      save-cache-remote=false changes that), and when every check this job runs already passed skips the
       toolchain install and build-cache layers ("lazy"). "restore" does the
       same without lazy mode. "off" leaves the ledger machine-local.
     required: false
