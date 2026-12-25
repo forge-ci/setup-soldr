@@ -48,9 +48,8 @@ inputs:
     description: >
       Umbrella switch for all caching layers. Default "true" (caches
       managed normally). Set to "false" to disable every layer in one
-      go: setup-cache (soldr binary + rustup state including
-      `~/.rustup/update-hashes/` for fast `rustup update` no-ops, see
-      setup-soldr#102), build-cache (zccache compilation cache),
+      go: soldr-mini-cache (soldr binary), solo-toolchain-cache
+      (rustup state), catalogue-cache, build-cache (zccache compilation cache),
       target-cache (Rust target/ artifacts), cargo-registry-cache,
       and local runner tool stores.
       Also exports `SOLDR_BUILD_CACHE_MODE=off` / `SOLDR_TARGET_CACHE_MODE=off`
@@ -1250,11 +1249,11 @@ outputs:
   setup-phase-summary:
     description: JSON timing summary for the main setup phases and cache restore statuses.
   cache-hit:
-    description: Whether the action restored an exact cache hit for the selected cache/state root.
+    description: Whether every state-root layer that was looked up (soldr-mini-cache, solo-toolchain-cache, catalogue-cache) restored an exact hit.
   cache-key:
     description: Primary key used for the action-managed cache/state root.
   cache-restore-status:
-    description: Diagnostic restore status for the action-managed cache/state root.
+    description: Diagnostic restore status of those state-root layers (exact-hit, restore-key-hit or miss).
   cache-preset-effective:
     description: >
       The resolved `cache-preset` value (one of "minimal", "foundation",

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./yank-audit.test.ts";
 import assert from "node:assert/strict";
@@ -59,4 +60,10 @@ test("cache=false disables all runtime cache restores despite enabled layer inpu
   assert.deepEqual(resolveRuntimeCacheFlags("true", false, "true", "true"), {
     setup: true, build: false, mini: true, solo: true,
   });
+});
+
+// #796 item 1: nothing ever saved setup-cache, so its lookup is retired.
+test("#796 the main step never looks up the unsaved setup-cache layer", () => {
+  const main = readFileSync("src/main.ts", "utf8");
+  assert.doesNotMatch(main, /layer: "setup-cache"|label: "setup-cache"|result\.setupCache\.restorePrefix/);
 });

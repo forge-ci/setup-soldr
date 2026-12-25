@@ -516,9 +516,9 @@ preferred for new workflows.
 | `cache-ledger` | Per-job cache ledger (JSON): per layer `hit`/`partial`/`miss`/`seeded-from-actions`, bytes, duration and time saved, plus totals. |
 | `setup-duration-seconds` | Total wall-clock time spent inside the setup-soldr action. |
 | `setup-phase-summary` | JSON timing summary for the main setup phases and cache restore statuses. |
-| `cache-hit` | Whether the action restored an exact cache hit. |
+| `cache-hit` | Whether every state-root layer that was looked up (`soldr-mini-cache`, `solo-toolchain-cache`, `catalogue-cache`) restored an exact hit. |
 | `cache-key` | Primary key used for the action-managed cache/state root. |
-| `cache-restore-status` | Diagnostic restore status for the action-managed cache/state root. |
+| `cache-restore-status` | Restore status of those state-root layers: `exact-hit`, `restore-key-hit` or `miss`. |
 | `cook-cache-hit` | Whether the long-lived dependency base was restored and loaded for usable rematerialization. |
 | `cook-cache-base-hit` | Whether the Cargo.lock-oriented base archive was restored and loaded. |
 | `cook-cache-delta-hit` | Whether a compatible build-shape delta was restored and loaded over the base. |
@@ -582,7 +582,7 @@ preferred for new workflows.
 - During post-job finalization, setup-soldr writes a GitHub step summary with restore/save outcomes for the setup, target, build, and Cargo registry cache layers. When soldr emits `last-session-stats.json`, the summary includes zccache hit/miss counts, hit rate, compilation count, non-cacheable count, errors, and the stats file path.
 - zccache is the artifact cache authority; soldr interprets the Rust build and passes zccache a structured Rust artifact plan.
 - Inspect `soldr cache`, zccache session stats, and the setup step's restore-status outputs when warm cache reuse is unexpectedly low.
-- The setup cache intentionally keeps the installed `soldr` binary and only includes rustup state when setup-soldr had to fall back to a managed `RUSTUP_HOME` under the setup cache root. The dedicated `ZCCACHE_CACHE_DIR` payload stays in its own cache so warm runs do not restore the same build-cache bytes twice.
+- There is no `setup-cache` lookup: nothing ever saved it (#796). The `soldr` binary is cached by `soldr-mini-cache` and rustup state by `solo-toolchain-cache`. The dedicated `ZCCACHE_CACHE_DIR` payload stays in its own cache so warm runs do not restore the same build-cache bytes twice.
 
 ## soldr-cook Dependency Prebuilds
 
@@ -941,8 +941,7 @@ table. Annotations never fail a job.
 
 Reported: a skipped `soldr-mini-cache`, fleet, S3 or cook layer; a refused or
 failed save; a degraded fleet service or failing S3 restore; a catalogue bundle
-that was planned but not restored; a `setup-cache` lookup that missed (nothing
-saves that layer yet, #796); a solo-toolchain miss or a `0/N exact-hit` run
+that was planned but not restored; a solo-toolchain miss or a `0/N exact-hit` run
 after an earlier run should have saved the entries; a zero-count compile cache.
 A skipped Forge public Rust toolchain is a notice.
 
