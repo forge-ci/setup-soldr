@@ -48,6 +48,7 @@ import { activePersistentRoot } from "./persistent-root.js";
 import { buildCacheGenerationPrefix, isBuildCacheGenerationOf } from "./cache-keys.js";
 import { laneHash } from "./lane-identity.js";
 import { planBuildCacheSaveKey } from "./compile-cache-stats.js";
+import { coldPath } from "./cold-path.js";
 
 export const ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 export const SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
@@ -780,7 +781,7 @@ export async function restoreFamily(client: S3Client, opts: {
     }
     state = remote.value;
   } catch (err) {
-    log(`s3-cache: restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+    coldPath("s3-cache", `restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`, { log });
   } finally {
     if (staging) {
       try {
@@ -800,7 +801,7 @@ export async function restoreFamily(client: S3Client, opts: {
       return { state, matchedKey: keyOfObject(family, path.basename(seed)), source: "l2" };
     }
   } catch (err) {
-    log(`s3-cache: L2 restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+    coldPath("s3-cache", `L2 restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`, { log });
   }
   return { state, matchedKey: "", source: "none" };
 }

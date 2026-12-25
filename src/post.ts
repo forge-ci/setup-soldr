@@ -111,6 +111,8 @@ import {
   type SnapshotStatePayload,
 } from "./lib/snapshot-remote.js";
 import { restoreCache } from "./lib/symlinked-workspace.js";
+import { coldPath, quietSaveSkip, QuietSkip, writeColdPathSummary } from "./lib/cold-path.js";
+import { recordMiss } from "./lib/cold-marker.js";
 
 type RestoreStatus = "disabled" | "exact-hit" | "restore-key-hit" | "miss";
 type SaveStatus =
@@ -354,6 +356,13 @@ function readRestoreState(): RestoreState {
     cargoRegistryCacheExactHit: stateBool("cargoRegistryCacheExactHit"),
     cargoRegistryCacheMatchedKey: core.getState("cargoRegistryCacheMatchedKey"),
   };
+}
+
+/** A warm layered hit leaves nothing to save; a cook that failed does (#799). */
+function reportLayeredCookSkip(warm: boolean, log: (msg: string) => void): void {
+  coldPath("cook-cache", "layered cache warm or cook did not run successfully - skipping save", {
+    quiet: warm ? QuietSkip.ExactHit : undefined, log,
+  });
 }
 
 function disabledSave(): CacheSaveResult {
@@ -1984,7 +1993,7 @@ async function runPost(): Promise<void> {
         }
       }
     } catch (err) {
-      core.warning(`s3-cache: build save failed: ${err instanceof Error ? err.message : String(err)}`);
+      coldPath("s3-cache", `build save failed: ${err instanceof Error ? err.message : String(err)}`, { log });
     }
   }
 
@@ -2447,7 +2456,13 @@ async function runPost(): Promise<void> {
       restoreInvalid: soloRestoreInvalid,
     });
     if (soloSavePlan.kind === "skip") {
-      if (soloSavePlan.reason) log(`solo-toolchain-cache: ${soloSavePlan.reason} key=${soloInvalidMatchedKey || soloExactKey}`);
+      if (soloSavePlan.reason) {
+        const key = soloInvalidMatchedKey || soloExactKey;
+        coldPath("solo-toolchain-cache", `${soloSavePlan.reason} key=${key}`, {
+          quiet: soloExactHit && soloIncrementalEmpty ? QuietSkip.ExactHit : undefined,
+          line: `solo-toolchain-cache: ${soloSavePlan.reason} key=${key}`, log,
+        });
+      }
       if (soloSavePlan.fail) core.setFailed(soloSavePlan.fail);
     } else {
       try {
@@ -2580,16 +2595,20 @@ async function runPost(): Promise<void> {
               log(`solo-toolchain-cache: identity save failed: ${err instanceof Error ? err.message : String(err)}`);
             }
           }
+          // #799: this run should have saved, so a later miss is worth a warning.
+          const missScope = core.getState("coldSoloMissScope");
+          if (missScope && saveResult.status !== "policy-skip") await recordMiss(missScope, { log });
           const repairRaceWonElsewhere = soloRestoreInvalid &&
             saveResult.status === "race-precheck-skipped" && repairDeletionComplete;
           if (saveResult.status === "policy-skip") {
             // The cache backend already logged the skip.
           } else if (saveResult.status !== "saved" && !repairRaceWonElsewhere) {
             log(`solo-toolchain-cache: save status=${saveResult.status} error=${saveResult.error ?? "none"}`);
-            // #794: a refused save is the tier failing, not an ordinary miss:
-            // every later job reinstalls the toolchain until it is fixed.
-            if (saveResult.status === "validation-refused") {
-              core.warning(`solo-toolchain-cache: save refused for key=${soloExactKey}: ${saveResult.error ?? "toolchain does not match its key"}; later jobs will reinstall the toolchain`);
+            // #794/#799: a refused or failed save is the tier failing, not an
+            // ordinary miss: every later job reinstalls the toolchain.
+            // saveSoloCache already reported a refusal with the observed release.
+            if (saveResult.status !== "race-precheck-skipped") {
+              coldPath("solo-toolchain-cache", `save ${saveResult.status} for key=${soloExactKey}: ${saveResult.error ?? "unknown"}`, { log });
             }
             if (soloRestoreInvalid) {
               core.setFailed(
@@ -2639,7 +2658,7 @@ async function runPost(): Promise<void> {
           `ran=${cookRan} target=${cookTargetDir}`,
       );
       if (!cookRan || cookSaveLayer === "none") {
-        log("cook-cache: layered cache warm or cook did not run successfully - skipping save");
+        reportLayeredCookSkip(cookHit, log);
       } else if (core.getState("cookSavedEarly") === "true") {
         // #513: the dependency closure was captured immediately after cook,
         // before the consumer's build could mutate target/. Re-capturing here
@@ -2679,9 +2698,9 @@ async function runPost(): Promise<void> {
         // and still saves on a failed job.
         log(`cook-cache-delta: skipping save — ${buildOutputGate.reason}`);
       } else if (!cookTargetDir || !fs.existsSync(cookTargetDir)) {
-        log(`cook-cache: target dir ${cookTargetDir} missing - skipping save`);
+        coldPath("cook-cache", `target dir ${cookTargetDir} missing - skipping save`, { log });
       } else if (!cookProjectRoot || !fs.existsSync(cookProjectRoot)) {
-        log(`cook-cache: project root ${cookProjectRoot} missing - skipping save`);
+        coldPath("cook-cache", `project root ${cookProjectRoot} missing - skipping save`, { log });
       } else {
         const saveKey = cookSaveLayer === "delta" ? cookDeltaKey : cookBaseKey;
         const archivePath = cookSaveLayer === "delta" ? cookDeltaArchive : cookBaseArchive;
@@ -2728,7 +2747,9 @@ async function runPost(): Promise<void> {
             timestamp: new Date().toISOString(),
           });
           if (saveResult.status !== "saved" && saveResult.status !== "saved-local") {
-            log(`cook-cache-${cookSaveLayer}: save status=${saveResult.status} error=${saveResult.error ?? "none"}`);
+            const line = `cook-cache-${cookSaveLayer}: save status=${saveResult.status} error=${saveResult.error ?? "none"}`;
+            if (saveResult.status === "failed") coldPath("cook-cache", line, { line, log });
+            else log(line);
           }
         } catch (err) {
           log(`cook-cache-${cookSaveLayer}: save failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2744,9 +2765,9 @@ async function runPost(): Promise<void> {
       if (cookHit) {
         log("cook-cache: exact hit - skipping save");
       } else if (!cookRan) {
-        log("cook-cache: cook did not run successfully - skipping save");
+        coldPath("cook-cache", "cook did not run successfully - skipping save", { log });
       } else if (!cookTargetDir || !fs.existsSync(cookTargetDir)) {
-        log(`cook-cache: target dir ${cookTargetDir} missing - skipping save`);
+        coldPath("cook-cache", `target dir ${cookTargetDir} missing - skipping save`, { log });
       } else {
         const cookSaveStart = Date.now();
         try {
@@ -2821,7 +2842,9 @@ async function runPost(): Promise<void> {
           // #826: never in the 10 GB Actions budget while S3 is set up.
           const gate = allowS3Save(process.env);
           if (!gate.save) {
-            log(`catalogue-cache: large bundle not saved (${bundleBytes} bytes): ${gate.reason}`);
+            coldPath("catalogue-cache", `large bundle not saved (${bundleBytes} bytes): ${gate.reason}`, {
+              quiet: quietSaveSkip(gate.reason) ?? (gate.reason.startsWith("job status ") ? QuietSkip.JobNotSuccessful : undefined), log,
+            });
           } else {
             for (const secret of s3CredentialValues(process.env)) core.setSecret(secret);
             const uploaded = await saveCatalogueToS3(assetS3.client(), { digests: saveSet, assetsDir });
@@ -2850,7 +2873,7 @@ async function runPost(): Promise<void> {
           log(`catalogue-cache: plan ${id === -1 ? "not saved" : "saved"} key=${planKey}`);
         }
       } catch (err) {
-        log(`catalogue-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
+        coldPath("catalogue-cache", `save failed: ${err instanceof Error ? err.message : String(err)}`, { log });
       }
     }
   }
@@ -3182,6 +3205,13 @@ async function runPost(): Promise<void> {
   //
   // Logged in that order so an operator scanning bottom-up sees the
   // one-liner first, then drops into the table if they want detail.
+  // #799: something should have been saved, so a later run with these keys
+  // and no exact hit is not a first run.
+  const coldScope = core.getState("coldRestoreScope");
+  if (coldScope && postCollector.snapshot().some((op) => op.operation === "save" && ["saved", "failed", "validation-refused"].includes(op.status ?? ""))) {
+    await recordMiss(coldScope, { log });
+  }
+
   const saveTable = postCollector.saveSummaryText();
   if (saveTable) log(saveTable);
   const saveTotals = postCollector.saveSummaryOneLine();
@@ -3312,7 +3342,7 @@ async function runPost(): Promise<void> {
     if (verify.fail) {
       core.setFailed(verify.message);
     } else if (verify.status === "invalid-measurement") {
-      core.warning(verify.message);
+      coldPath("compile-cache", verify.message, { line: verify.message, log });
     } else if (verify.status === "verdict-hit") {
       log(verify.message);
     } else if (verify.message && loggingEnabled(rawInputs.logging)) {
@@ -3428,7 +3458,7 @@ if (
   run().catch((err: unknown) => {
     const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
     core.warning(`setup-soldr post-job step failed: ${message}`);
-  });
+  }).then(() => writeColdPathSummary());
 }
 
 /**

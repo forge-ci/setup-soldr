@@ -11,6 +11,7 @@ import * as path from "node:path";
 
 import type { DeleteCorruptSoloCacheResult } from "./solo-toolchain-cache.js";
 import { resolveDylintNightly, type FetchBytes } from "./dylint-nightly.js";
+import { coldPath } from "./cold-path.js";
 
 /**
  * Release segment of a solo key: `...-rustc<release>-c<hash>-t<hash>`, with
@@ -160,9 +161,12 @@ export async function toolchainMatchesKey(opts: {
   const summary =
     `key=${opts.key} expected=${expected ?? "unparseable"} observed=${observed?.release ?? "unknown"} ` +
     `commit=${observed?.commitHash ?? "unknown"} basis=${verdict.basis} match=${match}${detail}`;
-  opts.log(match
-    ? `solo-toolchain-cache: pre-save verify ${summary}`
-    : `solo-toolchain-cache: refusing save; toolchain does not match its key (#2342): ${summary}`);
+  if (match) opts.log(`solo-toolchain-cache: pre-save verify ${summary}`);
+  else {
+    // #794 refused every nightly save for days with only a log line.
+    const line = `solo-toolchain-cache: refusing save; toolchain does not match its key (#2342): ${summary}`;
+    coldPath("solo-toolchain-cache", `save refused, so later jobs reinstall the toolchain: ${summary}`, { line, log: opts.log });
+  }
   return match ? observed : null;
 }
 

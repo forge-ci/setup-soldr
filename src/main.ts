@@ -162,7 +162,7 @@ import {
 import { dumpDiagnostics, loggingEnabled } from "./lib/diagnostics.js";
 import { configFromEnv as fleetConfigFromEnv, deriveIdentity as fleetIdentity, fleetRestoreSummary } from "./lib/fleet-cache.js";
 import { isFleetHit, runFleetRestore } from "./lib/fleet-restore-hook.js";
-import { planBuildCacheTiers } from "./lib/build-cache-tiers.js";
+import { buildCacheTierSkips, planBuildCacheTiers } from "./lib/build-cache-tiers.js";
 import {
   isSnapshotHit,
   planPostSnapshotLegacyLayers,
@@ -206,6 +206,10 @@ import {
   type YankAuditWorkerConfig,
 } from "./lib/yank-audit.js";
 import { restoreCache } from "./lib/symlinked-workspace.js";
+import { coldPath, writeColdPathSummary, type QuietSkip } from "./lib/cold-path.js";
+import { reportExactHits, reportMiniSkip, reportSetupCacheMiss, reportTierSkips, zeroExactHitScope } from "./lib/cold-path-rows.js";
+import { missedOnPreviousRun } from "./lib/cold-marker.js";
+import { currentSaveDecision } from "./lib/save-policy.js";
 
 /**
  * Map (hit, matchedKey) → workflow-visible restore-status string.
@@ -736,6 +740,7 @@ export async function run(): Promise<void> {
   let miniHit = false;
   let miniKey = "";
   let miniSkipReason = "";
+  let miniSkipQuiet: QuietSkip | undefined;
   let miniRestoreEligible = false;
   if (miniEnabled) {
     const eligibility = isEligibleForMiniCache({
@@ -760,6 +765,7 @@ export async function run(): Promise<void> {
       logger.log(`soldr-mini-cache: key=${miniKey} installDir=${miniInstallDir}`);
     } else {
       miniSkipReason = eligibility.reason;
+      miniSkipQuiet = eligibility.quiet;
     }
   }
 
@@ -819,7 +825,7 @@ export async function run(): Promise<void> {
         timestamp: new Date().toISOString(),
       });
     } else if (miniSkipReason) {
-      logger.log(`soldr-mini-cache: skipped — ${miniSkipReason}`);
+      reportMiniSkip({ reason: miniSkipReason, quiet: miniSkipQuiet }, (msg) => logger.log(msg));
     } else if (!miniEnabled) {
       logger.log("soldr-mini-cache: disabled via soldr-mini-cache=false");
     }
@@ -1010,6 +1016,7 @@ export async function run(): Promise<void> {
     core.setOutput("setup_cache_matched_key", restore.matchedKey);
     core.saveState("setupCacheExactHit", restore.hit ? "true" : "false");
     core.saveState("setupCacheMatchedKey", restore.matchedKey);
+    if (!result.persistentRoot) reportSetupCacheMiss(restore.matchedKey, (msg) => logger.log(msg));
     // Expose for ensure_rust_toolchain to read via env. Must be visible by
     // the time toolchain phase runs — guaranteed by the Promise.all below.
     process.env["SETUP_SOLDR_SETUP_CACHE_EXACT_HIT"] = restore.hit ? "true" : "false";
@@ -1086,6 +1093,11 @@ export async function run(): Promise<void> {
       `catalogue-cache: plan=${planRestore.matchedKey || "(none)"} digests=${planned.length} ` +
       `bundle=${bundleKey || "(none)"} hit=${bundleRestore.hit} source=${fromS3 ? "s3" : "actions"} context=${keyParts.context}`,
     );
+    // #826: a plan means an earlier run saved this bundle.
+    if (planned.length > 0 && !bundleRestore.hit) {
+      coldPath("catalogue-cache", `planned bundle of ${planned.length} assets restored from neither S3 nor the Actions cache (key=${bundleKey})`,
+        { log: (m) => logger.log(m) });
+    }
     core.saveState("catalogueCacheEnabled", "true");
     core.saveState("catalogueCacheKeyParts", JSON.stringify(keyParts));
     core.saveState("catalogueCacheSoldrRoot", result.soldrRoot);
@@ -1147,7 +1159,7 @@ export async function run(): Promise<void> {
   // rustc bump — a store that then hands a build artifacts from another
   // compiler. There is no safe fallback, so the tier stays off instead.
   const fleetToolchain = result.buildCache.restoreKeyToolchain.trim();
-  const buildTiers = planBuildCacheTiers({
+  const tierInputs = {
     storeEligible: result.buildCache.storeEligible ?? buildCacheEnabled,
     actions: buildCacheEnabled,
     fleetConfigured: Boolean(fleetConfig),
@@ -1155,13 +1167,15 @@ export async function run(): Promise<void> {
     fleetToolchain,
     persistentRoot: result.persistentRoot ?? "",
     seedLayer: Boolean(buildSeedLayer),
-  });
-  for (const line of buildTiers.skipped) logger.log(line);
+    cacheDisabled: !cacheEnabled,
+  };
+  const buildTiers = planBuildCacheTiers(tierInputs);
+  reportTierSkips(buildCacheTierSkips(tierInputs), (msg) => logger.log(msg));
   // s3-bucket set but its credentials absent: say so even when the Actions
   // transport is off, so a configured tier is never silently inert.
   const s3Off = s3Configured || result.persistentRoot || !(result.buildCache.storeEligible ?? buildCacheEnabled)
     ? null : s3OffNotice(process.env);
-  if (s3Off?.level === "warning") core.warning(s3Off.message);
+  if (s3Off?.level === "warning") coldPath("s3-cache", s3Off.message, { line: s3Off.message, log: (m) => logger.log(m) });
   else if (s3Off) logger.log(s3Off.message);
   if (buildTiers.store && !buildTiers.actions) {
     logger.log(`build-cache: actions/cache transport off (build-cache=false); remote tiers: ${[
@@ -1993,6 +2007,15 @@ export async function run(): Promise<void> {
       }),
     );
     soloMatchedKey = restored.matchedKey;
+    // #799: a miss is ordinary once; on a writer that already missed, it is not.
+    if (!restored.matchedKey && currentSaveDecision().save) {
+      const scope = `solo:${soloKeys.exact}`;
+      core.saveState("coldSoloMissScope", scope);
+      if (await missedOnPreviousRun(scope)) {
+        coldPath("solo-toolchain-cache", `no cache entry matched, and an earlier run that should have saved it also missed (key=${soloKeys.exact})`,
+          { log: (msg) => logger.log(msg) });
+      }
+    }
     soloRestoredBytes = restored.restoredBytes;
     let verifiedMatch = true;
     if (restored.verified && restored.matchedKey) {
@@ -2914,6 +2937,12 @@ export async function run(): Promise<void> {
 
   // ---- stats report ----
   statsCollector.report(statsMode, (msg) => logger.log(msg));
+  const coldScope = currentSaveDecision().save ? zeroExactHitScope(statsCollector.snapshot()) : "";
+  if (coldScope) {
+    reportExactHits(statsCollector.snapshot(), await missedOnPreviousRun(coldScope), (msg) => logger.log(msg));
+    core.saveState("coldRestoreScope", coldScope);
+  }
+  await writeColdPathSummary((msg) => logger.log(msg));
   if (statsMode === "detailed") {
     try {
       await statsCollector.writeFiles(ctx.runnerTemp);

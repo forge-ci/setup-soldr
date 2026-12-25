@@ -26,6 +26,7 @@ import {
   type FleetRestore,
   type FetchLike,
 } from "./fleet-cache.js";
+import { coldPath } from "./cold-path.js";
 
 export interface FleetPhaseOptions {
   config: FleetConfig;
@@ -63,13 +64,20 @@ const defaultLog = (message: string): void => console.log(message);
 export async function restoreFleetCache(opts: FleetPhaseOptions): Promise<FleetRestored> {
   const budget = opts.budget ?? new OptionalAttemptBudget();
   const outcome = await budget.run((signal) => restoreFleetCacheWithinBudget(opts, signal));
-  if (outcome.kind === "completed") return outcome.value;
+  if (outcome.kind === "completed") return reportDegraded(outcome.value, opts.log);
   const reason = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
   (opts.log ?? defaultLog)(`fleet-cache: miss (${reason})`);
-  return {
+  return reportDegraded({
     session: null, applied: 0, failure: reason,
     restore: { hit: false, reason, layers: [], identity: opts.identity, degraded: true },
-  };
+  }, opts.log);
+}
+
+/** An unreachable or failing service warns; an absent entry is a plain miss. */
+function reportDegraded(restored: FleetRestored, log = defaultLog): FleetRestored {
+  const { degraded, reason } = restored.restore;
+  if (degraded) coldPath("fleet-cache", `degraded: ${reason}`, { log });
+  return restored;
 }
 
 async function restoreFleetCacheWithinBudget(opts: FleetPhaseOptions, signal: AbortSignal): Promise<FleetRestored> {

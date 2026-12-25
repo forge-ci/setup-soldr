@@ -664,7 +664,8 @@ export function parseVerifyCompileCacheMode(value: string): VerifyCompileCacheMo
   if (v === "error" || v === "fail" || v === "true" || v === "1" || v === "yes" || v === "on") {
     return "error";
   }
-  if (v === "warn" || v === "warning") return "warn";
+  // #799: unset means warn. A reusable workflow forwarding an empty input does too.
+  if (v === "" || v === "warn" || v === "warning") return "warn";
   return "off";
 }
 

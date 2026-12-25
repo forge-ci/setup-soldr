@@ -52280,6 +52280,7 @@ const node_crypto_1 = __nccwpck_require__(77598);
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 const promises_1 = __nccwpck_require__(46466);
+const cold_path_js_1 = __nccwpck_require__(44117);
 const optional_attempt_js_1 = __nccwpck_require__(57695);
 const s3_cache_js_1 = __nccwpck_require__(68810);
 exports.CATALOGUE_ACTIONS_MAX_BYTES = 300 * 1024 * 1024;
@@ -52312,13 +52313,14 @@ async function restoreCatalogueFromS3(client, opts) {
             if (!got.value)
                 return false;
             if (await sha256File(partial) !== digest) {
-                opts.log(`catalogue-cache: s3 object for ${digest} does not hash to its name; ignored`);
+                (0, cold_path_js_1.coldPath)("catalogue-cache", `s3 object for ${digest} does not hash to its name; ignored`, { log: opts.log });
                 return false;
             }
             fs.renameSync(partial, dest);
         }
         catch (err) {
-            opts.log(`catalogue-cache: s3 restore failed: ${err instanceof Error ? err.message : String(err)}`);
+            const reason = `s3 restore failed: ${err instanceof Error ? err.message : String(err)}`;
+            (0, cold_path_js_1.coldPath)("catalogue-cache", reason, { log: opts.log });
             return false;
         }
         finally {
@@ -52338,6 +52340,302 @@ async function saveCatalogueToS3(client, opts) {
         uploaded += 1;
     }
     return uploaded;
+}
+
+
+/***/ }),
+
+/***/ 34232:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr#799: "missed on 2+ consecutive runs". A job's ledger does not
+// outlive the job, so a run that should have saved an entry it could not
+// restore leaves a marker of a few bytes in the Actions cache. A later run that
+// misses again and finds the marker knows this is not the first run of a new
+// key. Only miss paths pay the extra API call.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.missedOnPreviousRun = missedOnPreviousRun;
+exports.recordMiss = recordMiss;
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const node_crypto_1 = __nccwpck_require__(77598);
+const cache_1 = __nccwpck_require__(5116);
+const persistent_root_js_1 = __nccwpck_require__(75163);
+const save_policy_js_1 = __nccwpck_require__(98097);
+function marker(scope, env) {
+    const temp = (env["RUNNER_TEMP"] ?? "").trim();
+    const runId = (env["GITHUB_RUN_ID"] ?? "").trim();
+    if (!temp || !runId)
+        return null;
+    const prefix = `setup-soldr-coldmiss-v1-${(0, node_crypto_1.createHash)("sha256").update(scope).digest("hex").slice(0, 16)}-`;
+    const run = `${prefix}r${runId}-`;
+    return { file: path.join(temp, "setup-soldr-coldmiss"), prefix, run, key: `${run}a${env["GITHUB_RUN_ATTEMPT"] ?? "1"}` };
+}
+/** True when an earlier run left a miss marker for `scope`. Never throws. */
+async function missedOnPreviousRun(scope, io = {}) {
+    const m = marker(scope, io.env ?? process.env);
+    if (!m || (0, persistent_root_js_1.remoteCacheBypassed)("cold-path-marker", io.log ?? (() => { })))
+        return false;
+    try {
+        const restore = io.restore ??
+            ((paths, key, restoreKeys) => (0, cache_1.restoreCache)(paths, key, restoreKeys, { lookupOnly: true }));
+        const found = await restore([m.file], m.key, [m.prefix]);
+        // A sibling matrix leg of this run is not an earlier run.
+        return Boolean(found && !found.startsWith(m.run));
+    }
+    catch {
+        return false;
+    }
+}
+/** Leave the marker for `scope`; the save policy applies. Never throws. */
+async function recordMiss(scope, io = {}) {
+    const m = marker(scope, io.env ?? process.env);
+    if (!m)
+        return;
+    const log = io.log ?? ((message) => console.log(message));
+    try {
+        fs.writeFileSync(m.file, "miss\n");
+        if (io.save)
+            await io.save([m.file], m.key);
+        else
+            await (0, save_policy_js_1.gatedSaveCache)("cold-path-marker", [m.file], m.key, log);
+    }
+    catch (err) {
+        log(`cold-path-marker: not saved: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+
+
+/***/ }),
+
+/***/ 44117:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+// setup-soldr#799: a cache tier that silently stops working is a defect even
+// when the job passes. Every cold path goes through coldPath(): a log line, a
+// workflow annotation and one row in the "Cold paths" job summary. Nothing here
+// can fail a job.
+//
+// A skip stays a plain log line only when the caller names a QuietSkip. A new
+// skip reason is therefore a warning until someone classifies it.
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.QuietSkip = void 0;
+exports.redactColdPathText = redactColdPathText;
+exports.coldPathRows = coldPathRows;
+exports.coldPath = coldPath;
+exports.writeColdPathSummary = writeColdPathSummary;
+exports.resetColdPathsForTest = resetColdPathsForTest;
+exports.quietSaveSkip = quietSaveSkip;
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const core = __importStar(__nccwpck_require__(37484));
+exports.QuietSkip = {
+    /** The layer was turned off by an input (`cache`, `enable`, a layer input). */
+    DisabledByInput: "disabled-by-input",
+    /** `ref` is set: the binary depends on a commit, not a version. */
+    SourceBuild: "source-build",
+    /** Fork or Dependabot pull request: GitHub withholds the secrets. */
+    ForkReadOnly: "fork-read-only",
+    /** This job is a reader: `save-cache`, `save-cache-remote`, pull request or non-default ref. */
+    SavePolicy: "save-policy",
+    ExactHit: "exact-hit",
+    /** A local runner (act/bosn) does not use the shared remote tiers, by design. */
+    LocalRunner: "local-runner",
+    /** The persistent root keeps the files itself. */
+    PersistentRoot: "persistent-root",
+    /** The job already failed or was cancelled; that is its own signal. */
+    JobNotSuccessful: "job-not-successful",
+};
+const ROWS_FILE = "setup-soldr-cold-paths.jsonl";
+const FLUSHED_FILE = "setup-soldr-cold-paths.flushed";
+const MAX_REASON = 1000;
+// Fallback when there is no RUNNER_TEMP to share between steps.
+let memoryRows = [];
+let memoryFlushed = 0;
+/** Strip credentials from text bound for an annotation or the job summary. */
+function redactColdPathText(text, env = process.env) {
+    let out = text;
+    for (const [name, value] of Object.entries(env)) {
+        if (value && value.length >= 8 && /TOKEN|SECRET|PASSWORD|ACCESS_KEY|ENCRYPT_KEY|CREDENTIAL/i.test(name)) {
+            out = out.split(value).join("***");
+        }
+    }
+    return out
+        // userinfo, then query and fragment (signed URLs)
+        .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, "$1***@")
+        .replace(/\b([a-z][a-z0-9+.-]*:\/\/[^\s?#]+)[?#][^\s)'"]*/gi, "$1?***")
+        .replace(/\b(gh[pousr]_|github_pat_|fgop_)[A-Za-z0-9_]+/g, "***")
+        .replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 ***")
+        .replace(/\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, "***")
+        .replace(/\s+/g, " ")
+        .slice(0, MAX_REASON);
+}
+function rowsPath(name) {
+    const temp = (process.env["RUNNER_TEMP"] ?? "").trim();
+    return temp ? path.join(temp, name) : null;
+}
+/** Every annotated cold path of this job so far, across steps. */
+function coldPathRows() {
+    const file = rowsPath(ROWS_FILE);
+    if (!file)
+        return [...memoryRows];
+    try {
+        return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    }
+    catch {
+        return [];
+    }
+}
+function addRow(row) {
+    const file = rowsPath(ROWS_FILE);
+    if (file) {
+        try {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+            return;
+        }
+        catch {
+            // fall back to this process only
+        }
+    }
+    memoryRows.push(row);
+}
+/** Report one cold path. At most one annotation per layer per job. */
+function coldPath(layer, reason, opts = {}) {
+    const log = opts.log ?? ((message) => console.log(message));
+    log(opts.line ?? `${layer}: ${reason}`);
+    if (opts.quiet !== undefined && Object.values(exports.QuietSkip).includes(opts.quiet))
+        return;
+    if (coldPathRows().some((row) => row.layer === layer))
+        return;
+    const level = opts.level ?? "warning";
+    const safe = redactColdPathText(reason);
+    addRow({ layer, level, reason: safe });
+    const emit = level === "notice" ? core.notice : core.warning;
+    emit(`${layer}: ${safe}`, { title: `setup-soldr cold path: ${layer}` });
+}
+/** Append the rows this step has not yet written to the job summary. */
+async function writeColdPathSummary(log = console.log) {
+    const rows = coldPathRows();
+    const marker = rowsPath(FLUSHED_FILE);
+    let flushed = memoryFlushed;
+    if (marker) {
+        try {
+            flushed = Number(fs.readFileSync(marker, "utf8")) || 0;
+        }
+        catch {
+            flushed = 0;
+        }
+    }
+    const pending = rows.slice(flushed);
+    if (pending.length === 0 || !process.env["GITHUB_STEP_SUMMARY"])
+        return;
+    try {
+        const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        await core.summary
+            .addHeading("Cold paths", 3)
+            .addTable([
+            [{ data: "Layer", header: true }, { data: "Level", header: true }, { data: "Reason", header: true }],
+            ...pending.map((row) => [escape(row.layer), row.level, escape(row.reason)]),
+        ])
+            .write();
+        if (marker)
+            fs.writeFileSync(marker, String(rows.length));
+        else
+            memoryFlushed = rows.length;
+    }
+    catch (err) {
+        log(`setup-soldr: could not write the cold-path summary: ${String(err)}`);
+    }
+}
+/** Test hook. */
+function resetColdPathsForTest() {
+    memoryRows = [];
+    memoryFlushed = 0;
+    for (const name of [ROWS_FILE, FLUSHED_FILE]) {
+        const file = rowsPath(name);
+        if (file)
+            fs.rmSync(file, { force: true });
+    }
+}
+/** The quiet class of a save-policy skip reason, or undefined (warn). */
+function quietSaveSkip(reason) {
+    if (/^(save-cache=false$|save-cache-remote=|pull_request event |ref .+ is not the default branch |Forge node cache persists)/.test(reason)) {
+        return exports.QuietSkip.SavePolicy;
+    }
+    if (reason.startsWith("persistent-root "))
+        return exports.QuietSkip.PersistentRoot;
+    return undefined;
 }
 
 
@@ -52885,7 +53183,8 @@ function parseVerifyCompileCacheMode(value) {
     if (v === "error" || v === "fail" || v === "true" || v === "1" || v === "yes" || v === "on") {
         return "error";
     }
-    if (v === "warn" || v === "warning")
+    // #799: unset means warn. A reusable workflow forwarding an empty input does too.
+    if (v === "" || v === "warn" || v === "warning")
         return "warn";
     return "off";
 }
@@ -57624,6 +57923,7 @@ const path = __importStar(__nccwpck_require__(76760));
 const optional_attempt_js_1 = __nccwpck_require__(57695);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const fleet_cache_js_1 = __nccwpck_require__(31544);
+const cold_path_js_1 = __nccwpck_require__(44117);
 const defaultLog = (message) => console.log(message);
 /**
  * Open a session and apply the newest compatible chain to `cacheDir`.
@@ -57636,13 +57936,20 @@ async function restoreFleetCache(opts) {
     const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
     const outcome = await budget.run((signal) => restoreFleetCacheWithinBudget(opts, signal));
     if (outcome.kind === "completed")
-        return outcome.value;
+        return reportDegraded(outcome.value, opts.log);
     const reason = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
     (opts.log ?? defaultLog)(`fleet-cache: miss (${reason})`);
-    return {
+    return reportDegraded({
         session: null, applied: 0, failure: reason,
         restore: { hit: false, reason, layers: [], identity: opts.identity, degraded: true },
-    };
+    }, opts.log);
+}
+/** An unreachable or failing service warns; an absent entry is a plain miss. */
+function reportDegraded(restored, log = defaultLog) {
+    const { degraded, reason } = restored.restore;
+    if (degraded)
+        (0, cold_path_js_1.coldPath)("fleet-cache", `degraded: ${reason}`, { log });
+    return restored;
 }
 async function restoreFleetCacheWithinBudget(opts, signal) {
     const log = opts.log ?? defaultLog;
@@ -61681,6 +61988,7 @@ const persistent_root_js_1 = __nccwpck_require__(75163);
 const cache_keys_js_1 = __nccwpck_require__(15606);
 const lane_identity_js_1 = __nccwpck_require__(90208);
 const compile_cache_stats_js_1 = __nccwpck_require__(63355);
+const cold_path_js_1 = __nccwpck_require__(44117);
 exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
 exports.DEFAULT_LIMIT = "50G";
@@ -62288,7 +62596,7 @@ async function restoreFamily(client, opts) {
         state = remote.value;
     }
     catch (err) {
-        log(`s3-cache: restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+        (0, cold_path_js_1.coldPath)("s3-cache", `restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`, { log });
     }
     finally {
         if (staging) {
@@ -62312,7 +62620,7 @@ async function restoreFamily(client, opts) {
         }
     }
     catch (err) {
-        log(`s3-cache: L2 restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`);
+        (0, cold_path_js_1.coldPath)("s3-cache", `L2 restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`, { log });
     }
     return { state, matchedKey: "", source: "none" };
 }
@@ -63964,6 +64272,7 @@ const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_soldr_js_1 = __nccwpck_require__(49252);
 const symlinked_workspace_js_1 = __nccwpck_require__(87721);
+const cold_path_js_1 = __nccwpck_require__(44117);
 // Schema segment `v2` (still inside the `soldr-mini-` eviction namespace):
 // v1 entries were archived by setup-soldr <= v0.9.64, whose bundled-payload
 // allowlist dropped `soldr-clang-shim` from the soldr release archive.
@@ -64170,14 +64479,16 @@ async function saveMiniCache(opts) {
  * the commit SHA, not the version tag.
  */
 function isEligibleForMiniCache(opts) {
-    if (!opts.enable)
-        return { eligible: false, reason: "enable=false (passthrough stub mode)" };
+    if (!opts.enable) {
+        return { eligible: false, reason: "enable=false (passthrough stub mode)", quiet: cold_path_js_1.QuietSkip.DisabledByInput };
+    }
     if (opts.override?.localPath) {
         return { eligible: false, reason: `override is a local file (${opts.override.localPath}) already on this runner` };
     }
     if (opts.hasRef) {
         return {
             eligible: false,
+            quiet: cold_path_js_1.QuietSkip.SourceBuild,
             reason: "ref is set — building from source, binary depends on commit not version",
         };
     }
@@ -64684,6 +64995,7 @@ exports.planSoloSave = planSoloSave;
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 const dylint_nightly_js_1 = __nccwpck_require__(41153);
+const cold_path_js_1 = __nccwpck_require__(44117);
 /**
  * Release segment of a solo key: `...-rustc<release>-c<hash>-t<hash>`, with
  * the `-soldr<version>` tail of schema v3 keys or a `-repaired` suffix (#633).
@@ -64796,9 +65108,13 @@ async function toolchainMatchesKey(opts) {
     const match = verdict.match;
     const summary = `key=${opts.key} expected=${expected ?? "unparseable"} observed=${observed?.release ?? "unknown"} ` +
         `commit=${observed?.commitHash ?? "unknown"} basis=${verdict.basis} match=${match}${detail}`;
-    opts.log(match
-        ? `solo-toolchain-cache: pre-save verify ${summary}`
-        : `solo-toolchain-cache: refusing save; toolchain does not match its key (#2342): ${summary}`);
+    if (match)
+        opts.log(`solo-toolchain-cache: pre-save verify ${summary}`);
+    else {
+        // #794 refused every nightly save for days with only a log line.
+        const line = `solo-toolchain-cache: refusing save; toolchain does not match its key (#2342): ${summary}`;
+        (0, cold_path_js_1.coldPath)("solo-toolchain-cache", `save refused, so later jobs reinstall the toolchain: ${summary}`, { line, log: opts.log });
+    }
     return match ? observed : null;
 }
 function planPoisonedEntryRecovery(opts) {
@@ -68666,6 +68982,8 @@ const fleet_restore_hook_js_1 = __nccwpck_require__(70430);
 const fleet_cache_phase_js_1 = __nccwpck_require__(24002);
 const snapshot_remote_js_1 = __nccwpck_require__(34430);
 const symlinked_workspace_js_1 = __nccwpck_require__(87721);
+const cold_path_js_1 = __nccwpck_require__(44117);
+const cold_marker_js_1 = __nccwpck_require__(34232);
 /**
  * Whether the post step should hash and snapshot workspace source mtimes into
  * the build-cache directory (#752). On a persistent root the build-cache is
@@ -68790,6 +69108,12 @@ function readRestoreState() {
         cargoRegistryCacheExactHit: stateBool("cargoRegistryCacheExactHit"),
         cargoRegistryCacheMatchedKey: core.getState("cargoRegistryCacheMatchedKey"),
     };
+}
+/** A warm layered hit leaves nothing to save; a cook that failed does (#799). */
+function reportLayeredCookSkip(warm, log) {
+    (0, cold_path_js_1.coldPath)("cook-cache", "layered cache warm or cook did not run successfully - skipping save", {
+        quiet: warm ? cold_path_js_1.QuietSkip.ExactHit : undefined, log,
+    });
 }
 function disabledSave() {
     return { status: "disabled" };
@@ -70291,7 +70615,7 @@ async function runPost() {
             }
         }
         catch (err) {
-            core.warning(`s3-cache: build save failed: ${err instanceof Error ? err.message : String(err)}`);
+            (0, cold_path_js_1.coldPath)("s3-cache", `build save failed: ${err instanceof Error ? err.message : String(err)}`, { log });
         }
     }
     // Target cache. Previously slotted as `notManagedSave()` in the
@@ -70680,8 +71004,13 @@ async function runPost() {
             restoreInvalid: soloRestoreInvalid,
         });
         if (soloSavePlan.kind === "skip") {
-            if (soloSavePlan.reason)
-                log(`solo-toolchain-cache: ${soloSavePlan.reason} key=${soloInvalidMatchedKey || soloExactKey}`);
+            if (soloSavePlan.reason) {
+                const key = soloInvalidMatchedKey || soloExactKey;
+                (0, cold_path_js_1.coldPath)("solo-toolchain-cache", `${soloSavePlan.reason} key=${key}`, {
+                    quiet: soloExactHit && soloIncrementalEmpty ? cold_path_js_1.QuietSkip.ExactHit : undefined,
+                    line: `solo-toolchain-cache: ${soloSavePlan.reason} key=${key}`, log,
+                });
+            }
             if (soloSavePlan.fail)
                 core.setFailed(soloSavePlan.fail);
         }
@@ -70805,6 +71134,10 @@ async function runPost() {
                             log(`solo-toolchain-cache: identity save failed: ${err instanceof Error ? err.message : String(err)}`);
                         }
                     }
+                    // #799: this run should have saved, so a later miss is worth a warning.
+                    const missScope = core.getState("coldSoloMissScope");
+                    if (missScope && saveResult.status !== "policy-skip")
+                        await (0, cold_marker_js_1.recordMiss)(missScope, { log });
                     const repairRaceWonElsewhere = soloRestoreInvalid &&
                         saveResult.status === "race-precheck-skipped" && repairDeletionComplete;
                     if (saveResult.status === "policy-skip") {
@@ -70812,10 +71145,11 @@ async function runPost() {
                     }
                     else if (saveResult.status !== "saved" && !repairRaceWonElsewhere) {
                         log(`solo-toolchain-cache: save status=${saveResult.status} error=${saveResult.error ?? "none"}`);
-                        // #794: a refused save is the tier failing, not an ordinary miss:
-                        // every later job reinstalls the toolchain until it is fixed.
-                        if (saveResult.status === "validation-refused") {
-                            core.warning(`solo-toolchain-cache: save refused for key=${soloExactKey}: ${saveResult.error ?? "toolchain does not match its key"}; later jobs will reinstall the toolchain`);
+                        // #794/#799: a refused or failed save is the tier failing, not an
+                        // ordinary miss: every later job reinstalls the toolchain.
+                        // saveSoloCache already reported a refusal with the observed release.
+                        if (saveResult.status !== "race-precheck-skipped") {
+                            (0, cold_path_js_1.coldPath)("solo-toolchain-cache", `save ${saveResult.status} for key=${soloExactKey}: ${saveResult.error ?? "unknown"}`, { log });
                         }
                         if (soloRestoreInvalid) {
                             core.setFailed(`solo-toolchain-cache: failed to publish repaired replacement for poisoned key=${soloInvalidMatchedKey}: ` +
@@ -70856,7 +71190,7 @@ async function runPost() {
             log(`cook-cache: post-step layered save_layer=${cookSaveLayer} hit=${cookHit} ` +
                 `ran=${cookRan} target=${cookTargetDir}`);
             if (!cookRan || cookSaveLayer === "none") {
-                log("cook-cache: layered cache warm or cook did not run successfully - skipping save");
+                reportLayeredCookSkip(cookHit, log);
             }
             else if (core.getState("cookSavedEarly") === "true") {
                 // #513: the dependency closure was captured immediately after cook,
@@ -70895,10 +71229,10 @@ async function runPost() {
                 log(`cook-cache-delta: skipping save — ${buildOutputGate.reason}`);
             }
             else if (!cookTargetDir || !fs.existsSync(cookTargetDir)) {
-                log(`cook-cache: target dir ${cookTargetDir} missing - skipping save`);
+                (0, cold_path_js_1.coldPath)("cook-cache", `target dir ${cookTargetDir} missing - skipping save`, { log });
             }
             else if (!cookProjectRoot || !fs.existsSync(cookProjectRoot)) {
-                log(`cook-cache: project root ${cookProjectRoot} missing - skipping save`);
+                (0, cold_path_js_1.coldPath)("cook-cache", `project root ${cookProjectRoot} missing - skipping save`, { log });
             }
             else {
                 const saveKey = cookSaveLayer === "delta" ? cookDeltaKey : cookBaseKey;
@@ -70945,7 +71279,11 @@ async function runPost() {
                         timestamp: new Date().toISOString(),
                     });
                     if (saveResult.status !== "saved" && saveResult.status !== "saved-local") {
-                        log(`cook-cache-${cookSaveLayer}: save status=${saveResult.status} error=${saveResult.error ?? "none"}`);
+                        const line = `cook-cache-${cookSaveLayer}: save status=${saveResult.status} error=${saveResult.error ?? "none"}`;
+                        if (saveResult.status === "failed")
+                            (0, cold_path_js_1.coldPath)("cook-cache", line, { line, log });
+                        else
+                            log(line);
                     }
                 }
                 catch (err) {
@@ -70962,10 +71300,10 @@ async function runPost() {
                 log("cook-cache: exact hit - skipping save");
             }
             else if (!cookRan) {
-                log("cook-cache: cook did not run successfully - skipping save");
+                (0, cold_path_js_1.coldPath)("cook-cache", "cook did not run successfully - skipping save", { log });
             }
             else if (!cookTargetDir || !fs.existsSync(cookTargetDir)) {
-                log(`cook-cache: target dir ${cookTargetDir} missing - skipping save`);
+                (0, cold_path_js_1.coldPath)("cook-cache", `target dir ${cookTargetDir} missing - skipping save`, { log });
             }
             else {
                 const cookSaveStart = Date.now();
@@ -71044,7 +71382,9 @@ async function runPost() {
                     // #826: never in the 10 GB Actions budget while S3 is set up.
                     const gate = (0, s3_cache_js_1.allowS3Save)(process.env);
                     if (!gate.save) {
-                        log(`catalogue-cache: large bundle not saved (${bundleBytes} bytes): ${gate.reason}`);
+                        (0, cold_path_js_1.coldPath)("catalogue-cache", `large bundle not saved (${bundleBytes} bytes): ${gate.reason}`, {
+                            quiet: (0, cold_path_js_1.quietSaveSkip)(gate.reason) ?? (gate.reason.startsWith("job status ") ? cold_path_js_1.QuietSkip.JobNotSuccessful : undefined), log,
+                        });
                     }
                     else {
                         for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
@@ -71079,7 +71419,7 @@ async function runPost() {
                 }
             }
             catch (err) {
-                log(`catalogue-cache: save failed: ${err instanceof Error ? err.message : String(err)}`);
+                (0, cold_path_js_1.coldPath)("catalogue-cache", `save failed: ${err instanceof Error ? err.message : String(err)}`, { log });
             }
         }
     }
@@ -71395,6 +71735,12 @@ async function runPost() {
     //
     // Logged in that order so an operator scanning bottom-up sees the
     // one-liner first, then drops into the table if they want detail.
+    // #799: something should have been saved, so a later run with these keys
+    // and no exact hit is not a first run.
+    const coldScope = core.getState("coldRestoreScope");
+    if (coldScope && postCollector.snapshot().some((op) => op.operation === "save" && ["saved", "failed", "validation-refused"].includes(op.status ?? ""))) {
+        await (0, cold_marker_js_1.recordMiss)(coldScope, { log });
+    }
     const saveTable = postCollector.saveSummaryText();
     if (saveTable)
         log(saveTable);
@@ -71523,7 +71869,7 @@ async function runPost() {
             core.setFailed(verify.message);
         }
         else if (verify.status === "invalid-measurement") {
-            core.warning(verify.message);
+            (0, cold_path_js_1.coldPath)("compile-cache", verify.message, { line: verify.message, log });
         }
         else if (verify.status === "verdict-hit") {
             log(verify.message);
@@ -71632,7 +71978,7 @@ if (typeof process !== "undefined" &&
     run().catch((err) => {
         const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
         core.warning(`setup-soldr post-job step failed: ${message}`);
-    });
+    }).then(() => (0, cold_path_js_1.writeColdPathSummary)());
 }
 /**
  * This job's soldr verdict log, read from the `seen.jsonl` path main saved

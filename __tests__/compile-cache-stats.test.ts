@@ -1226,7 +1226,7 @@ const okEnv = { rustcWrapper: "/usr/bin/zccache", soldrCacheDir: "/c/soldr", zcc
 
 test("#227 parseVerifyCompileCacheMode: maps aliases", async () => {
   const { parseVerifyCompileCacheMode } = await verifyMod();
-  assert.equal(parseVerifyCompileCacheMode(""), "off");
+  assert.equal(parseVerifyCompileCacheMode(""), "warn");
   assert.equal(parseVerifyCompileCacheMode("off"), "off");
   assert.equal(parseVerifyCompileCacheMode("warn"), "warn");
   assert.equal(parseVerifyCompileCacheMode("warning"), "warn");

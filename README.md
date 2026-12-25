@@ -465,7 +465,7 @@ preferred for new workflows.
 | `save-on-failure` | `true` saves every layer, build outputs included, even when the job failed or was cancelled. Default `false`. |
 | `persistent-root` | Self-hosted only. Keep setup-soldr's state on the runner and skip every Actions-cache round trip; see [Persistent root on self-hosted runners](#persistent-root-on-self-hosted-runners). Default `""` (auto: use the host descriptor if present). |
 | `seed-isolated-build-cache` | Optional newline/comma-separated isolated `SOLDR_CACHE_DIR` roots to pre-seed from the restored build-cache (issue #240). Copies only the content-addressed zccache artifact store (no logs/sockets/live daemon state) into `<root>/cache/zccache`, so a daemon-isolated coverage/integration phase starts warm instead of cold. Default empty (no seeding). |
-| `verify-compile-cache` | Guard against silently-bypassed compile caching. `off` (default) no check; `warn` emits a warning when a job expected to use zccache reports `hits + misses == 0`; `error`/`true` fails the post step. Names the likely bypass (RUSTC_WRAPPER, SOLDR_CACHE_DIR, ZCCACHE_CACHE_DIR, shims) and sets the `compile-cache-verification` output. Legitimate no-compile / passthrough / build-cache-off jobs are skipped, never failed; a job whose every check soldr replayed from a saved passing verdict reports `verdict-hit` (warm), never a bypass. |
+| `verify-compile-cache` | Guard against silently-bypassed compile caching. `warn` (default, never fails a job) emits a warning when a job expected to use zccache reports `hits + misses == 0`; `off` disables the check (use it on jobs that compile nothing); `error`/`true` fails the post step. Names the likely bypass (RUSTC_WRAPPER, SOLDR_CACHE_DIR, ZCCACHE_CACHE_DIR, shims) and sets the `compile-cache-verification` output. Legitimate no-compile / passthrough / build-cache-off jobs are skipped, never failed; a job whose every check soldr replayed from a saved passing verdict reports `verdict-hit` (warm), never a bypass. |
 | `zccache-seed-strict` | When `true`, setup fails if setup-soldr cannot seed older soldr releases' pinned zccache install from a vendored or managed release source. Default `false` keeps the seed best-effort and allows soldr's normal managed fallback path. Embedded-zccache soldr releases skip this seed because no external zccache install is needed. Enable this in repos where a later `cargo install zccache` fallback is unacceptable on older soldr pins. |
 | `prebuild-deps` | Dependency prebuild mode. Default `soldr-cook` runs `soldr cook` and restores/saves a long-enduring dependency cache; its required Cargo registry/git source closure is paired automatically unless `cargo-registry-cache: false` is explicit. Set to `none` to skip. `cargo-chef` is accepted as a legacy alias. |
 | `prebuild-deps-flags` | Flags forwarded to `soldr cook`; default `--release`. Material flags are hashed into the cook cache key. |
@@ -889,8 +889,8 @@ layer is actually paying off:
   success. A fast restore time with zero hits is a red flag, not a win: the
   build either compiled nothing through zccache or never consulted the restored
   cache. Treat zero-hit warm runs as a configuration bug to investigate, not as
-  evidence the cache is working. Set `verify-compile-cache: warn` (or `error`)
-  to have the post step flag/fail that case automatically — it names the likely
+  evidence the cache is working. By default (`verify-compile-cache: warn`) the
+  post step flags that case (`error` fails it) — it names the likely
   bypass (RUSTC_WRAPPER, SOLDR_CACHE_DIR, ZCCACHE_CACHE_DIR, shims) and sets the
   `compile-cache-verification` output. Legitimate no-compile jobs are skipped,
   never failed. A job whose checks soldr replayed from saved passing verdicts
@@ -931,6 +931,30 @@ layer is actually paying off:
   GitHub's LRU eventually evicts them; `NO_CACHE_SUPERSEDE=1` turns the sweep
   off). A cold or fallback restore still saves the bare key, and the
   thin-store rule above still applies before any of this.
+
+## Cold paths
+
+A cache tier that stops working is annotated even when the job passes. Each
+layer gets at most one annotation per job, titled
+`setup-soldr cold path: <layer>`, and one row in a "Cold paths" job-summary
+table. Annotations never fail a job.
+
+Reported: a skipped `soldr-mini-cache`, fleet, S3 or cook layer; a refused or
+failed save; a degraded fleet service or failing S3 restore; a catalogue bundle
+that was planned but not restored; a `setup-cache` lookup that missed (nothing
+saves that layer yet, #796); a solo-toolchain miss or a `0/N exact-hit` run
+after an earlier run should have saved the entries; a zero-count compile cache.
+A skipped Forge public Rust toolchain is a notice.
+
+Skips you asked for stay plain log lines: a layer turned off by an input, a
+`ref` source build, a job that does not save (`save-cache`, pull request,
+non-default branch, fork), a local runner and a persistent root.
+
+To tell a first run from a repeated miss, a writer that misses leaves a marker
+of a few bytes in the Actions cache (`setup-soldr-coldmiss-v1-*`).
+
+`verify-compile-cache` defaults to `warn`. Set it to `off` on jobs that compile
+nothing, such as docs or formatting jobs.
 
 ## Release-grade usage: encrypted cache
 

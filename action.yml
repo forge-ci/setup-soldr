@@ -872,8 +872,9 @@ inputs:
       to exercise zccache but the session reports hits + misses == 0, the build
       was not routed through the cache (bypass) or the measurement is invalid —
       reporting that as a successful warm cache is misleading. Values: "off"
-      (default, no check), "warn" (emit a GitHub Actions warning with the
-      likely bypass cause), "error"/"true" (fail the post step). Legitimate
+      (no check; set it on jobs that compile nothing), "warn" (emit a GitHub Actions warning with the
+      likely bypass cause; the default, and never fails a job), "error"/"true"
+      (fail the post step). Legitimate
       bypasses are always skipped, never failed: enable:false passthrough,
       build-cache:false with no fleet or S3 tier configured, an unreadable
       compile-cache report, or unavailable
@@ -886,7 +887,7 @@ inputs:
       bypass is actionable. Sets the compile-cache-verification output to
       ok / verdict-hit / invalid-measurement / skipped.
     required: false
-    default: "off"
+    default: "warn"
   stats:
     description: >
       Controls diagnostic output for cache operations. "none" suppresses all

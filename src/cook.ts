@@ -20,6 +20,7 @@ import { parseVersionJsonOutput } from "./lib/verify-soldr.js";
 import { captureCookCommand as capture, resolveCookRustcRelease } from "./lib/cook-rustc.js";
 import { activePersistentRoot } from "./lib/persistent-root.js";
 import { decideCacheSave, isLocalRunner, parseSaveCacheMode } from "./lib/save-policy.js";
+import { coldPath, quietSaveSkip, writeColdPathSummary } from "./lib/cold-path.js";
 
 async function soldrVersion(soldrPath: string): Promise<string> {
   const result = await capture(soldrPath, ["version", "--json"]);
@@ -82,7 +83,11 @@ async function main(): Promise<void> {
     parseSaveCacheMode(core.getInput("save-cache-remote"), "auto"),
   );
   const saveCache = saveDecision.save;
-  if (!saveCache) core.info(`cook-cache: save skipped: ${saveDecision.reason}`);
+  if (!saveCache) {
+    coldPath("cook-cache", `save skipped: ${saveDecision.reason}`, {
+      quiet: quietSaveSkip(saveDecision.reason), line: `cook-cache: save skipped: ${saveDecision.reason}`, log: core.info,
+    });
+  }
   const deltaCache = parseBooleanInput("delta-cache", core.getInput("delta-cache"), true);
   // #528: the delta layer on top of the base is off by default. The base
   // cook archive is still restored and saved; only the delta is skipped.
@@ -229,6 +234,7 @@ async function main(): Promise<void> {
   core.setOutput("cache-hit", cacheHit ? "true" : "false");
   core.setOutput("ran", cookRan ? "true" : "false");
   core.setOutput("save-layer", saveLayer);
+  await writeColdPathSummary(core.info);
 }
 
 main().catch((err: unknown) => {

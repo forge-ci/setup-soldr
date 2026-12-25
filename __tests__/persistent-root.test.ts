@@ -574,6 +574,7 @@ test("contract: every Actions-cache restore call site is gated or reviewed", () 
   // A new restoreCache call must either go through remoteCacheBypassed or be
   // added here with the reason it is safe on a persistent root.
   const reviewed: Record<string, string> = {
+    "src/lib/cold-marker.ts": "lookup-only miss marker (#799), gated by remoteCacheBypassed",
     "src/main.ts": "restoreCacheSafe and the solo-toolchain probes (solo is forced off) are gated",
     "src/post.ts": "exact-key probes after a save, which allowCacheSave already refused",
     "src/lib/cook-cache.ts": "restoreCookCache is gated; restoreLayeredCookCacheArchives reads its local store first and the remote base only on a miss (#675)",
@@ -594,7 +595,7 @@ test("contract: every Actions-cache restore call site is gated or reviewed", () 
   };
   walk(path.join(process.cwd(), "src"));
   for (const file of found) assert.ok(file in reviewed, `${file} restores from the Actions cache without a persistent-root review`);
-  for (const gated of ["src/main.ts", "src/lib/cook-cache.ts"]) {
+  for (const gated of ["src/main.ts", "src/lib/cook-cache.ts", "src/lib/cold-marker.ts"]) {
     assert.match(fs.readFileSync(gated, "utf8"), /remoteCacheBypassed\(/, gated);
   }
 });
