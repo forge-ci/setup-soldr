@@ -276,6 +276,7 @@ jobs:
             tests/test_action_target_cache_wiring.py \
             tests/test_bench_cache_modes_workflow.py \
             tests/test_cook_rematerialization_workflow.py \
+            tests/test_cook_soldr_selftest_workflow.py \
             tests/test_rust_ci_workflow.py \
             tests/test_release_rollout_contract.py \
             tests/test_v0_promotion_evidence.py \

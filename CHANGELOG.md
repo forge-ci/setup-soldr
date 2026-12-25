@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CI: the run-scoped cache cleanup jobs fetch their one script instead of
+  checking out the repository, so they fit `forge-quick`'s 120 s on a loaded
+  host (#811).
+
 - **Behaviour change for every consumer:** `verify-compile-cache` now defaults
   to `warn` (was `off`). It only annotates and cannot fail a job; set `off` on
   jobs that compile nothing.
