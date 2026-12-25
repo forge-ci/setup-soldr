@@ -26,6 +26,7 @@ import {
   summarize,
   type JournalRecord,
 } from "../src/lib/compile-journal.js";
+import { sessionStatsFromCompileJournal } from "../src/lib/compile-cache-stats.js";
 
 const tmpDirs: string[] = [];
 
@@ -260,4 +261,20 @@ test("readJournal round-trip via summarize agrees with synthetic counts", () => 
   assert.equal(s.outcomes["hit"], 1);
   assert.equal(s.outcomes["miss"], 2);
   assert.equal(s.miss_reasons["ContentChanged"], 2);
+});
+
+// setup-soldr#849: soldr session records (soldr#5211) are not compilations.
+test("#849 a journal holding only an event line has no compilations", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "journal-event-"));
+  const journal = path.join(dir, "compile_journal.jsonl");
+  fs.writeFileSync(journal, '{"event":"session_fresh_units","fresh":12}\n');
+  try {
+    assert.deepEqual(readJournal(journal), []);
+    assert.equal(sessionStatsFromCompileJournal(journal, "s"), null);
+    fs.appendFileSync(journal, '{"outcome":"hit"}\n');
+    assert.deepEqual(summarize(readJournal(journal)!).outcomes, { hit: 1 });
+    assert.equal(sessionStatsFromCompileJournal(journal, "s")?.["compilations"], 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

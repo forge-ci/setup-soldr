@@ -53099,6 +53099,9 @@ function sessionStatsFromCompileJournal(journalPath, sessionId) {
         }
         if (!record || typeof record !== "object" || Array.isArray(record))
             continue;
+        // #849: `event` lines are session records, not compilations.
+        if ("event" in record)
+            continue;
         records += 1;
         const outcome = record["outcome"];
         if (outcome === "miss" || outcome === "link_miss")
@@ -53551,7 +53554,8 @@ function readJournal(path) {
             continue;
         try {
             const obj = JSON.parse(line);
-            if (obj && typeof obj === "object")
+            // #849: `event` lines are session records, not compilations.
+            if (obj && typeof obj === "object" && !("event" in obj))
                 out.push(obj);
         }
         catch {

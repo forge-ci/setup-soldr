@@ -91,7 +91,8 @@ export function readJournal(path: string): JournalRecord[] | null {
     if (line.trim() === "") continue;
     try {
       const obj = JSON.parse(line) as JournalRecord;
-      if (obj && typeof obj === "object") out.push(obj);
+      // #849: `event` lines are session records, not compilations.
+      if (obj && typeof obj === "object" && !("event" in obj)) out.push(obj);
     } catch {
       // Skip malformed lines.
     }

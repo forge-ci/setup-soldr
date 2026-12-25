@@ -753,6 +753,9 @@
   the hit path (5.6s → 0.62s, see FastLED/FastLED#2761). Closes
   zackees/setup-soldr#379; meta tracker zackees/zccache#662.
 
+- Compile-journal session records (lines with an `event` field, soldr#5211)
+  are no longer counted as compilations (#849).
+
 ## v0.9.62 - 2026-06-02
 
 - Drop per-job suffix from cargo-registry cache key (closes #375).
