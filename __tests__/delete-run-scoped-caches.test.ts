@@ -501,7 +501,11 @@ test("#811 cache cleanup finalizers satisfy the forge-quick lane contract", () =
     // ci.yml RUN-004: at most 2 minutes, allowlisted actions at their pinned sha.
     assert.match(job.body, /^    timeout-minutes: [12]$/m, `${name}: forge-quick budget is 120 s`);
     const uses = [...job.body.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
-    assert.deepEqual(uses, ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"], name);
+    // No actions at all: on a loaded host the checkout and its post step alone
+    // took about 60 s of the 120 s, and the job was cancelled after the delete.
+    assert.deepEqual(uses, [], name);
+    assert.ok(job.body.includes("contents/scripts/delete-run-scoped-caches.mjs?ref=$GITHUB_SHA"), name);
+    assert.match(job.body, /curl [^\n]*--max-time \d+ /, `${name}: the script fetch must be bounded`);
     // The forge-quick image has no node on PATH, only the runner's bundled one.
     assert.ok(job.body.includes("/opt/actions-runner/externals/node24/bin"), name);
   }
