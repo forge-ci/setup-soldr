@@ -14,13 +14,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/ingest-soldr-release.yml"
+WORKFLOW = (
+    Path(__file__).resolve().parents[1] / ".github/workflows/ingest-soldr-release.yml"
+)
 BRANCH = "chore/default-soldr-9.9.9"
 
 
 def _script() -> str:
-    steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["ingest"]["steps"]
-    return next(step["run"] for step in steps if step.get("name") == "Rebuild dist and open PR")
+    steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["ingest"][
+        "steps"
+    ]
+    return next(
+        step["run"] for step in steps if step.get("name") == "Rebuild dist and open PR"
+    )
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -42,17 +48,28 @@ class Repo:
         self.bin = root / "bin"
         self.bin.mkdir()
         # `npm run build` produces the same dist on every run.
-        _stub(self.bin / "npm", '[[ "$1" == run ]] && echo built > dist/main.js; exit 0')
+        _stub(
+            self.bin / "npm", '[[ "$1" == run ]] && echo built > dist/main.js; exit 0'
+        )
         _stub(
             self.bin / "gh",
             'echo "$1 $2" >> "$GH_LOG"\n[[ "$2" == list ]] && printf "%s" "$PR_STATES"; exit 0',
         )
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.origin), str(self.work)], check=True)
+        subprocess.run(
+            ["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True
+        )
+        subprocess.run(
+            ["git", "clone", "-q", str(self.origin), str(self.work)], check=True
+        )
         _git(self.work, "config", "user.name", "t")
         _git(self.work, "config", "user.email", "t@example.invalid")
-        for name in ("src/lib/default-soldr-version.ts", "action.yml", "README.md",
-                     "tests/test_action_target_cache_wiring.py", "dist/main.js"):
+        for name in (
+            "src/lib/default-soldr-version.ts",
+            "action.yml",
+            "README.md",
+            "tests/test_action_target_cache_wiring.py",
+            "dist/main.js",
+        ):
             (self.work / name).parent.mkdir(parents=True, exist_ok=True)
             (self.work / name).write_text("old\n", encoding="utf-8")
         _git(self.work, "add", "-A")
@@ -87,11 +104,19 @@ class Repo:
         # A developer's BASH_ENV can put another `gh` ahead of the stub.
         env.pop("BASH_ENV", None)
         return subprocess.run(
-            ["bash", "-c", _script()], cwd=self.work, env=env, capture_output=True, text=True
+            ["bash", "-c", _script()],
+            cwd=self.work,
+            env=env,
+            capture_output=True,
+            text=True,
         )
 
     def gh_calls(self) -> list[str]:
-        return self.gh_log.read_text(encoding="utf-8").split("\n")[:-1] if self.gh_log.exists() else []
+        return (
+            self.gh_log.read_text(encoding="utf-8").split("\n")[:-1]
+            if self.gh_log.exists()
+            else []
+        )
 
 
 @pytest.fixture
@@ -133,7 +158,9 @@ def test_open_pr_is_the_only_skip(repo: Repo) -> None:
 
 
 @pytest.mark.parametrize("state", ["CLOSED", "MERGED"])
-def test_branch_whose_pr_is_not_open_fails_with_instructions(repo: Repo, state: str) -> None:
+def test_branch_whose_pr_is_not_open_fails_with_instructions(
+    repo: Repo, state: str
+) -> None:
     sha = repo.push_branch("built\n")
     result = repo.run(f"{state}\n")
     assert result.returncode != 0
