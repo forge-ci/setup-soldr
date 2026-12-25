@@ -41,6 +41,7 @@
     ],
     "cache": [
       "__tests__/cache-keys.test.ts",
+      "__tests__/cold-path.test.ts",
       "__tests__/cache-miss-diagnostic.test.ts",
       "__tests__/catalogue-cache.test.ts",
       "__tests__/symlinked-workspace.test.ts",
@@ -184,7 +185,10 @@
         "src/lib/house-actions-cache.ts",
         "src/lib/two-phase-actions-cache.ts",
         "src/lib/target-lifecycle.ts",
-        "src/lib/blessed-cross-prepare.ts"
+        "src/lib/blessed-cross-prepare.ts",
+        "src/lib/cold-path.ts",
+        "src/lib/cold-path-rows.ts",
+        "src/lib/cold-marker.ts"
       ],
       "suites": [
         "cache",

@@ -1,3 +1,5 @@
+import { QuietSkip } from "./cold-path.js";
+
 /**
  * Which build-cache tiers move the zccache store (setup-soldr#797).
  *
@@ -27,6 +29,8 @@ export interface BuildCacheTierInputs {
   persistentRoot: string;
   /** A cold persistent root may be seeded read-only (#691). */
   seedLayer: boolean;
+  /** `cache: false`: the store is ineligible by request, not by accident. */
+  cacheDisabled?: boolean;
 }
 
 export interface BuildCacheTierPlan {
@@ -39,21 +43,45 @@ export interface BuildCacheTierPlan {
   skipped: string[];
 }
 
-export function planBuildCacheTiers(inputs: BuildCacheTierInputs): BuildCacheTierPlan {
-  const skipped: string[] = [];
-  const actions = inputs.storeEligible && inputs.actions;
-  let fleet = false;
-  let s3 = false;
+export interface BuildCacheTierSkip {
+  layer: string;
+  reason: string;
+  /** Set when the skip was asked for (#799). */
+  quiet?: QuietSkip;
+}
+
+/** The configured tiers that will not run, classified for the cold-path report. */
+export function buildCacheTierSkips(inputs: BuildCacheTierInputs): BuildCacheTierSkip[] {
+  const skips: BuildCacheTierSkip[] = [];
+  const off = {
+    reason: "build cache is off: cache=false or no Cargo.lock",
+    ...(inputs.cacheDisabled ? { quiet: QuietSkip.DisabledByInput } : {}),
+  };
   if (inputs.fleetConfigured) {
-    if (!inputs.storeEligible) skipped.push("fleet-cache: skipped (build cache is off: cache=false or no Cargo.lock)");
-    else if (!inputs.fleetToolchain.trim()) skipped.push("fleet-cache: skipped (no build-cache toolchain prefix to key an identity on)");
-    else fleet = true;
+    if (!inputs.storeEligible) skips.push({ layer: "fleet-cache", ...off });
+    else if (!inputs.fleetToolchain.trim()) {
+      skips.push({ layer: "fleet-cache", reason: "no build-cache toolchain prefix to key an identity on" });
+    }
   }
   if (inputs.s3Configured) {
-    if (!inputs.storeEligible) skipped.push("s3-cache: skipped (build cache is off: cache=false or no Cargo.lock)");
+    if (!inputs.storeEligible) skips.push({ layer: "s3-cache", ...off });
     else if (inputs.persistentRoot && !inputs.seedLayer) {
-      skipped.push(`s3-cache: skipped (persistent root ${inputs.persistentRoot} owns the build cache)`);
-    } else s3 = true;
+      skips.push({
+        layer: "s3-cache",
+        reason: `persistent root ${inputs.persistentRoot} owns the build cache`,
+        quiet: QuietSkip.PersistentRoot,
+      });
+    }
   }
+  return skips;
+}
+
+export function planBuildCacheTiers(inputs: BuildCacheTierInputs): BuildCacheTierPlan {
+  const skips = buildCacheTierSkips(inputs);
+  const runs = (layer: string): boolean => inputs.storeEligible && !skips.some((skip) => skip.layer === layer);
+  const actions = inputs.storeEligible && inputs.actions;
+  const fleet = inputs.fleetConfigured && runs("fleet-cache");
+  const s3 = inputs.s3Configured && runs("s3-cache");
+  const skipped = skips.map((skip) => `${skip.layer}: skipped (${skip.reason})`);
   return { store: actions || fleet || s3, actions, fleet, s3, skipped };
 }

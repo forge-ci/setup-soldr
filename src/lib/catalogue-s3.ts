@@ -11,6 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 
+import { coldPath } from "./cold-path.js";
 import { OptionalAttemptBudget } from "./optional-attempt.js";
 import { objectName, type S3Client } from "./s3-cache.js";
 
@@ -46,12 +47,13 @@ export async function restoreCatalogueFromS3(client: S3Client, opts: {
       if (got.kind !== "completed") throw got.error;
       if (!got.value) return false;
       if (await sha256File(partial) !== digest) {
-        opts.log(`catalogue-cache: s3 object for ${digest} does not hash to its name; ignored`);
+        coldPath("catalogue-cache", `s3 object for ${digest} does not hash to its name; ignored`, { log: opts.log });
         return false;
       }
       fs.renameSync(partial, dest);
     } catch (err) {
-      opts.log(`catalogue-cache: s3 restore failed: ${err instanceof Error ? err.message : String(err)}`);
+      const reason = `s3 restore failed: ${err instanceof Error ? err.message : String(err)}`;
+      coldPath("catalogue-cache", reason, { log: opts.log });
       return false;
     } finally {
       fs.rmSync(partial, { force: true });

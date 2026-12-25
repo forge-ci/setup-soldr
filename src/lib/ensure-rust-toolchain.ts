@@ -26,6 +26,7 @@ import {
   type SoldrExecFn,
   type ToolchainEnsureResult,
 } from "./soldr-toolchain-client.js";
+import { coldPath } from "./cold-path.js";
 
 const execFileAsync = promisify(execFile);
 const publicCacheIO = {
@@ -174,7 +175,9 @@ export async function provisionForgePublicToolchain(result: {
               : !matchesPublicRequest(spec["components"], toolchain.components)
                 ? "requested components not covered by rust-toolchain.toml"
                 : "requested targets not covered by rust-toolchain.toml";
-      client.log(`Forge public Rust toolchain skipped (${reason}); seeding Cargo only`);
+      coldPath("rust-toolchain", `Forge public Rust toolchain skipped (${reason}); seeding Cargo only`, {
+        level: "notice", line: `Forge public Rust toolchain skipped (${reason}); seeding Cargo only`, log: client.log,
+      });
     }
 
     // An existing RUSTUP_TOOLCHAIN tells the client to seed only Cargo's cache.

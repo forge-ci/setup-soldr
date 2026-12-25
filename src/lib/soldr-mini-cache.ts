@@ -29,6 +29,7 @@ import { compressCache, decompressCache, detectCompressMagic } from "./cache-com
 import { allowCacheSave, gatedSaveCache } from "./save-policy.js";
 import { installedSoldrReleaseIsUsable } from "./ensure-soldr.js";
 import { restoreCache } from "./symlinked-workspace.js";
+import { QuietSkip } from "./cold-path.js";
 
 export interface MiniCacheKeyParts {
   runnerOs: string;
@@ -313,14 +314,17 @@ export function isEligibleForMiniCache(opts: {
    * override is cached under its digest; a local file is already on the runner.
    */
   override?: { sha256: string; localPath: string | null };
-}): { eligible: boolean; reason: string } {
-  if (!opts.enable) return { eligible: false, reason: "enable=false (passthrough stub mode)" };
+}): { eligible: boolean; reason: string; quiet?: QuietSkip } {
+  if (!opts.enable) {
+    return { eligible: false, reason: "enable=false (passthrough stub mode)", quiet: QuietSkip.DisabledByInput };
+  }
   if (opts.override?.localPath) {
     return { eligible: false, reason: `override is a local file (${opts.override.localPath}) already on this runner` };
   }
   if (opts.hasRef) {
     return {
       eligible: false,
+      quiet: QuietSkip.SourceBuild,
       reason: "ref is set — building from source, binary depends on commit not version",
     };
   }

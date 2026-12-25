@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Behaviour change for every consumer:** `verify-compile-cache` now defaults
+  to `warn` (was `off`). It only annotates and cannot fail a job; set `off` on
+  jobs that compile nothing.
+- Silent cold paths are now annotated (#799): one warning (or notice) per layer
+  per job titled `setup-soldr cold path: <layer>`, plus a "Cold paths" table in
+  the job summary. Skips you asked for stay plain log lines. See the README.
+
 - CI: cancelled or superseded pull request runs no longer hold their
   concurrency group while a finalizer waits for a Dell runner (#811). The
   run-scoped cache cleanup jobs run on `forge-quick` with bounded API calls,

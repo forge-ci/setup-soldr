@@ -812,3 +812,37 @@ test("ensureRustToolchain warm fast-path skips rustup and lazy bootstrapSoldr on
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("#799 a skipped Forge public Rust toolchain is a workflow notice", async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "cold-rust-"));
+  const previous = process.env["RUNNER_TEMP"];
+  process.env["RUNNER_TEMP"] = temp;
+  const lines: string[] = [];
+  const write = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+    if (String(chunk).startsWith("::notice")) {
+      lines.push(String(chunk).trim());
+      return true;
+    }
+    return (write as (...args: unknown[]) => boolean)(chunk, ...rest);
+  }) as typeof process.stdout.write;
+  try {
+    await provisionForgePublicToolchain(
+      { workspace: "/checkout", toolchain: { channel: "1.95.0", profile: "minimal", components: [], targets: [] } },
+      {
+        platform: "linux", arch: "x64",
+        env: { SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: "1", RUNNER_ENVIRONMENT: "self-hosted", FORGE_NODE_CACHE: "1" },
+        which: async () => "/bin/forge-public-cache", exists: () => false, read: () => "",
+        exec: async () => ({ stdout: "", stderr: "" }), checkExecutable: () => {}, addPath: () => {},
+        exportVariable: () => {}, log: () => {},
+      },
+    );
+  } finally {
+    process.stdout.write = write;
+    if (previous === undefined) delete process.env["RUNNER_TEMP"];
+    else process.env["RUNNER_TEMP"] = previous;
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+  assert.equal(lines.length, 1);
+  assert.match(lines[0]!, /rust-toolchain/);
+});
