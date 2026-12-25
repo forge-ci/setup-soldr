@@ -442,3 +442,94 @@ test("#513 pull_request workflows that force save-cache must use a run-scoped na
     assert.ok(savesRunScopedKeys(text), `${name}: forces save-cache on pull_request without a run-scoped cache-key-suffix`);
   }
 });
+
+// #811: a cancelled run holds its concurrency group until every job that
+// still has to run has finished. A job-level always() on the Dell pool keeps
+// a superseded run queued for hours behind pool congestion.
+interface JobHeader {
+  name: string;
+  condition: string;
+  runsOn: string;
+  body: string;
+}
+
+// Job-level `if:` and `runs-on:` (4-space keys), including folded/literal
+// block scalars. The repository has no YAML parser dependency.
+function jobHeaders(text: string): JobHeader[] {
+  const jobs = text.slice(text.indexOf("\njobs:\n") + "\njobs:\n".length);
+  return jobs
+    .split(/^(?=  [A-Za-z0-9_-]+:\s*$)/m)
+    .filter((body) => /^  [A-Za-z0-9_-]+:/.test(body))
+    .map((body) => {
+      const key = (name: string): string => {
+        const match = new RegExp(`^    ${name}:(.*(?:\\n {6,}.*)*)`, "m").exec(body);
+        return match?.[1]?.trim() ?? "";
+      };
+      return { name: /^  ([^:]+):/.exec(body)![1]!, condition: key("if"), runsOn: key("runs-on"), body };
+    });
+}
+
+test("#811 no job whose if: contains always() resolves to the forge pool", () => {
+  const offenders: string[] = [];
+  for (const name of workflowFiles()) {
+    for (const job of jobHeaders(readFileSync(`.github/workflows/${name}`, "utf8"))) {
+      if (!job.condition.includes("always()")) continue;
+      if (/FORGE_POOL|forge-pool/.test(job.runsOn)) offenders.push(`${name}: ${job.name}`);
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    "use !cancelled() for report-only finalizers, or the forge-quick runner expression for cleanup",
+  );
+});
+
+test("#811 cache cleanup finalizers satisfy the forge-quick lane contract", () => {
+  const probe = jobHeaders(readFileSync(".github/workflows/cross-prepare.yml", "utf8")).find(
+    (job) => job.name === "pool-status",
+  )!;
+  for (const name of [
+    "cook-soldr-selftest.yml",
+    "cook-rematerialization.yml",
+    "_cook-consumer-rematerialization.yml",
+    "cross-prepare.yml",
+  ]) {
+    const job = jobHeaders(readFileSync(`.github/workflows/${name}`, "utf8")).find(
+      (candidate) => candidate.name === "cleanup",
+    )!;
+    assert.equal(job.runsOn, probe.runsOn, `${name}: cleanup must run where pool-status runs`);
+    // ci.yml RUN-004: at most 2 minutes, allowlisted actions at their pinned sha.
+    assert.match(job.body, /^    timeout-minutes: [12]$/m, `${name}: forge-quick budget is 120 s`);
+    const uses = [...job.body.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
+    assert.deepEqual(uses, ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"], name);
+    // The forge-quick image has no node on PATH, only the runner's bundled one.
+    assert.ok(job.body.includes("/opt/actions-runner/externals/node24/bin"), name);
+  }
+});
+
+test("#811 a hung cache API request is aborted and fails the cleanup", async () => {
+  const fetchImpl = (_url: string, init: { signal?: AbortSignal } = {}) =>
+    new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    });
+  await assert.rejects(
+    script.deleteRunScopedCaches({ ...BASE_DEPS, fetchImpl, requestTimeoutMs: 20 }),
+    /timeout|aborted/i,
+  );
+});
+
+test("#811 cleanup stops at its overall deadline instead of the lane budget", async () => {
+  const server = fakeCacheServer([
+    { id: 1, key: LIVE_KEYS.selftestCookBase },
+    { id: 2, key: LIVE_KEYS.selftestBuildCache },
+  ]);
+  let clock = 0;
+  await assert.rejects(
+    script.deleteRunScopedCaches({
+      ...BASE_DEPS,
+      fetchImpl: server.fetchImpl,
+      now: () => (clock += 40_000),
+    }),
+    /deadline/,
+  );
+});

@@ -270,7 +270,9 @@ jobs:
 
   report:
     name: Report parent-child speedup
-    if: always()
+    # !cancelled(), not always(): a cancelled run has no report reader, and
+    # this job would hold the concurrency group waiting for a Dell (#811).
+    if: ${{ !cancelled() }}
     needs:
       - pool-status
       - cold-control
