@@ -11,6 +11,7 @@ import {
   waitForYankAuditResult,
   writeYankAuditResult,
   resolveYankAuditResult,
+  yankAuditWorkerEnv,
   type YankAuditDependency,
 } from "../src/lib/yank-audit.js";
 import { describeEviction, evictRestoredEntries, type EvictionDeps, type RestoredEntry } from "../src/lib/yank-evict.js";
@@ -421,4 +422,89 @@ test("S3 eviction deletes only the restored generation, lane-named or legacy", a
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// setup-soldr#547: an empty, truncated or non-JSON reply is unknown, never
+// clean and never a crash.
+const goodBody = '{"vers":"1.0.0","yanked":false}\n';
+const badBodies: [string, string][] = [
+  ["empty", ""],
+  ["truncated", '{"vers":"1.0.0","yank'],
+  ["non-JSON", "<html>502 Bad Gateway</html>"],
+];
+
+for (const [label, body] of badBodies) {
+  test(`a ${label} registry reply is retried and then succeeds`, async () => {
+    let calls = 0;
+    const result = await auditDependencyYanks([dependency("serde", "1.0.0")], {
+      retryDelayMs: 1,
+      fetchImpl: (async () => new Response(++calls === 1 ? body : goodBody)) as typeof fetch,
+    });
+    assert.equal(result.status, "clean");
+    assert.equal(calls, 2);
+  });
+
+  test(`a persistently ${label} registry reply is unknown for that crate only`, async () => {
+    let calls = 0;
+    const result = await auditDependencyYanks([dependency("serde", "1.0.0"), dependency("anyhow", "1.0.0")], {
+      retryDelayMs: 1,
+      fetchImpl: (async (input: string | URL | Request) => {
+        if (!String(input).endsWith("/serde")) return new Response(goodBody);
+        calls += 1;
+        return new Response(body);
+      }) as typeof fetch,
+    });
+    assert.equal(result.status, "not-checked");
+    assert.equal(result.checkedCount, 1);
+    assert.equal(calls, 3);
+    assert.equal(result.errors?.length, 1);
+    assert.match(result.errors![0]!, /^serde: /);
+  });
+}
+
+test("a permanent HTTP status is not retried", async () => {
+  let calls = 0;
+  const result = await auditDependencyYanks([dependency("serde", "1.0.0")], {
+    retryDelayMs: 1,
+    fetchImpl: (async () => { calls += 1; return new Response("", { status: 404 }); }) as typeof fetch,
+  });
+  assert.equal(result.status, "not-checked");
+  assert.equal(calls, 1);
+});
+
+test("a yank found before the global deadline stays a yank", async () => {
+  const result = await auditDependencyYanks([dependency("serde", "1.0.0"), dependency("anyhow", "1.0.0")], {
+    overallTimeoutMs: 50,
+    fetchImpl: (async (input: string | URL | Request) => String(input).endsWith("/serde")
+      ? new Response('{"vers":"1.0.0","yanked":true}\n')
+      : new Promise<Response>(() => {})) as typeof fetch,
+  });
+  assert.equal(result.status, "yanked");
+  assert.deepEqual(result.yanked, [{ name: "serde", version: "1.0.0" }]);
+});
+
+test("bundled worker does not load the event payload", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-yank-event-"));
+  try {
+    const config = path.join(root, "config.json");
+    const result = path.join(root, "result.json");
+    const event = path.join(root, "event.json");
+    fs.writeFileSync(event, "");
+    fs.writeFileSync(config, JSON.stringify({ dependencies: [], requestTimeoutMs: 100, overallTimeoutMs: 100 }));
+    const child = spawn(process.execPath, [path.resolve("dist/main.js"), "--setup-soldr-yank-audit-worker", config, result], {
+      env: yankAuditWorkerEnv({ ...bundledWorkerEnv(), GITHUB_EVENT_PATH: event }), stdio: "ignore",
+    });
+    const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+    assert.equal(code, 0);
+    assert.equal(JSON.parse(fs.readFileSync(result, "utf8")).status, "clean");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("an entry that cannot be deleted names the trusted remedy, not a wider PR permission", async () => {
+  const { deps } = evictionHarness({ actionsIds: [7], actionsStatus: 403 });
+  const report = describeEviction(await evictRestoredEntries([restored("actions")], deps), ["serde"]);
+  assert.ok(report.includes(`gh cache delete '${restoredKey}' -R o/r`), report);
+  assert.match(report, /do not grant actions: write to pull request runs/);
 });

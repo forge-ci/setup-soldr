@@ -7,6 +7,12 @@
   run-scoped cache cleanup jobs run on `forge-quick` with bounded API calls,
   and report-only finalizers use `!cancelled()`.
 
+- A `yank-audit` that cannot finish (empty, truncated or non-JSON registry
+  reply, outage) is retried, then reported as an "unknown" warning per crate.
+  It no longer fails the job or blocks cache saves (#547). The bundled worker
+  no longer loads the event payload, which could crash it.
+- A yanked-crate abort now prints the `gh cache delete` command for entries
+  the run could not delete (#498).
 - A failed `yank-audit` now evicts each restored entry from the tier it came
   from (#771). An S3-restored build cache was looked up only in the Actions
   cache, so the run reported `deleted=0/0` and told the operator to rerun,

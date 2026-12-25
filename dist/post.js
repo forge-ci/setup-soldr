@@ -68089,6 +68089,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.YANK_AUDIT_WORKER_ARG = void 0;
+exports.yankAuditWorkerEnv = yankAuditWorkerEnv;
 exports.readRegistryDependencies = readRegistryDependencies;
 exports.cratesIoSparsePath = cratesIoSparsePath;
 exports.auditDependencyYanks = auditDependencyYanks;
@@ -68101,6 +68102,16 @@ const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 const toml = __importStar(__nccwpck_require__(64572));
 exports.YANK_AUDIT_WORKER_ARG = "--setup-soldr-yank-audit-worker";
+/** Attempts per crate for a reply that may succeed on the next request. */
+const REQUEST_ATTEMPTS = 3;
+/**
+ * The worker needs no event payload, and `@actions/github` parses
+ * GITHUB_EVENT_PATH as soon as the bundle loads: an empty or partial file
+ * killed the worker with an uncaught SyntaxError (setup-soldr#547).
+ */
+function yankAuditWorkerEnv(env) {
+    return { ...env, GITHUB_EVENT_PATH: "" };
+}
 const CRATES_IO_GIT_INDEX = "registry+https://github.com/rust-lang/crates.io-index";
 const CRATES_IO_SPARSE_INDEX = "sparse+https://index.crates.io/";
 function isCratesIoSource(source) {
@@ -68134,7 +68145,29 @@ function cratesIoSparsePath(crateName) {
         return `3/${name[0]}/${name}`;
     return `${name.slice(0, 2)}/${name.slice(2, 4)}/${name}`;
 }
-async function fetchCrateYanks(crateName, versions, fetchImpl, timeoutMs, overallSignal) {
+class PermanentRegistryError extends Error {
+}
+function parseSparseIndex(body) {
+    if (!body.trim())
+        throw new Error("empty response");
+    const records = new Map();
+    for (const line of body.split(/\r?\n/)) {
+        if (!line.trim())
+            continue;
+        let record;
+        try {
+            record = JSON.parse(line);
+        }
+        catch {
+            throw new Error("truncated or non-JSON response");
+        }
+        if (typeof record?.vers === "string" && typeof record.yanked === "boolean") {
+            records.set(record.vers, record.yanked);
+        }
+    }
+    return records;
+}
+async function requestCrateYanks(crateName, versions, fetchImpl, timeoutMs, overallSignal) {
     const controller = new AbortController();
     const abortForOverallDeadline = () => controller.abort();
     overallSignal.addEventListener("abort", abortForOverallDeadline, { once: true });
@@ -68147,20 +68180,15 @@ async function fetchCrateYanks(crateName, versions, fetchImpl, timeoutMs, overal
             },
             signal: controller.signal,
         });
-        if (!response.ok)
-            throw new Error(`HTTP ${response.status}`);
-        const records = new Map();
-        for (const line of (await response.text()).split(/\r?\n/)) {
-            if (!line.trim())
-                continue;
-            const record = JSON.parse(line);
-            if (typeof record.vers === "string" && typeof record.yanked === "boolean") {
-                records.set(record.vers, record.yanked);
-            }
+        if (!response.ok) {
+            const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+            throw new (retryable ? Error : PermanentRegistryError)(`HTTP ${response.status}`);
         }
+        const records = parseSparseIndex(await response.text());
         const checked = [];
         const yanked = [];
         for (const version of versions) {
+            // Retried: a body cut at a line boundary parses but lacks versions.
             if (!records.has(version)) {
                 throw new Error(`version ${crateName} ${version} absent from sparse index`);
             }
@@ -68174,6 +68202,30 @@ async function fetchCrateYanks(crateName, versions, fetchImpl, timeoutMs, overal
     finally {
         clearTimeout(timeout);
         overallSignal.removeEventListener("abort", abortForOverallDeadline);
+    }
+}
+async function fetchCrateYanks(crateName, versions, fetchImpl, timeoutMs, overallSignal, retryDelayMs) {
+    for (let attempt = 1;; attempt += 1) {
+        try {
+            return await requestCrateYanks(crateName, versions, fetchImpl, timeoutMs, overallSignal);
+        }
+        catch (error) {
+            if (attempt >= REQUEST_ATTEMPTS || error instanceof PermanentRegistryError || overallSignal.aborted) {
+                throw error;
+            }
+            // Jittered exponential backoff; the global deadline cuts it short.
+            await new Promise((resolve) => {
+                const done = () => {
+                    clearTimeout(timer);
+                    overallSignal.removeEventListener("abort", done);
+                    resolve();
+                };
+                const timer = setTimeout(done, retryDelayMs * 2 ** (attempt - 1) * (0.5 + Math.random() / 2));
+                overallSignal.addEventListener("abort", done, { once: true });
+            });
+            if (overallSignal.aborted)
+                throw error;
+        }
     }
 }
 async function auditDependencyYanks(dependencies, options = {}) {
@@ -68221,7 +68273,7 @@ async function auditDependencyYanks(dependencies, options = {}) {
                 if (overallController.signal.aborted) {
                     throw new Error(`audit deadline exceeded after ${overallTimeoutMs}ms`);
                 }
-                const result = await fetchCrateYanks(crateName, [...versions], fetchImpl, timeoutMs, overallController.signal);
+                const result = await fetchCrateYanks(crateName, [...versions], fetchImpl, timeoutMs, overallController.signal, options.retryDelayMs ?? 500);
                 checkedCount += result.checked.length;
                 yanked.push(...result.yanked);
             }
@@ -68240,7 +68292,7 @@ async function auditDependencyYanks(dependencies, options = {}) {
     }
     if (outcome === "deadline") {
         return {
-            status: "not-checked",
+            status: yanked.length > 0 ? "yanked" : "not-checked",
             checkedAt: new Date().toISOString(),
             dependencyCount: dependencies.length,
             checkedCount,
@@ -68430,7 +68482,7 @@ async function evictRemote(entry, deps) {
         const result = await (0, cache_eviction_js_1.deleteCacheEntriesByKeys)({ ...deps.actions, keys: [entry.key], log: deps.log });
         const counts = `deleted=${result.deleted}/${result.found}`;
         if (result.failed > 0) {
-            return { evicted: false, detail: `${counts}, failures=${result.failed}; deleting needs 'permissions: actions: write'` };
+            return { evicted: false, detail: `${counts}, failures=${result.failed}; this run's token may lack 'actions: write'` };
         }
         if (result.found === 0)
             return { evicted: false, detail: "no Actions cache entry has this exact key" };
@@ -68474,12 +68526,17 @@ async function evictRestoredEntries(entries, deps) {
         catch (error) {
             remote = { evicted: false, detail: `${remote.detail}; local copy could not be removed: ${message(error)}` };
         }
-        outcomes.push({ entry, ...remote });
+        outcomes.push({ entry, ...remote, repository: `${deps.actions.owner}/${deps.actions.repo}` });
     }
     return outcomes;
 }
 /** The abort message's eviction report and a remedy that works. */
 function describeEviction(outcomes, crates) {
+    // #498: the remedy for an entry this run could not delete is a trusted
+    // deletion, never a wider token for pull request code.
+    const manual = outcomes
+        .filter(({ entry, evicted }) => !evicted && entry.tier === "actions")
+        .map(({ entry, repository }) => `gh cache delete '${entry.key}' -R ${repository}`);
     const lines = outcomes.map(({ entry, evicted, detail }) => `${evicted ? "evicted" : "NOT evicted"} layer=${entry.layer} tier=${entry.tier} key=${entry.key} (${detail})`);
     const update = `cargo update ${[...new Set(crates)].map((name) => `-p ${name}`).join(" ")}`;
     const stuck = !outcomes.length || outcomes.some((outcome) => !outcome.evicted);
@@ -68487,7 +68544,11 @@ function describeEviction(outcomes, crates) {
         `Remedy: move Cargo.lock off the yanked version(s) (${update}) and rerun. ` +
         "The audit reads Cargo.lock, so every restored cache aborts while it pins them. " +
         (stuck
-            ? "An entry that was not evicted is restored again by a plain rerun; delete it by the key above, or set cache: false to build without it."
+            ? "An entry that was not evicted is restored again by a plain rerun; delete it by the key above, or set cache: false to build without it." +
+                (manual.length
+                    ? ` From a trusted shell: ${manual.join("; ")}. Or let a default-branch run with actions: write evict it; ` +
+                        "do not grant actions: write to pull request runs."
+                    : "")
             : "A rerun no longer restores the evicted entries; an older entry matching the same restore keys is audited again."));
 }
 
@@ -68554,6 +68615,7 @@ exports.resolveZccacheSessionJournalPath = resolveZccacheSessionJournalPath;
 exports.buildFinalCacheSummary = buildFinalCacheSummary;
 exports.formatFinalCacheSummaryMarkdown = formatFinalCacheSummaryMarkdown;
 exports.setMultiSessionOutputs = setMultiSessionOutputs;
+exports.joinYankAudit = joinYankAudit;
 exports.run = run;
 exports.closePersistentRootIfComplete = closePersistentRootIfComplete;
 const fs = __importStar(__nccwpck_require__(73024));
@@ -69693,6 +69755,85 @@ async function emitInsightsAnnotationsAndTrace(opts) {
     }
 }
 /**
+ * Join the yank audit before any save. Only a yanked crate aborts. An audit
+ * that could not finish is "unknown": it is reported, never called clean, and
+ * does not discard the job's caches (setup-soldr#547); every later restore is
+ * audited again.
+ */
+async function joinYankAudit(log) {
+    if (core.getState("yankAuditStarted") !== "true")
+        return "none";
+    const auditPath = core.getState("yankAuditResultPath");
+    let restoredEntries = [];
+    try {
+        const parsed = JSON.parse(core.getState("yankAuditRestored"));
+        if (Array.isArray(parsed))
+            restoredEntries = parsed;
+    }
+    catch {
+        // The result below will still be surfaced as not checked if state was
+        // damaged; never convert malformed state into a clean verdict.
+    }
+    const configPath = core.getState("yankAuditConfigPath");
+    const startedAtMs = Number(core.getState("yankAuditStartedAtMs"));
+    const audit = auditPath
+        ? await (0, yank_audit_js_1.resolveYankAuditResult)(auditPath, async () => {
+            if (!configPath)
+                throw new Error("audit worker config path is missing");
+            const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+            const workerPid = (0, yank_audit_js_1.readYankAuditResult)(auditPath)?.workerPid;
+            log(`yank-audit: background result missing after its deadline (ready_pid=${workerPid ?? "not-reported"}); running bounded foreground recheck`);
+            return (0, yank_audit_js_1.auditDependencyYanks)(config.dependencies, {
+                requestTimeoutMs: config.requestTimeoutMs,
+                overallTimeoutMs: config.overallTimeoutMs,
+            });
+        }, { startedAtMs: Number.isFinite(startedAtMs) && startedAtMs > 0 ? startedAtMs : undefined })
+        : { status: "not-checked", errors: ["audit result path is missing"] };
+    // A yank found by an audit that did not finish is still a yank.
+    if (audit.status !== "yanked" && !audit.yanked?.length) {
+        if (audit.status === "clean") {
+            log(`yank-audit: clean checked=${audit.checkedCount ?? 0}/${audit.dependencyCount ?? 0} ` +
+                `cache_keys=${restoredEntries.length}`);
+            return "clean";
+        }
+        const stderrPath = core.getState("yankAuditStderrPath");
+        let workerStderr = "";
+        if (stderrPath) {
+            try {
+                workerStderr = fs.readFileSync(stderrPath, "utf8").slice(-4_096).trim();
+            }
+            catch { /* no worker diagnostic */ }
+        }
+        core.warning(`yank-audit: unknown (not checked): ${(audit.errors ?? ["unknown registry error"]).join("; ")}. ` +
+            `${workerStderr ? `Worker stderr: ${workerStderr}. ` : ""}` +
+            `Caches are still saved; the next restore is audited again.`);
+        return "unknown";
+    }
+    const yanked = audit.yanked ?? [];
+    const crates = yanked.map((dependency) => `${dependency.name} ${dependency.version}`).join(", ");
+    const githubRepository = (process.env["GITHUB_REPOSITORY"] ?? "").trim();
+    const [owner, repo] = githubRepository.split("/");
+    const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
+        (process.env["INPUT_TOKEN"] ?? "").trim();
+    // #771: evict from the tier each entry was restored from, and drop its
+    // node-cache marker so this runner does not serve it again.
+    for (const entry of restoredEntries)
+        forge_node_cache_js_1.forgeNodeCache.reject(entry.layer);
+    const s3Config = (0, s3_cache_js_1.configFromEnv)(process.env);
+    if (s3Config)
+        for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
+            core.setSecret(secret);
+    const outcomes = await (0, yank_evict_js_1.evictRestoredEntries)(restoredEntries, {
+        actions: { owner: owner ?? "", repo: repo ?? "", token },
+        s3: s3Config?.client() ?? null,
+        s3Gate: (0, s3_cache_js_1.allowS3Save)(process.env),
+        log,
+    });
+    core.setFailed(`yank-audit: restored dependency closure contains yanked crate(s): ${crates}; ` +
+        `${(0, yank_evict_js_1.describeEviction)(outcomes, yanked.map((dependency) => dependency.name))} This run is aborted.`);
+    return "abort";
+}
+/**
  * Post step. On a persistent root (obs-rust/obs-studio#4954) the session is
  * closed last: every cache daemon has stopped by then, the filesystem is
  * synced, and only then is the clean marker written. A setup that did not
@@ -69791,77 +69932,9 @@ async function runPost() {
     // restore, so it ran concurrently with the consumer's build. Join before
     // any save: a poisoned restored closure must never be republished under a
     // new exact key or allowed to produce a successful job.
-    if (core.getState("yankAuditStarted") === "true") {
-        const auditPath = core.getState("yankAuditResultPath");
-        let restoredEntries = [];
-        try {
-            const parsed = JSON.parse(core.getState("yankAuditRestored"));
-            if (Array.isArray(parsed))
-                restoredEntries = parsed;
-        }
-        catch {
-            // The result below will still be surfaced as not checked if state was
-            // damaged; never convert malformed state into a clean verdict.
-        }
-        const configPath = core.getState("yankAuditConfigPath");
-        const startedAtMs = Number(core.getState("yankAuditStartedAtMs"));
-        const audit = auditPath
-            ? await (0, yank_audit_js_1.resolveYankAuditResult)(auditPath, async () => {
-                if (!configPath)
-                    throw new Error("audit worker config path is missing");
-                const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-                const workerPid = (0, yank_audit_js_1.readYankAuditResult)(auditPath)?.workerPid;
-                log(`yank-audit: background result missing after its deadline (ready_pid=${workerPid ?? "not-reported"}); running bounded foreground recheck`);
-                return (0, yank_audit_js_1.auditDependencyYanks)(config.dependencies, {
-                    requestTimeoutMs: config.requestTimeoutMs,
-                    overallTimeoutMs: config.overallTimeoutMs,
-                });
-            }, { startedAtMs: Number.isFinite(startedAtMs) && startedAtMs > 0 ? startedAtMs : undefined })
-            : { status: "not-checked", errors: ["audit result path is missing"] };
-        if (audit.status === "not-checked") {
-            const stderrPath = core.getState("yankAuditStderrPath");
-            let workerStderr = "";
-            if (stderrPath) {
-                try {
-                    workerStderr = fs.readFileSync(stderrPath, "utf8").slice(-4_096).trim();
-                }
-                catch { /* no worker diagnostic */ }
-            }
-            core.setFailed(`yank-audit: not checked: ${(audit.errors ?? ["unknown registry error"]).join("; ")}. ` +
-                `${workerStderr ? `Worker stderr: ${workerStderr}. ` : ""}` +
-                `Refusing to save caches or report success without a completed audit.`);
-            return;
-        }
-        else if (audit.status === "clean") {
-            log(`yank-audit: clean checked=${audit.checkedCount ?? 0}/${audit.dependencyCount ?? 0} ` +
-                `cache_keys=${restoredEntries.length}`);
-        }
-        else if (audit.status === "yanked") {
-            const yanked = audit.yanked ?? [];
-            const crates = yanked.map((dependency) => `${dependency.name} ${dependency.version}`).join(", ");
-            const githubRepository = (process.env["GITHUB_REPOSITORY"] ?? "").trim();
-            const [owner, repo] = githubRepository.split("/");
-            const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-                (process.env["INPUT_TOKEN"] ?? "").trim();
-            // #771: evict from the tier each entry was restored from, and drop its
-            // node-cache marker so this runner does not serve it again.
-            for (const entry of restoredEntries)
-                forge_node_cache_js_1.forgeNodeCache.reject(entry.layer);
-            const s3Config = (0, s3_cache_js_1.configFromEnv)(process.env);
-            if (s3Config)
-                for (const secret of (0, s3_cache_js_1.credentialValues)(process.env))
-                    core.setSecret(secret);
-            const outcomes = await (0, yank_evict_js_1.evictRestoredEntries)(restoredEntries, {
-                actions: { owner: owner ?? "", repo: repo ?? "", token },
-                s3: s3Config?.client() ?? null,
-                s3Gate: (0, s3_cache_js_1.allowS3Save)(process.env),
-                log,
-            });
-            core.setFailed(`yank-audit: restored dependency closure contains yanked crate(s): ${crates}; ` +
-                `${(0, yank_evict_js_1.describeEviction)(outcomes, yanked.map((dependency) => dependency.name))} This run is aborted.`);
-            return;
-        }
-    }
+    const yankAudit = await joinYankAudit(log);
+    if (yankAudit === "abort")
+        return;
     // Source-mtime snapshot (preserve-source-mtimes opt-in). Walk tracked
     // sources, capture each (mtime, size, content-hash), and drop the JSON
     // INSIDE the build-cache directory so it gets bundled into the same
@@ -69995,7 +70068,7 @@ async function runPost() {
     // The next run also requires GitHub's completed successful donor attempt.
     const ancestorWriterState = core.getState("ancestorBuildWriter");
     const ancestorKey = (0, ancestor_cache_js_1.parseAncestorKey)(result.buildCache.key);
-    if (ancestorWriterState && ancestorKey && buildOutputGate.save &&
+    if (yankAudit !== "unknown" && ancestorWriterState && ancestorKey && buildOutputGate.save &&
         buildSave.status === "saved" && (buildSave.cache_id ?? 0) > 0) {
         try {
             const writer = JSON.parse(ancestorWriterState);

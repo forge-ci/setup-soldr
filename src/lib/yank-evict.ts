@@ -27,6 +27,8 @@ export interface EvictionOutcome {
   entry: RestoredEntry;
   evicted: boolean;
   detail: string;
+  /** `owner/repo` of the Actions cache, for the manual remedy. */
+  repository?: string;
 }
 
 export interface EvictionDeps {
@@ -68,7 +70,7 @@ async function evictRemote(entry: RestoredEntry, deps: EvictionDeps): Promise<{ 
     const result = await deleteCacheEntriesByKeys({ ...deps.actions, keys: [entry.key], log: deps.log });
     const counts = `deleted=${result.deleted}/${result.found}`;
     if (result.failed > 0) {
-      return { evicted: false, detail: `${counts}, failures=${result.failed}; deleting needs 'permissions: actions: write'` };
+      return { evicted: false, detail: `${counts}, failures=${result.failed}; this run's token may lack 'actions: write'` };
     }
     if (result.found === 0) return { evicted: false, detail: "no Actions cache entry has this exact key" };
     return { evicted: true, detail: counts };
@@ -109,13 +111,18 @@ export async function evictRestoredEntries(
     } catch (error) {
       remote = { evicted: false, detail: `${remote.detail}; local copy could not be removed: ${message(error)}` };
     }
-    outcomes.push({ entry, ...remote });
+    outcomes.push({ entry, ...remote, repository: `${deps.actions.owner}/${deps.actions.repo}` });
   }
   return outcomes;
 }
 
 /** The abort message's eviction report and a remedy that works. */
 export function describeEviction(outcomes: readonly EvictionOutcome[], crates: readonly string[]): string {
+  // #498: the remedy for an entry this run could not delete is a trusted
+  // deletion, never a wider token for pull request code.
+  const manual = outcomes
+    .filter(({ entry, evicted }) => !evicted && entry.tier === "actions")
+    .map(({ entry, repository }) => `gh cache delete '${entry.key}' -R ${repository}`);
   const lines = outcomes.map(({ entry, evicted, detail }) =>
     `${evicted ? "evicted" : "NOT evicted"} layer=${entry.layer} tier=${entry.tier} key=${entry.key} (${detail})`);
   const update = `cargo update ${[...new Set(crates)].map((name) => `-p ${name}`).join(" ")}`;
@@ -125,7 +132,11 @@ export function describeEviction(outcomes: readonly EvictionOutcome[], crates: r
     `Remedy: move Cargo.lock off the yanked version(s) (${update}) and rerun. ` +
     "The audit reads Cargo.lock, so every restored cache aborts while it pins them. " +
     (stuck
-      ? "An entry that was not evicted is restored again by a plain rerun; delete it by the key above, or set cache: false to build without it."
+      ? "An entry that was not evicted is restored again by a plain rerun; delete it by the key above, or set cache: false to build without it." +
+        (manual.length
+          ? ` From a trusted shell: ${manual.join("; ")}. Or let a default-branch run with actions: write evict it; ` +
+            "do not grant actions: write to pull request runs."
+          : "")
       : "A rerun no longer restores the evicted entries; an older entry matching the same restore keys is audited again.")
   );
 }

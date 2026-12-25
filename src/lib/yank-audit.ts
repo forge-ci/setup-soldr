@@ -35,6 +35,18 @@ export interface YankAuditWorkerConfig {
 
 type FetchLike = typeof fetch;
 
+/** Attempts per crate for a reply that may succeed on the next request. */
+const REQUEST_ATTEMPTS = 3;
+
+/**
+ * The worker needs no event payload, and `@actions/github` parses
+ * GITHUB_EVENT_PATH as soon as the bundle loads: an empty or partial file
+ * killed the worker with an uncaught SyntaxError (setup-soldr#547).
+ */
+export function yankAuditWorkerEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { ...env, GITHUB_EVENT_PATH: "" };
+}
+
 interface CargoLockPackage {
   name?: unknown;
   version?: unknown;
@@ -76,7 +88,27 @@ export function cratesIoSparsePath(crateName: string): string {
   return `${name.slice(0, 2)}/${name.slice(2, 4)}/${name}`;
 }
 
-async function fetchCrateYanks(
+class PermanentRegistryError extends Error {}
+
+function parseSparseIndex(body: string): Map<string, boolean> {
+  if (!body.trim()) throw new Error("empty response");
+  const records = new Map<string, boolean>();
+  for (const line of body.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let record: { vers?: unknown; yanked?: unknown } | null;
+    try {
+      record = JSON.parse(line) as typeof record;
+    } catch {
+      throw new Error("truncated or non-JSON response");
+    }
+    if (typeof record?.vers === "string" && typeof record.yanked === "boolean") {
+      records.set(record.vers, record.yanked);
+    }
+  }
+  return records;
+}
+
+async function requestCrateYanks(
   crateName: string,
   versions: readonly string[],
   fetchImpl: FetchLike,
@@ -95,18 +127,15 @@ async function fetchCrateYanks(
       },
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const records = new Map<string, boolean>();
-    for (const line of (await response.text()).split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      const record = JSON.parse(line) as { vers?: unknown; yanked?: unknown };
-      if (typeof record.vers === "string" && typeof record.yanked === "boolean") {
-        records.set(record.vers, record.yanked);
-      }
+    if (!response.ok) {
+      const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+      throw new (retryable ? Error : PermanentRegistryError)(`HTTP ${response.status}`);
     }
+    const records = parseSparseIndex(await response.text());
     const checked: YankedDependency[] = [];
     const yanked: YankedDependency[] = [];
     for (const version of versions) {
+      // Retried: a body cut at a line boundary parses but lacks versions.
       if (!records.has(version)) {
         throw new Error(`version ${crateName} ${version} absent from sparse index`);
       }
@@ -121,6 +150,36 @@ async function fetchCrateYanks(
   }
 }
 
+async function fetchCrateYanks(
+  crateName: string,
+  versions: readonly string[],
+  fetchImpl: FetchLike,
+  timeoutMs: number,
+  overallSignal: AbortSignal,
+  retryDelayMs: number,
+): Promise<{ checked: YankedDependency[]; yanked: YankedDependency[] }> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await requestCrateYanks(crateName, versions, fetchImpl, timeoutMs, overallSignal);
+    } catch (error) {
+      if (attempt >= REQUEST_ATTEMPTS || error instanceof PermanentRegistryError || overallSignal.aborted) {
+        throw error;
+      }
+      // Jittered exponential backoff; the global deadline cuts it short.
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          clearTimeout(timer);
+          overallSignal.removeEventListener("abort", done);
+          resolve();
+        };
+        const timer = setTimeout(done, retryDelayMs * 2 ** (attempt - 1) * (0.5 + Math.random() / 2));
+        overallSignal.addEventListener("abort", done, { once: true });
+      });
+      if (overallSignal.aborted) throw error;
+    }
+  }
+}
+
 export async function auditDependencyYanks(
   dependencies: readonly YankAuditDependency[],
   options: {
@@ -128,6 +187,7 @@ export async function auditDependencyYanks(
     requestTimeoutMs?: number;
     overallTimeoutMs?: number;
     concurrency?: number;
+    retryDelayMs?: number;
   } = {},
 ): Promise<YankAuditResult> {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -181,6 +241,7 @@ export async function auditDependencyYanks(
           fetchImpl,
           timeoutMs,
           overallController.signal,
+          options.retryDelayMs ?? 500,
         );
         checkedCount += result.checked.length;
         yanked.push(...result.yanked);
@@ -200,7 +261,7 @@ export async function auditDependencyYanks(
   }
   if (outcome === "deadline") {
     return {
-      status: "not-checked",
+      status: yanked.length > 0 ? "yanked" : "not-checked",
       checkedAt: new Date().toISOString(),
       dependencyCount: dependencies.length,
       checkedCount,
