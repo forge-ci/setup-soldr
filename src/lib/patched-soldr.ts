@@ -37,10 +37,18 @@ export interface PatchedSoldr {
   assets: Readonly<Record<string, PatchedAsset>>;
 }
 
-// Retired with the move to soldr 0.9.69, which contains afb40697 (the
-// admission stall / Barrier deadlock fixes the last pin carried). The
-// machinery stays for the next fix that cannot wait for a release.
-export const PATCHED_SOLDR: PatchedSoldr | null = null;
+// soldr main at 5db2398b: Dylint reuses the dependencies Clippy compiled
+// (soldr#5278). Linux x64 only; other targets keep 0.9.69. It lacks the daemon
+// abort fix (soldr#5257) and the shim fix (soldr#5289), which 0.9.70 brings.
+export const PATCHED_SOLDR: PatchedSoldr | null = {
+  base: "0.9.69",
+  version: "0.9.70+patch.5db2398b2225",
+  repo: "forge-ci/soldr",
+  tag: "v0.9.70+patch.5db2398b2225",
+  assets: {
+    "x86_64-unknown-linux-gnu": { name: "soldr-v0.9.70-patch.5db2398b2225-x86_64-unknown-linux-gnu.tar.zst", sha256: "b9f77c50fdddbe26f4ac9a75208c61482a833dc53f0365f342a44c16cefbd874" },
+  },
+};
 
 function archiveExt(name: string): SoldrOverride["archiveExt"] | null {
   if (name.endsWith(".tar.zst")) return "tar.zst";
