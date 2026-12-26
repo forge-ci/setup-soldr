@@ -11,8 +11,9 @@
 //                              the installed binary must report it exactly
 //
 // An explicit `ref` or `source-path` input still wins: those build soldr from
-// source on purpose (soldr's own CI). Everything else -- the `version` input,
-// `latest`, the pinned default -- is replaced, loudly.
+// source on purpose (soldr's own CI). So does a `version` input (or the pinned
+// default) naming a newer release than SETUP_SOLDR_SOLDR_VERSION. Everything
+// else is replaced, loudly.
 
 import * as fs from "node:fs";
 import * as path from "node:path";

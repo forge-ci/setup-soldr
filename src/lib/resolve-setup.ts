@@ -879,8 +879,23 @@ export async function resolveSetup(
   // ref or source-path (a deliberate source build) still wins over it.
   // setup-soldr#773: no operator override -> the built-in patched pin (when it
   // covers this target and the step asked for the default soldr).
+  // A fleet override that lags behind the requested release is skipped, so a
+  // host cannot silently downgrade a step. Only two known versions compare:
+  // `latest` and an override without a version label keep the override.
+  const operatorOverride = parseSoldrOverride(env);
+  const requestedVersion = inputs.version.trim();
+  const operatorOverrideIsOlder =
+    operatorOverride !== null && !soldrRef &&
+    semverAtLeast(requestedVersion, operatorOverride.version) &&
+    !semverAtLeast(operatorOverride.version, requestedVersion);
+  if (operatorOverrideIsOlder) {
+    core.notice(
+      `setup-soldr: ignoring SETUP_SOLDR_SOLDR_URL (${operatorOverride.version}): ` +
+        `it is older than the requested soldr ${requestedVersion}`,
+    );
+  }
   const requestedOverride =
-    parseSoldrOverride(env) ??
+    (operatorOverrideIsOlder ? null : operatorOverride) ??
     (soldrRef ? null : patchedDefaultOverride({ versionInput: inputs.version, target: detectTarget().target, env }));
   const soldrOverride = requestedOverride && !soldrRef ? requestedOverride : undefined;
   if (requestedOverride && !soldrOverride) {

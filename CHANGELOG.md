@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A fleet soldr override (`SETUP_SOLDR_SOLDR_URL`) older than the requested
+  release is now ignored with a notice instead of downgrading the step.
 - The default soldr is 0.9.70 on every target. The built-in patched build
   (`0.9.70+patch.5db2398b2225`, Linux x64 only, #852) is retired: it dropped
   environment variables with a hyphen in their name under dash (soldr#5287).

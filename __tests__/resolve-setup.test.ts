@@ -2749,6 +2749,45 @@ test("gh-runner#930: SETUP_SOLDR_SOLDR_URL replaces the release pick; an explici
   await assert.rejects(run({}, { SETUP_SOLDR_SOLDR_URL: overrideEnv.SETUP_SOLDR_SOLDR_URL }), /SHA256/);
 });
 
+test("an operator override older than the requested release is ignored, with a notice", async () => {
+  const overrideEnv = {
+    SETUP_SOLDR_SOLDR_URL: "http://172.17.0.1:7879/soldr-dell/soldr-x86_64-unknown-linux-gnu.tar.zst",
+    SETUP_SOLDR_SOLDR_SHA256: "c".repeat(64),
+    SETUP_SOLDR_SOLDR_VERSION: "0.9.69+dell.5824733c2976",
+  };
+  const written: string[] = [];
+  const write = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+    written.push(String(chunk));
+    return (write as (...args: unknown[]) => boolean)(chunk, ...rest);
+  }) as typeof process.stdout.write;
+  let older;
+  try {
+    older = await run({}, { ...overrideEnv, INPUT_VERSION: "0.9.70" });
+  } finally {
+    process.stdout.write = write;
+  }
+  assert.equal(older.result.soldrOverride, undefined);
+  assert.equal(older.result.soldrVersionResolved, "v0.9.70");
+  assert.match(written.join(""), /::notice.*ignoring SETUP_SOLDR_SOLDR_URL.*0\.9\.69\+dell\.5824733c2976.*older than.*0\.9\.70/);
+
+  // Numeric comparison, not text: 0.10.0 is newer than 0.9.69.
+  const minor = await run({}, { ...overrideEnv, INPUT_VERSION: "v0.10.0" });
+  assert.equal(minor.result.soldrOverride, undefined);
+
+  // Same release, an older request, or a request with no number to compare.
+  for (const version of ["0.9.69", "0.9.41", "latest", ""]) {
+    const kept = await run({}, { ...overrideEnv, INPUT_VERSION: version });
+    assert.equal(kept.result.soldrOverride?.version, "0.9.69+dell.5824733c2976", `version=${version}`);
+  }
+
+  // Without a version label the override cannot be compared, so it still wins:
+  // that is how a fleet rolls back to an older soldr on purpose.
+  const { SETUP_SOLDR_SOLDR_VERSION: _label, ...unlabelled } = overrideEnv;
+  const forced = await run({}, { ...unlabelled, INPUT_VERSION: "0.9.70" });
+  assert.equal(forced.result.soldrOverride?.version, `override-${"c".repeat(12)}`);
+});
+
 test("setup-soldr#777: backend input defaults to auto, forwards SOLDR_CODEGEN_BACKEND, and validates values", async () => {
   // Omitted input -> auto on Linux
   const omitted = await run({}, {});
