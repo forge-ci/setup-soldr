@@ -118,7 +118,7 @@ function publicToolchainComplete(
 export async function provisionForgePublicToolchain(result: {
   workspace: string;
   providedToolchain?: ResolveResult["providedToolchain"];
-  toolchain: Pick<ToolchainSpec, "channel" | "profile" | "components" | "targets">;
+  toolchain: Pick<ToolchainSpec, "channel" | "profile" | "components" | "targets" | "channelManifestSha256">;
 }, client = publicCacheIO): Promise<boolean> {
   const { env } = client;
   if (env["RUNNER_ENVIRONMENT"] === "github-hosted" ||
@@ -155,15 +155,18 @@ export async function provisionForgePublicToolchain(result: {
     // or target operations even when the requested package is already present.
     // #765: an omitted `profile` in rust-toolchain.toml means "default", which
     // is a strict superset of setup-soldr's default "minimal" profile.
+    const floatingExportedRustup =
+      Boolean(toolchain.channelManifestSha256) && env["RUSTUP_TOOLCHAIN"] === channel;
+    const explicitUserRustup = Boolean(env["RUSTUP_TOOLCHAIN"]) && !floatingExportedRustup;
     const matches = publicReadOnly &&
-      !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"] &&
+      !result.providedToolchain && !explicitUserRustup &&
       spec && !("path" in spec) &&
       spec["channel"] === channel &&
       profileSatisfies(spec["profile"], toolchain.profile) &&
       matchesPublicRequest(spec["components"], toolchain.components) &&
       matchesPublicRequest(spec["targets"], toolchain.targets);
 
-    if (publicReadOnly && !matches && !result.providedToolchain && !env["RUSTUP_TOOLCHAIN"]) {
+    if (publicReadOnly && !matches && !result.providedToolchain && !explicitUserRustup) {
       const reason = !spec
         ? "missing rust-toolchain.toml"
         : "path" in spec
@@ -181,9 +184,18 @@ export async function provisionForgePublicToolchain(result: {
     }
 
     // An existing RUSTUP_TOOLCHAIN tells the client to seed only Cargo's cache.
-    const { stdout, stderr } = await client.exec(path.resolve(helper), result.workspace, matches
-      ? env
-      : { ...env, RUSTUP_TOOLCHAIN: env["RUSTUP_TOOLCHAIN"] || channel }, []);
+    let helperEnv: NodeJS.ProcessEnv;
+    if (matches) {
+      if (floatingExportedRustup) {
+        helperEnv = { ...env };
+        delete helperEnv["RUSTUP_TOOLCHAIN"];
+      } else {
+        helperEnv = env;
+      }
+    } else {
+      helperEnv = { ...env, RUSTUP_TOOLCHAIN: env["RUSTUP_TOOLCHAIN"] || channel };
+    }
+    const { stdout, stderr } = await client.exec(path.resolve(helper), result.workspace, helperEnv, []);
     if (!matches || stderr.trim()) return false;
     const line = stdout.trim();
     const key = /([0-9a-f]{64})'?$/.exec(line)?.[1];

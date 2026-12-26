@@ -79,6 +79,7 @@
     ],
     "toolchain": [
       "__tests__/toolchain.test.ts",
+      "__tests__/toolchain-channels.test.ts",
       "__tests__/resolve-setup.test.ts",
       "__tests__/ensure-rust-toolchain.test.ts",
       "__tests__/ensure-shims.test.ts",
@@ -181,6 +182,7 @@
         "src/lib/failed-job-save.ts",
         "src/lib/solo-*.ts",
         "src/lib/dylint-nightly.ts",
+        "src/lib/toolchain-channels.ts",
         "src/lib/forge-node-cache.ts",
         "src/lib/toolchain-snapshot.ts",
         "src/lib/house-actions-cache.ts",

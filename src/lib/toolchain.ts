@@ -14,7 +14,21 @@ import * as toml from "@iarna/toml";
 import * as io from "@actions/io";
 import * as exec from "@actions/exec";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
-import type { Logger, ToolchainSpec } from "./types.js";
+import type { DylintBundleInfo, Logger, ToolchainSpec } from "./types.js";
+import {
+  fetchToolchainChannelsManifest,
+  isConcreteToolchainPin,
+  parseCargoToolchainPolicy,
+  resolveChannelFromManifest,
+  SOLDR_TOOLCHAIN_CHANNEL_ENV,
+  type LoadedToolchainChannels,
+} from "./toolchain-channels.js";
+
+export {
+  fetchToolchainChannelsManifest,
+  parseCargoToolchainPolicy,
+  resolveChannelFromManifest,
+} from "./toolchain-channels.js";
 
 const ROLLING_TOOLCHAIN_ALIASES = ["stable", "beta", "nightly"] as const;
 type RollingAlias = (typeof ROLLING_TOOLCHAIN_ALIASES)[number];
@@ -138,16 +152,21 @@ function normalizeList(value: unknown): string[] {
 }
 
 /**
- * Load toolchain spec from rust-toolchain.toml (or input override).
+ * Load toolchain spec from rust-toolchain.toml, `[workspace.metadata.soldr.toolchain]`
+ * in root `Cargo.toml` (resolving `toolchain-channels.v1.json`), or input override.
  */
 export async function loadToolchainSpec(opts: {
   workspace: string;
   toolchainFile: string;
   toolchainOverride: string;
+  env?: Record<string, string | undefined>;
+  fetch?: typeof fetch;
+  fetchToolchainChannels?: () => Promise<LoadedToolchainChannels>;
   log?: (msg: string) => void;
   warn?: (msg: string) => void;
 }): Promise<ToolchainSpec> {
   const { workspace, toolchainFile, toolchainOverride, log, warn } = opts;
+  const env = opts.env ?? process.env;
 
   let channel = "stable";
   let profile = "minimal";
@@ -156,6 +175,10 @@ export async function loadToolchainSpec(opts: {
   let source = "default";
   let fileHash = "none";
   let fileChannel = "";
+  let channelManifestSha256: string | undefined;
+  let channelManifestSource: "fetched" | "offline-fallback" | undefined;
+  let requestedChannel: string | undefined;
+  let dylintBundle: DylintBundleInfo | undefined;
 
   if (toolchainFile) {
     const filePath = path.join(workspace, toolchainFile);
@@ -201,6 +224,46 @@ export async function loadToolchainSpec(opts: {
     }
     channel = trimmedOverride;
     source = "input";
+  } else {
+    const envChannel = (env[SOLDR_TOOLCHAIN_CHANNEL_ENV] ?? "").trim();
+    const policy = parseCargoToolchainPolicy(workspace);
+    if (envChannel || policy) {
+      const explicitPin =
+        (envChannel && isConcreteToolchainPin(envChannel) ? envChannel : undefined) ??
+        policy?.pin ??
+        (policy?.stable && policy.stable !== "floating" ? policy.stable : undefined) ??
+        (policy?.channel && isConcreteToolchainPin(policy.channel) ? policy.channel : undefined);
+
+      if (explicitPin) {
+        channel = explicitPin;
+        source = envChannel ? `env:${SOLDR_TOOLCHAIN_CHANNEL_ENV}` : (policy?.source ?? source);
+        fileHash = createHash("sha256")
+          .update(`${fileHash}|${source}|${channel}`)
+          .digest("hex")
+          .slice(0, 16);
+      } else {
+        const track = envChannel || policy?.channel || "floating";
+        const loaded = opts.fetchToolchainChannels
+          ? await opts.fetchToolchainChannels()
+          : await fetchToolchainChannelsManifest({ env, fetch: opts.fetch, log });
+        const resolved = resolveChannelFromManifest(loaded.manifest, track, policy?.dylint);
+        channel = resolved.rustChannel;
+        requestedChannel = resolved.requestedChannel;
+        channelManifestSha256 = loaded.sha256;
+        channelManifestSource = loaded.source;
+        dylintBundle = resolved.dylintBundle;
+        source = envChannel ? `env:${SOLDR_TOOLCHAIN_CHANNEL_ENV}` : (policy?.source ?? source);
+        fileHash = createHash("sha256")
+          .update(`${fileHash}|${source}|${resolved.requestedChannel}|${channel}|${loaded.sha256}`)
+          .digest("hex")
+          .slice(0, 16);
+        log?.(
+          `toolchain-channels: resolved ${source} channel=${resolved.requestedChannel} -> Rust ${channel}` +
+            (dylintBundle ? ` (dylint_bundle=${dylintBundle.bundleId})` : "") +
+            ` [${loaded.source}, sha256=${loaded.sha256.slice(0, 12)}]`,
+        );
+      }
+    }
   }
 
   const cacheChannel = await resolveToolchainCacheChannel(channel, log);
@@ -213,6 +276,10 @@ export async function loadToolchainSpec(opts: {
     targets,
     source,
     fileHash,
+    ...(channelManifestSha256 ? { channelManifestSha256 } : {}),
+    ...(channelManifestSource ? { channelManifestSource } : {}),
+    ...(requestedChannel ? { requestedChannel } : {}),
+    ...(dylintBundle ? { dylintBundle } : {}),
   };
 }
 
