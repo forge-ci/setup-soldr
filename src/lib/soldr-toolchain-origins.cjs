@@ -164,6 +164,7 @@ async function resolveToolchainOrigins(options = {}) {
 const EXPLICIT_FILE_OVERRIDES = {
   "catalogue.v1.json": "SOLDR_TOOLCHAIN_CATALOGUE_URL",
   "catalogue.v2.json": "SOLDR_TOOLCHAIN_CATALOGUE_V2_URL",
+  "toolchain-channels.v1.json": "SOLDR_TOOLCHAIN_CHANNELS_URL",
 };
 
 /** Whether a failed toolchain request may move on to the next origin. */

@@ -4,6 +4,7 @@
 // `ResolveSetupDeps.fetchReleaseTag`.
 
 import type { SystemRustupProbeDeps } from "./toolchain.js";
+import type { LoadedToolchainChannels } from "./toolchain-channels.js";
 import type { ToolchainSpec } from "./types.js";
 import type { DylintNightlyIdentity } from "./dylint-nightly.js";
 import { DEFAULT_SOLDR_VERSION } from "./default-soldr-version.js";
@@ -33,6 +34,8 @@ export interface ResolveSetupDeps {
     requested: string,
     env: Record<string, string | undefined>,
   ) => Promise<DylintNightlyIdentity>;
+  fetch?: typeof fetch;
+  fetchToolchainChannels?: () => Promise<LoadedToolchainChannels>;
 }
 
 /**

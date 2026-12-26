@@ -1,4 +1,5 @@
-import { dylintPinForSoldr } from "./dylint-pins.js";
+import { resolveDylintPins } from "./dylint-pins.js";
+import { SOLDR_TOOLCHAIN_CHANNEL_SHA256_ENV } from "./toolchain-channels.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
 import { detectTarget, forgeNodeCacheRoot } from "./ensure-soldr.js";
 import { patchedDefaultOverride } from "./patched-soldr.js";
@@ -723,6 +724,9 @@ export async function resolveSetup(
       workspace,
       toolchainFile: inputs.toolchainFile || "rust-toolchain.toml",
       toolchainOverride: inputs.toolchain,
+      env,
+      fetch: deps?.fetch,
+      fetchToolchainChannels: deps?.fetchToolchainChannels,
       log,
       warn: (msg) => logger.warning(msg),
     }),
@@ -1288,13 +1292,23 @@ export async function resolveSetup(
   }
   const dylintCacheEnabled = cacheUmbrellaEnabled && dylintFoundationRequested;
   const dylintHostTriple = rustHostTriple(ctx.runnerOs || env["ACTION_OS"] || process.platform, ctx.runnerArch || env["ACTION_ARCH"] || process.arch);
+  const bundleNightlyIdentity =
+    !inputs.dylintToolchain.trim() && toolchain.dylintBundle
+      ? {
+          channel: toolchain.dylintBundle.nightly,
+          rustVersion: toolchain.channel,
+          rustcRelease: toolchain.dylintBundle.rustcRelease,
+          rustcCommitHash: toolchain.dylintBundle.rustcCommitHash,
+        }
+      : null;
   const nightlyIdentity = dylintModeEnabled
-    ? await timeSubPhase("resolve", "dylint-nightly-map", () =>
+    ? bundleNightlyIdentity ??
+      (await timeSubPhase("resolve", "dylint-nightly-map", () =>
         (deps?.resolveDylintNightly ?? resolveDylintNightly)(
           inputs.dylintToolchain.trim() || toolchain.channel,
           env,
         ),
-      )
+      ))
     : null;
   const dylintToolchain =
     nightlyIdentity?.channel || inputs.dylintToolchain.trim() || toolchain.channel;
@@ -1331,11 +1345,15 @@ export async function resolveSetup(
     "success.txt",
   );
   const dylintDriverRev = inputs.dylintDriverRev.trim() || "none";
-  // setup-soldr#812: default to the Dylint release the installed soldr
-  // materializes; a fixed literal broke every soldr that moved its pin.
-  const soldrDylintPin = dylintPinForSoldr(soldrVersionResolved || soldrVersionRequested);
-  const cargoDylintVersion = inputs.cargoDylintVersion.trim() || soldrDylintPin;
-  const dylintLinkVersion = inputs.dylintLinkVersion.trim() || soldrDylintPin;
+  // forge-ci/soldr#5423: resolve Dylint tool pins from `dylint_bundles` in
+  // `toolchain-channels.v1.json`, keeping `SOLDR_DYLINT_PINS` only as offline
+  // fallback (setup-soldr#812).
+  const resolvedDylintPins = resolveDylintPins({
+    soldrVersion: soldrVersionResolved || soldrVersionRequested,
+    bundle: toolchain.dylintBundle,
+  });
+  const cargoDylintVersion = inputs.cargoDylintVersion.trim() || resolvedDylintPins.cargoDylintVersion;
+  const dylintLinkVersion = inputs.dylintLinkVersion.trim() || resolvedDylintPins.dylintLinkVersion;
   const customDylintPaths = splitPathInput(inputs.dylintCachePaths).map((p) =>
     path.isAbsolute(expanduser(p, env)) ? resolveAbsolute(p, env) : path.resolve(workspace, p),
   );
@@ -1639,6 +1657,12 @@ export async function resolveSetup(
     setEnv("SOLDR_DYLINT_SUCCESS_MARKER", dylintSuccessMarker);
   }
   setEnv("SOLDR_TARGET_CACHE_BACKEND", "local");
+  if (toolchain.channelManifestSha256) {
+    setEnv(SOLDR_TOOLCHAIN_CHANNEL_SHA256_ENV, toolchain.channelManifestSha256);
+    if (!(env["RUSTUP_TOOLCHAIN"] ?? "").trim()) {
+      setEnv("RUSTUP_TOOLCHAIN", toolchain.channel);
+    }
+  }
   setEnv("SETUP_SOLDR_TOOLCHAIN_CHANNEL", toolchain.channel);
   setEnv("SETUP_SOLDR_TOOLCHAIN_CACHE_CHANNEL", toolchain.cacheChannel);
   setEnv("SETUP_SOLDR_TOOLCHAIN_PROFILE", toolchain.profile);

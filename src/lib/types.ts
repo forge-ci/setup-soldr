@@ -193,6 +193,15 @@ export interface RawInputs {
  * Toolchain spec resolved from rust-toolchain.toml (or input override).
  * Equivalent of resolve_setup.load_toolchain_spec() in Python.
  */
+export interface DylintBundleInfo {
+  bundleId: string;
+  cargoDylintVersion: string;
+  dylintLinkVersion: string;
+  nightly: string;
+  rustcRelease: string;
+  rustcCommitHash: string;
+}
+
 export interface ToolchainSpec {
   channel: string;
   cacheChannel: string;
@@ -201,6 +210,11 @@ export interface ToolchainSpec {
   targets: string[];
   source: string;
   fileHash: string;
+  /** Resolved `toolchain-channels.v1.json` SHA-256 when floating resolution ran. */
+  channelManifestSha256?: string;
+  channelManifestSource?: "fetched" | "offline-fallback";
+  requestedChannel?: string;
+  dylintBundle?: DylintBundleInfo;
 }
 
 /**
