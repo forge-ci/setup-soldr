@@ -5,8 +5,11 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as toml from "@iarna/toml";
+import { dylintPinForSoldr, type ResolvedDylintPins } from "./dylint-pins.js";
 import { fetchToolchainFile, type ToolchainFileOptions } from "./soldr-toolchain-origins.cjs";
 import type { DylintBundleInfo } from "./types.js";
+
+export type { ResolvedDylintPins };
 
 export const TOOLCHAIN_CHANNELS_FILENAME = "toolchain-channels.v1.json";
 export const SOLDR_TOOLCHAIN_CHANNEL_ENV = "SOLDR_TOOLCHAIN_CHANNEL";
@@ -427,5 +430,48 @@ export function resolveChannelFromManifest(
     requestedChannel: normalized,
     rustChannel: entry.rust.channel,
     ...(dylintBundle ? { dylintBundle } : {}),
+  };
+}
+
+/**
+ * Resolve `cargo-dylint` and `dylint-link` versions from `dylint_bundles` in
+ * `toolchain-channels.v1.json`, falling back to the static `SOLDR_DYLINT_PINS`
+ * table only when no manifest bundle is available (offline fallback).
+ */
+export function resolveDylintPins(opts: {
+  soldrVersion: string;
+  bundle?: DylintBundleInfo;
+  manifest?: ToolchainChannelsManifest;
+  bundleId?: string;
+  channelName?: string;
+  nightly?: string;
+}): ResolvedDylintPins {
+  const resolvedBundle =
+    opts.bundle ??
+    (opts.manifest
+      ? lookupDylintBundle(opts.manifest, {
+          bundleId: opts.bundleId,
+          channelName: opts.channelName,
+          nightly: opts.nightly,
+        })
+      : undefined);
+
+  if (resolvedBundle) {
+    return {
+      cargoDylintVersion: resolvedBundle.cargoDylintVersion,
+      dylintLinkVersion: resolvedBundle.dylintLinkVersion,
+      bundleId: resolvedBundle.bundleId,
+      nightly: resolvedBundle.nightly,
+      rustcRelease: resolvedBundle.rustcRelease,
+      rustcCommitHash: resolvedBundle.rustcCommitHash,
+      source: "dylint-bundles",
+    };
+  }
+
+  const fallback = dylintPinForSoldr(opts.soldrVersion);
+  return {
+    cargoDylintVersion: fallback,
+    dylintLinkVersion: fallback,
+    source: "static-fallback",
   };
 }

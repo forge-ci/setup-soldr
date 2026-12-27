@@ -1,13 +1,9 @@
-// Dylint tool version resolution: prefers `dylint_bundles` from
-// `toolchain-channels.v1.json` (forge-ci/soldr#5423), keeping the static
-// `SOLDR_DYLINT_PINS` table only as an offline fallback when no manifest
-// bundle is available.
-
-import {
-  lookupDylintBundle,
-  type ToolchainChannelsManifest,
-} from "./toolchain-channels.js";
-import type { DylintBundleInfo } from "./types.js";
+// Static offline fallback table for Dylint tool versions (setup-soldr#812).
+//
+// Keep this module free of runtime relative imports: the release-ingest bump
+// script imports `dylintPinForSoldr` directly under bare Node without the test
+// `.js` -> `.ts` loader (setup-soldr#855). Manifest-backed resolution
+// (`resolveDylintPins`) lives in `src/lib/toolchain-channels.ts`.
 
 // Offline fallback: the cargo-dylint / dylint-link release each soldr release
 // materializes in `soldr dylint prepare` (setup-soldr#812).
@@ -52,47 +48,4 @@ export function dylintPinForSoldr(version: string): string {
   const newest = SOLDR_DYLINT_PINS[0]!.dylint;
   if (!parsed) return newest;
   return SOLDR_DYLINT_PINS.find((row) => atLeast(parsed, row.since))?.dylint ?? newest;
-}
-
-/**
- * Resolve `cargo-dylint` and `dylint-link` versions from `dylint_bundles` in
- * `toolchain-channels.v1.json`, falling back to the static `SOLDR_DYLINT_PINS`
- * table only when no manifest bundle is available (offline fallback).
- */
-export function resolveDylintPins(opts: {
-  soldrVersion: string;
-  bundle?: DylintBundleInfo;
-  manifest?: ToolchainChannelsManifest;
-  bundleId?: string;
-  channelName?: string;
-  nightly?: string;
-}): ResolvedDylintPins {
-  const resolvedBundle =
-    opts.bundle ??
-    (opts.manifest
-      ? lookupDylintBundle(opts.manifest, {
-          bundleId: opts.bundleId,
-          channelName: opts.channelName,
-          nightly: opts.nightly,
-        })
-      : undefined);
-
-  if (resolvedBundle) {
-    return {
-      cargoDylintVersion: resolvedBundle.cargoDylintVersion,
-      dylintLinkVersion: resolvedBundle.dylintLinkVersion,
-      bundleId: resolvedBundle.bundleId,
-      nightly: resolvedBundle.nightly,
-      rustcRelease: resolvedBundle.rustcRelease,
-      rustcCommitHash: resolvedBundle.rustcCommitHash,
-      source: "dylint-bundles",
-    };
-  }
-
-  const fallback = dylintPinForSoldr(opts.soldrVersion);
-  return {
-    cargoDylintVersion: fallback,
-    dylintLinkVersion: fallback,
-    source: "static-fallback",
-  };
 }

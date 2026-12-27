@@ -5,7 +5,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import test from "node:test";
 
-import { resolveDylintPins } from "../src/lib/dylint-pins.js";
 import { readRawInputs, resolveSetup } from "../src/lib/resolve-setup.js";
 import { resetToolchainRedirectCache } from "../src/lib/soldr-toolchain-origins.cjs";
 import { loadToolchainSpec } from "../src/lib/toolchain.js";
@@ -13,6 +12,7 @@ import {
   fetchToolchainChannelsManifest,
   OFFLINE_TOOLCHAIN_CHANNELS_SHA256,
   parseCargoToolchainPolicy,
+  resolveDylintPins,
   SOLDR_TOOLCHAIN_CHANNEL_SHA256_ENV,
 } from "../src/lib/toolchain-channels.js";
 import { createLogger } from "../src/lib/log-utils.js";
