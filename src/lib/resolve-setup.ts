@@ -3,6 +3,7 @@ import { SOLDR_TOOLCHAIN_CHANNEL_SHA256_ENV } from "./toolchain-channels.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
 import { detectTarget, forgeNodeCacheRoot } from "./ensure-soldr.js";
 import { patchedDefaultOverride } from "./patched-soldr.js";
+import { isDevReleaseTag } from "./release-readiness.js";
 // Top-level resolve-setup entry point. Owned by Agent 1.
 //
 // Full port of resolve_setup.py::main(). Reads INPUT_* / GITHUB_* env vars,
@@ -171,6 +172,7 @@ function parseOptInBool(inputName: string, value: string, defaultValue = false):
 }
 
 function semverAtLeast(value: string, minimum: string): boolean {
+  if (isDevReleaseTag(value.trim())) return true;
   const parse = (v: string): [number, number, number] | null => {
     const m = v.trim().replace(/^v/, "").match(/^(\d+)\.(\d+)\.(\d+)/);
     if (!m) return null;
@@ -885,7 +887,14 @@ export async function resolveSetup(
   // covers this target and the step asked for the default soldr).
   const requestedOverride =
     parseSoldrOverride(env) ??
-    (soldrRef ? null : patchedDefaultOverride({ versionInput: inputs.version, target: detectTarget().target, env }));
+    (soldrRef
+      ? null
+      : patchedDefaultOverride({
+          versionInput: inputs.version,
+          target: detectTarget().target,
+          env,
+          defaultVersion: deps?.defaultVersion,
+        }));
   const soldrOverride = requestedOverride && !soldrRef ? requestedOverride : undefined;
   if (requestedOverride && !soldrOverride) {
     core.warning(
@@ -1820,6 +1829,9 @@ export async function resolveSetup(
   }
   if (soldrVersionResolved) {
     log(`soldr version=${soldrVersionResolved}`);
+    if (isDevReleaseTag(soldrVersionResolved)) {
+      log(`soldr channel=dev-prerelease (${soldrVersionResolved})`);
+    }
   }
   log(`toolchain channel=${toolchain.channel}`);
   log(`toolchain cache-channel=${toolchain.cacheChannel}`);

@@ -1377,6 +1377,58 @@ test("source-path bypasses release lookup and keys caches on the pinned checkout
   }
 });
 
+test("dev-<40-hex> default isolates cache keys from stable releases and supports modern cache features", async () => {
+  const devTag = `dev-${"c".repeat(40)}`;
+  const { root, workspace, runnerTemp } = makeWorkspace({
+    withLockfile: true,
+    lockfileContents: "# lockfile fixture\n",
+  });
+  const savedViaSoldr = process.env["SOLDR_CARGO_REGISTRY_VIA_SOLDR"];
+  process.env["SOLDR_CARGO_REGISTRY_VIA_SOLDR"] = "1";
+  try {
+    const devCtx = makeContext(root, workspace, runnerTemp);
+    devCtx.env = withInputs(devCtx.env, {
+      INPUT_VERSION: "",
+      INPUT_REPO: "forge-ci/soldr",
+      INPUT_PREBUILD_DEPS: "soldr-cook",
+      INPUT_CARGO_REGISTRY_CACHE: "true",
+    });
+    const devResult = await resolveSetup(devCtx, readRawInputs(devCtx.env), {
+      defaultVersion: devTag,
+      fetchReleaseTag: async () => {
+        throw new Error("dev default must not query /releases/latest");
+      },
+      systemRustupOverride: async () => false,
+    });
+
+    const stableCtx = makeContext(root, workspace, runnerTemp);
+    stableCtx.env = withInputs(stableCtx.env, {
+      INPUT_VERSION: "0.9.69",
+      INPUT_REPO: "forge-ci/soldr",
+      INPUT_PREBUILD_DEPS: "soldr-cook",
+      INPUT_CARGO_REGISTRY_CACHE: "true",
+    });
+    const stableResult = await resolveSetup(stableCtx, readRawInputs(stableCtx.env), {
+      fetchReleaseTag: async () => {
+        throw new Error("explicit stable version must not query /releases/latest");
+      },
+      systemRustupOverride: async () => false,
+    });
+
+    assert.equal(devResult.soldrVersionResolved, devTag);
+    assert.equal(devResult.soldrOverride, undefined);
+    assert.notEqual(devResult.setupCache.key, stableResult.setupCache.key);
+    assert.notEqual(devResult.buildCache.key, stableResult.buildCache.key);
+    assert.equal(devResult.buildCache.restoreKeyParent, stableResult.buildCache.restoreKeyParent);
+    assert.equal(devResult.cargoRegistryCache.archive.format, "soldr-v2");
+    assert.equal(supportsLayeredCookCache(devResult.soldrVersionResolved), true);
+  } finally {
+    if (savedViaSoldr === undefined) delete process.env["SOLDR_CARGO_REGISTRY_VIA_SOLDR"];
+    else process.env["SOLDR_CARGO_REGISTRY_VIA_SOLDR"] = savedViaSoldr;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // --- lockfile-only restore key ---
 
 test("lockfile prefix emitted for once mode", async () => {

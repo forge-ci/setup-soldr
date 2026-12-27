@@ -28,6 +28,7 @@ import { forgeNodeCache } from "./forge-node-cache.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
 import { allowCacheSave, gatedSaveCache } from "./save-policy.js";
 import { installedSoldrReleaseIsUsable } from "./ensure-soldr.js";
+import { isDevReleaseTag } from "./release-readiness.js";
 import { restoreCache } from "./symlinked-workspace.js";
 import { QuietSkip } from "./cold-path.js";
 
@@ -108,12 +109,13 @@ export async function verifyMiniCacheBinary(
  */
 export function buildMiniCacheKey(parts: MiniCacheKeyParts): string {
   const v = parts.soldrVersion.trim().replace(/^v/, "") || "unresolved";
+  const versionSegment = isDevReleaseTag(v) ? v.toLowerCase() : `v${v}`;
   return [
     MINI_KEY_PREFIX,
     parts.runnerOs,
     parts.runnerArch,
     parts.libc,
-    `v${v}`,
+    versionSegment,
     ...(parts.sha256?.trim() ? [`sha${parts.sha256.trim().toLowerCase()}`] : []),
   ].join("-");
 }

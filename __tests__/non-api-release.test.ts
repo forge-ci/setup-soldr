@@ -205,6 +205,31 @@ test("omitted/default version is vendor-locked with zero network lookups", async
   }
 });
 
+test("dev-<40-hex> vendor-locked default resolves cleanly with zero network lookups and canonical lowercase", async () => {
+  const m = mockFetch(() => { throw new Error("unexpected network call"); });
+  const upperTag = `dev-${"A".repeat(40)}`;
+  const canonicalTag = `dev-${"a".repeat(40)}`;
+  try {
+    for (const requested of ["", "  ", "default", "DEFAULT"]) {
+      assert.equal(
+        await resolveSoldrReleaseVersion("forge-ci/soldr", requested, "", {}, { defaultVersion: upperTag }),
+        canonicalTag,
+      );
+    }
+    assert.equal(
+      await resolveSoldrReleaseVersion("forge-ci/soldr", upperTag, "", {}),
+      canonicalTag,
+    );
+    await assert.rejects(
+      resolveSoldrReleaseVersion("forge-ci/soldr", "DEV-deadbeef", "", {}),
+      /40-hex commit/,
+    );
+    assert.equal(m.calls.length, 0);
+  } finally {
+    m.restore();
+  }
+});
+
 test("explicit latest resolves through the web redirect", async () => {
   const m = mockFetch(() =>
     new Response(null, { status: 302, headers: { location: "https://github.com/zackees/soldr/releases/tag/v9.9.9" } }),

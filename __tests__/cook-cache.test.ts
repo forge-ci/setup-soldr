@@ -608,6 +608,9 @@ test("supportsLayeredCookCache gates soldr versions", () => {
   assert.equal(supportsLayeredCookCache("0.7.38"), true);
   assert.equal(supportsLayeredCookCache("v0.7.38"), true);
   assert.equal(supportsLayeredCookCache("0.7.39-rc1"), true);
+  assert.equal(supportsLayeredCookCache(`dev-${"a".repeat(40)}`), true);
+  assert.equal(supportsLayeredCookCache(`dev-${"A".repeat(40)}`), true);
+  assert.equal(supportsLayeredCookCache("dev-deadbeef"), false);
   assert.equal(supportsLayeredCookCache("source-ref"), false);
 });
 

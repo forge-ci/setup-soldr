@@ -3,7 +3,10 @@
 //   action.yml                        (inputs.version.default)
 //   README.md                         ("The default Soldr version is `X`.")
 //   tests/test_action_target_cache_wiring.py (EXPECTED_SOLDR_DEFAULT_VERSION)
-// Usage: node scripts/bump-default-soldr.mjs 0.9.26
+// Usage:
+//   node scripts/bump-default-soldr.mjs 0.9.26
+//   node scripts/bump-default-soldr.mjs --channel dev dev-<40-hex>
+//   node scripts/bump-default-soldr.mjs --allow-dev dev-<40-hex>
 // Prints "unchanged" or "bumped <old> -> <new>". Rebuild dist/ afterwards.
 //
 // The bump is refused, before anything is written, unless the Dylint release the
@@ -15,9 +18,16 @@ import { pathToFileURL } from "node:url";
 import { dylintPinForSoldr } from "../src/lib/dylint-pins.ts";
 
 const KNOWN_TOOLS = "crates/soldr-fetch/src/fetch/known_tools.rs";
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const DEV_TAG_RE = /^dev-[0-9a-fA-F]{40}$/;
+
+function isDevTag(value) {
+  return DEV_TAG_RE.test(value);
+}
 
 async function fetchFromRelease(version) {
-  const url = `https://raw.githubusercontent.com/forge-ci/soldr/v${version}/${KNOWN_TOOLS}`;
+  const ref = isDevTag(version) ? version.slice(4).toLowerCase() : `v${version}`;
+  const url = `https://raw.githubusercontent.com/forge-ci/soldr/${ref}/${KNOWN_TOOLS}`;
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
   return response.text();
@@ -34,20 +44,24 @@ function pinnedVersion(source, tool) {
 }
 
 async function assertDylintPin(version, fetchKnownTools) {
+  const dev = isDevTag(version);
+  const label = dev ? version : `v${version}`;
   let shipped;
   try {
     const source = await fetchKnownTools(version);
     shipped = ["cargo-dylint", "dylint-link"].map((tool) => pinnedVersion(source, tool));
   } catch (error) {
-    throw new Error(`cannot verify the Dylint pin of soldr v${version}: ${error.message}`, { cause: error });
+    throw new Error(`cannot verify the Dylint pin of soldr ${label}: ${error.message}`, { cause: error });
   }
   const expected = dylintPinForSoldr(version);
   const stale = shipped.find((pin) => pin !== expected);
   if (stale) {
+    const guidance = dev
+      ? `update src/lib/dylint-pins.ts for ${version} before promoting @dev`
+      : `add a { since: [${version.split(".").join(", ")}], dylint: "${stale}" } row to src/lib/dylint-pins.ts`;
     throw new Error(
-      `soldr v${version} ships Dylint ${stale}; add a { since: [${version.split(".").join(", ")}], ` +
-        `dylint: "${stale}" } row to src/lib/dylint-pins.ts (cargo-dylint ${shipped[0]}, ` +
-        `dylint-link ${shipped[1]}, table ${expected})`,
+      `soldr ${label} ships Dylint ${stale}; ${guidance} ` +
+        `(cargo-dylint ${shipped[0]}, dylint-link ${shipped[1]}, table ${expected})`,
     );
   }
 }
@@ -59,9 +73,59 @@ const newer = (a, b) => {
   return false;
 };
 
-export async function bumpDefaultSoldr(requested, { root = ".", fetchKnownTools = fetchFromRelease } = {}) {
-  const next = (requested ?? "").trim().replace(/^v/, "");
-  if (!/^\d+\.\d+\.\d+$/.test(next)) throw new Error(`expected X.Y.Z, got ${requested ?? "(nothing)"}`);
+export function parseBumpArgs(argv) {
+  let channel = "stable";
+  let allowDev = false;
+  let requested;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--allow-dev") {
+      allowDev = true;
+    } else if (arg === "--channel") {
+      channel = argv[++i] ?? "";
+    } else if (arg.startsWith("--channel=")) {
+      channel = arg.slice("--channel=".length);
+    } else if (arg.startsWith("-")) {
+      throw new Error(`unknown option ${arg}`);
+    } else if (requested === undefined) {
+      requested = arg;
+    } else {
+      throw new Error(`unexpected extra argument ${arg}`);
+    }
+  }
+  if (channel !== "stable" && channel !== "dev") {
+    throw new Error(`invalid --channel ${JSON.stringify(channel)}; expected stable or dev`);
+  }
+  return { requested, channel, allowDev };
+}
+
+function normalizeRequestedVersion(requested, channel, allowDev) {
+  const raw = (requested ?? "").trim();
+  if (channel === "dev") {
+    if (!isDevTag(raw)) {
+      throw new Error(`--channel dev requires a dev-<40-hex> prerelease tag, got ${requested ?? "(nothing)"}`);
+    }
+    return `dev-${raw.slice(4).toLowerCase()}`;
+  }
+  if (allowDev && isDevTag(raw)) {
+    return `dev-${raw.slice(4).toLowerCase()}`;
+  }
+  const semver = raw.replace(/^v/, "");
+  if (!SEMVER_RE.test(semver)) {
+    const hint = isDevTag(raw) ? " (pass --channel dev or --allow-dev for dev-<40-hex> prereleases)" : "";
+    throw new Error(`expected X.Y.Z, got ${requested ?? "(nothing)"}${hint}`);
+  }
+  return semver;
+}
+
+export async function bumpDefaultSoldr(
+  requested,
+  { root = ".", channel = "stable", allowDev = false, fetchKnownTools = fetchFromRelease } = {},
+) {
+  if (channel !== "stable" && channel !== "dev") {
+    throw new Error(`invalid channel ${JSON.stringify(channel)}; expected stable or dev`);
+  }
+  const next = normalizeRequestedVersion(requested, channel, allowDev);
 
   const srcPath = join(root, "src/lib/default-soldr-version.ts");
   const src = readFileSync(srcPath, "utf8");
@@ -69,7 +133,12 @@ export async function bumpDefaultSoldr(requested, { root = ".", fetchKnownTools 
   const current = src.match(constRe)?.[1];
   if (!current) throw new Error(`DEFAULT_SOLDR_VERSION not found in ${srcPath}`);
   if (current === next) return "unchanged";
-  if (!newer(next, current) && process.env.ALLOW_DOWNGRADE !== "1") {
+  if (
+    !isDevTag(next) &&
+    !isDevTag(current) &&
+    !newer(next, current) &&
+    process.env.ALLOW_DOWNGRADE !== "1"
+  ) {
     throw new Error(`refusing to move default ${current} -> ${next} (older); set ALLOW_DOWNGRADE=1`);
   }
   await assertDylintPin(next, fetchKnownTools);
@@ -96,5 +165,6 @@ export async function bumpDefaultSoldr(requested, { root = ".", fetchKnownTools 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(await bumpDefaultSoldr(process.argv[2]));
+  const { requested, channel, allowDev } = parseBumpArgs(process.argv.slice(2));
+  console.log(await bumpDefaultSoldr(requested, { channel, allowDev }));
 }

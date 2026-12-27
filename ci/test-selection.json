@@ -191,7 +191,8 @@
         "src/lib/blessed-cross-prepare.ts",
         "src/lib/cold-path.ts",
         "src/lib/cold-path-rows.ts",
-        "src/lib/cold-marker.ts"
+        "src/lib/cold-marker.ts",
+        "src/lib/release-readiness.ts"
       ],
       "suites": [
         "cache",
@@ -243,7 +244,6 @@
         "src/lib/github-api.ts",
         "src/lib/pinned-soldr-release.cjs",
         "src/lib/pinned-soldr-release.d.cts",
-        "src/lib/release-readiness.ts",
         "src/lib/soldr-*.ts",
         "src/lib/soldr-*.cjs",
         "src/lib/soldr-*.d.cts",
@@ -301,9 +301,11 @@
         "scripts/cross-prepare-archive.mjs",
         "scripts/cross-prepare-archive.d.mts",
         ".github/workflows/update-v0-tag.yml",
+        ".github/workflows/update-dev-tag.yml",
         ".github/workflows/cook-downstream-rematerialization.yml",
         "scripts/delete-run-scoped-caches.mjs",
-        "scripts/check-default-release-readiness.mjs"
+        "scripts/check-default-release-readiness.mjs",
+        "scripts/check-default-release-readiness.d.mts"
       ],
       "suites": [
         "contract"

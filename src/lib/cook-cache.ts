@@ -33,6 +33,7 @@ import { formatLogLine } from "./log-utils.js";
 import { isReservationConflict, saveReservedCache } from "./two-phase-actions-cache.js";
 import { deleteSupersededFamilyEntries } from "./cache-supersede.js";
 import { allowCacheSave } from "./save-policy.js";
+import { isDevReleaseTag } from "./release-readiness.js";
 import { restoreCache } from "./symlinked-workspace.js";
 
 export interface CookCacheKeyParts {
@@ -414,7 +415,9 @@ function parseVersion(value: string): { major: number; minor: number; patch: num
 }
 
 export function supportsLayeredCookCache(soldrVersion: string): boolean {
-  const parsed = parseVersion(soldrVersion);
+  const cleaned = soldrVersion.trim();
+  if (isDevReleaseTag(cleaned)) return true;
+  const parsed = parseVersion(cleaned);
   if (!parsed) return false;
   const min = parseVersion(LAYERED_COOK_MIN_SOLDR_VERSION)!;
   if (parsed.major !== min.major) return parsed.major > min.major;

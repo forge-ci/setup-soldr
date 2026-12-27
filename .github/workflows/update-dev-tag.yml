@@ -1,0 +1,210 @@
+name: Update dev tag
+
+# Manual promotion only (forge-ci/soldr#5594). Builds an isolated `@dev`
+# snapshot whose default soldr points to an exact `dev-<40-hex>` prerelease on
+# forge-ci/soldr, verifies release readiness + SHA-256 sidecars, rebuilds dist/,
+# smoke-installs via `uses: ./` (verifying `soldr --version`, `build_commit`,
+# embedded zccache adoption, and a real smoke build + lint), and
+# compare-and-swaps `refs/heads/dev` + `refs/tags/dev`.
+#
+# NEVER modifies `refs/heads/main` or `refs/tags/v0`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      soldr_dev_version:
+        description: Exact forge-ci/soldr dev prerelease tag to pin on @dev (dev-<40-hex>).
+        required: true
+        type: string
+      base_ref:
+        description: setup-soldr ref to base the isolated @dev snapshot on (default main).
+        required: false
+        default: main
+        type: string
+      dry_run:
+        description: Verify readiness, build dist/, and run the full smoke test without moving refs/tags/dev.
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-dev-tag
+  cancel-in-progress: false
+
+jobs:
+  pool-status:
+    name: Check Dell dispatcher availability
+    # The probe must run even when the Dell pool is unavailable.
+    runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
+    steps:
+      - name: Check Signal
+        id: signal
+        if: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+        env:
+          FLEET_ORG: ${{ github.repository_owner }}
+          FLEET_LABELS: ${{ vars.FORGE_POOL_LABELS }}
+        # Reuse soldr#4421. An unknown status keeps jobs queued on the pool.
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --max-time 10 -o "$RUNNER_TEMP/fleet_route.py" \
+            https://raw.githubusercontent.com/forge-ci/soldr/ba0886d12539ce9f98cd41cbe4c9ed86366a187c/.github/scripts/fleet_route.py \
+            && python3 "$RUNNER_TEMP/fleet_route.py" \
+            || echo '::warning::Dell dispatcher status unknown; queueing on forge-pool'
+
+  promote-dev:
+    name: Build, smoke-test, and promote @dev
+    needs: pool-status
+    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout base ref
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Validate dev prerelease tag
+        id: validate
+        env:
+          SOLDR_DEV_VERSION: ${{ inputs.soldr_dev_version }}
+        run: |
+          set -euo pipefail
+          normalized="$(printf '%s' "$SOLDR_DEV_VERSION" | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$normalized" =~ ^dev-[0-9a-f]{40}$ ]]; then
+            echo "::error::soldr_dev_version must match dev-<40-hex>, got '$SOLDR_DEV_VERSION'"
+            exit 1
+          fi
+          echo "tag=$normalized" >> "$GITHUB_OUTPUT"
+          echo "commit=${normalized#dev-}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify dev prerelease assets and SHA-256 sidecars
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOLDR_DEV_VERSION: ${{ steps.validate.outputs.tag }}
+        run: node scripts/check-default-release-readiness.mjs --channel dev --repo forge-ci/soldr --version "$SOLDR_DEV_VERSION"
+
+      - name: Bump default soldr for @dev and rebuild dist/
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOLDR_DEV_VERSION: ${{ steps.validate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/bump-default-soldr.mjs --channel dev "$SOLDR_DEV_VERSION"
+          npm ci
+          npm run typecheck
+          npm run build
+          node scripts/check-default-release-readiness.mjs --channel dev --repo forge-ci/soldr
+
+      - name: Setup uv for soldr lint smoke
+        uses: astral-sh/setup-uv@v7
+
+      - name: Smoke-install patched dev prerelease from this checkout
+        id: smoke_setup
+        uses: ./
+        with:
+          repo: forge-ci/soldr
+          cache: false
+          prebuild-deps: none
+
+      - name: Verify soldr version, build_commit, embedded zccache, and smoke build/lint
+        env:
+          EXPECTED_COMMIT: ${{ steps.validate.outputs.commit }}
+          EXPECTED_ACTION_VERSION: ${{ steps.smoke_setup.outputs.soldr-version }}
+          SOLDR_PORCELAIN: "1"
+          UV_CACHE_DIR: ${{ runner.temp }}/dev-smoke-uv
+          UV_DEFAULT_INDEX: https://pypi.org/simple
+        run: |
+          set -euo pipefail
+          soldr --version
+          version_json="$(soldr version --json)"
+          echo "$version_json"
+          node -e '
+            const payload = JSON.parse(process.argv[1]);
+            const expectedCommit = process.argv[2];
+            const expectedActionVersion = process.argv[3];
+            if (payload.build_commit !== expectedCommit) {
+              throw new Error(`build_commit mismatch: got ${payload.build_commit}, expected ${expectedCommit}`);
+            }
+            if (payload.soldr_version !== expectedActionVersion) {
+              throw new Error(`soldr_version mismatch: binary=${payload.soldr_version}, action=${expectedActionVersion}`);
+            }
+          ' "$version_json" "$EXPECTED_COMMIT" "$EXPECTED_ACTION_VERSION"
+
+          soldr-daemon --help | grep -q "Long-lived companion to soldr"
+
+          doctor_json="$(soldr doctor --json)"
+          echo "$doctor_json"
+          node -e '
+            const doctor = JSON.parse(process.argv[1]);
+            if (doctor?.zccache?.backend !== "embedded") {
+              throw new Error(`expected embedded zccache backend, got ${JSON.stringify(doctor?.zccache)}`);
+            }
+          ' "$doctor_json"
+
+          soldr cargo check --manifest-path tests/fixtures/target-smoke/Cargo.toml --locked
+          soldr status --json
+          soldr lint --check
+
+      - name: Commit isolated @dev snapshot and compare-and-swap refs/tags/dev
+        env:
+          SOLDR_DEV_VERSION: ${{ steps.validate.outputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          old_dev_tag="$(git ls-remote origin refs/tags/dev | cut -f1)"
+          old_dev_branch="$(git ls-remote origin refs/heads/dev | cut -f1)"
+          main_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          v0_sha="$(git ls-remote origin refs/tags/v0 | cut -f1)"
+          test -n "${main_sha}"
+          test -n "${v0_sha}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C dev
+          git add -A src/lib/default-soldr-version.ts action.yml README.md tests/test_action_target_cache_wiring.py dist
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(dev): point @dev channel at soldr ${SOLDR_DEV_VERSION}"
+          fi
+          new_sha="$(git rev-parse HEAD)"
+
+          echo "Decision: dev ${old_dev_tag:-<unset>} -> ${new_sha} (soldr=${SOLDR_DEV_VERSION}); main=${main_sha} (untouched); v0=${v0_sha} (untouched); dry_run=${DRY_RUN}"
+          if [[ "${DRY_RUN}" == "true" ]]; then exit 0; fi
+
+          if [[ -n "${old_dev_branch}" ]]; then
+            git push --force-with-lease="refs/heads/dev:${old_dev_branch}" origin "${new_sha}:refs/heads/dev"
+          else
+            git push origin "${new_sha}:refs/heads/dev"
+          fi
+
+          if [[ -n "${old_dev_tag}" ]]; then
+            git push --force-with-lease="refs/tags/dev:${old_dev_tag}" origin "${new_sha}:refs/tags/dev"
+          else
+            git push origin "${new_sha}:refs/tags/dev"
+          fi
+
+          # Bounded replica-read retry (#815) and explicit verification that
+          # main and v0 were never modified.
+          for delay in 1 2 4 8 0; do
+            new_ref="$(git ls-remote origin refs/tags/dev | cut -f1)" || new_ref=""
+            if [[ "${new_ref}" == "${new_sha}" ]]; then
+              test "$(git ls-remote origin refs/heads/main | cut -f1)" = "${main_sha}"
+              test "$(git ls-remote origin refs/tags/v0 | cut -f1)" = "${v0_sha}"
+              exit 0
+            fi
+            sleep "${delay}"
+          done
+          echo "::error::dev reads ${new_ref:-<unreadable>} after the push, expected ${new_sha}"
+          exit 1

@@ -211,3 +211,29 @@ test("#796: a local-file override stays off the mini-cache (it is already on the
   assert.equal(eligibility.eligible, false);
   assert.match(eligibility.reason, /local file/);
 });
+
+test("forge-ci/soldr#5594: dev-<40-hex> prereleases use isolated mini-cache keys without double v-prefix", () => {
+  const shaA = "a".repeat(40);
+  const shaB = "b".repeat(40);
+  const devA = buildMiniCacheKey({
+    runnerOs: "linux",
+    runnerArch: "x64",
+    libc: "glibc",
+    soldrVersion: `dev-${shaA.toUpperCase()}`,
+  });
+  const devB = buildMiniCacheKey({
+    runnerOs: "linux",
+    runnerArch: "x64",
+    libc: "glibc",
+    soldrVersion: `dev-${shaB}`,
+  });
+  const stable = buildMiniCacheKey({
+    runnerOs: "linux",
+    runnerArch: "x64",
+    libc: "glibc",
+    soldrVersion: "0.9.69",
+  });
+  assert.equal(devA, `soldr-mini-v2-linux-x64-glibc-dev-${shaA}`);
+  assert.notEqual(devA, stable);
+  assert.notEqual(devA, devB);
+});

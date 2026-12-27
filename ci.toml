@@ -110,6 +110,7 @@ setup-soldr       = { only-in = "" }
 "comparison-child-branch.yml"           = ["workflow_dispatch"]
 "comparison-cluster.yml"                = ["workflow_dispatch"]
 "update-v0-tag.yml"                     = ["workflow_dispatch"]
+"update-dev-tag.yml"                    = ["workflow_dispatch"]
 "rust-ci.yml"                           = ["workflow_call", "workflow_dispatch"]
 "release-lane.yml"                      = ["workflow_call"]
 "target-lifecycle.yml"                  = ["workflow_call"]
