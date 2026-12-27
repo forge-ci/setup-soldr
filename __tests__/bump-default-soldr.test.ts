@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { DEFAULT_SOLDR_VERSION } from "../src/lib/default-soldr-version.js";
 
 // setup-soldr#814: the ingest bump reads the release's own pins and refuses a
 // stale dylint-pins.ts before writing anything.
@@ -160,4 +163,15 @@ test("parseBumpArgs parses channel and allow-dev flags and rejects unknown optio
     allowDev: true,
   });
   assert.throws(() => parseBumpArgs(["--channel", "nightly", devTag]), /invalid --channel/);
+});
+
+test("scripts/bump-default-soldr.mjs executes directly under bare node without register-loader (setup-soldr#855)", () => {
+  const env = { ...process.env };
+  delete env["NODE_OPTIONS"];
+  const stdout = execFileSync(
+    process.execPath,
+    ["scripts/bump-default-soldr.mjs", DEFAULT_SOLDR_VERSION],
+    { encoding: "utf8", env },
+  );
+  assert.equal(stdout.trim(), "unchanged");
 });
