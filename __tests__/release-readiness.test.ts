@@ -204,3 +204,205 @@ test("v0 promotion fails immediately when the push fails", posixOnly, () => {
   assert.equal(outcome.reads, 0);
   assert.equal(outcome.sleeps.length, 0);
 });
+
+function makeDevPrereleaseFixture(tag: string) {
+  const digests: Record<string, string> = {
+    "x86_64-unknown-linux-gnu": "1".repeat(64),
+    "aarch64-unknown-linux-gnu": "2".repeat(64),
+  };
+  const assets = Object.entries(digests).flatMap(([target, sha256]) => {
+    const name = `soldr-${target}.tar.zst`;
+    const base = `https://github.com/forge-ci/soldr/releases/download/${tag}`;
+    return [
+      {
+        name,
+        browser_download_url: `${base}/${name}`,
+        digest: `sha256:${sha256}`,
+      },
+      {
+        name: `${name}.sha256`,
+        browser_download_url: `${base}/${name}.sha256`,
+      },
+    ];
+  });
+  const payload = {
+    tag_name: tag,
+    prerelease: true,
+    draft: false,
+    assets,
+  };
+  const sidecars = Object.fromEntries(
+    Object.entries(digests).map(([target, sha256]) => {
+      const name = `soldr-${target}.tar.zst`;
+      return [
+        `https://github.com/forge-ci/soldr/releases/download/${tag}/${name}.sha256`,
+        `${sha256}  ${name}\n`,
+      ];
+    }),
+  );
+  return { payload, sidecars, digests };
+}
+
+test("check-default-release-readiness rejects dev-<40-hex> on stable mode and accepts it on dev mode", async () => {
+  const { checkDefaultReleaseReadiness, parseReadinessArgs } = await import(
+    "../scripts/check-default-release-readiness.mjs"
+  );
+  const tag = `dev-${"a".repeat(40)}`;
+  const { payload, sidecars } = makeDevPrereleaseFixture(tag);
+  const requestedUrls: string[] = [];
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    if (url.endsWith(`/releases/tags/${tag}`)) {
+      return new Response(JSON.stringify(payload), { status: 200 });
+    }
+    if (url in sidecars) {
+      return new Response(sidecars[url], { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  // Default stable mode MUST reject dev-<40-hex> without hitting GitHub.
+  await assert.rejects(
+    checkDefaultReleaseReadiness({
+      requestedVersion: tag,
+      repo: "forge-ci/soldr",
+      fetchImpl: fakeFetch,
+      log: () => undefined,
+    }),
+    /--channel dev|--allow-dev/,
+  );
+  assert.equal(requestedUrls.length, 0);
+
+  // --channel dev and --allow-dev both validate the exact dev prerelease + sidecars.
+  for (const mode of [{ channel: "dev" as const }, { allowDev: true }]) {
+    const logs: string[] = [];
+    const summary = await checkDefaultReleaseReadiness({
+      requestedVersion: tag,
+      repo: "forge-ci/soldr",
+      fetchImpl: fakeFetch,
+      log: (line: string) => logs.push(line),
+      ...mode,
+    });
+    assert.match(summary, new RegExp(`Dev release readiness passed for ${tag}`));
+    assert.equal(logs.at(-1), summary);
+  }
+  assert.ok(requestedUrls.includes(`https://api.github.com/repos/forge-ci/soldr/releases/tags/${tag}`));
+
+  // CLI argument parser handles both flags cleanly.
+  assert.deepEqual(parseReadinessArgs(["--channel", "dev", "--version", tag, "--repo", "forge-ci/soldr"]), {
+    channel: "dev",
+    allowDev: false,
+    version: tag,
+    repo: "forge-ci/soldr",
+    actionPath: "action.yml",
+  });
+  assert.deepEqual(parseReadinessArgs(["--allow-dev", `--version=${tag}`]), {
+    channel: "stable",
+    allowDev: true,
+    version: tag,
+    repo: "zackees/soldr",
+    actionPath: "action.yml",
+  });
+  assert.throws(() => parseReadinessArgs(["--channel", "canary"]), /invalid --channel/);
+});
+
+test("check-default-release-readiness rejects incomplete, draft, non-prerelease, or mismatched dev releases", async () => {
+  const { checkDefaultReleaseReadiness } = await import(
+    "../scripts/check-default-release-readiness.mjs"
+  );
+  const tag = `dev-${"b".repeat(40)}`;
+
+  // Stable version on --channel dev is rejected.
+  await assert.rejects(
+    checkDefaultReleaseReadiness({
+      requestedVersion: "0.9.69",
+      channel: "dev",
+      fetchImpl: async () => {
+        throw new Error("should not fetch");
+      },
+      log: () => undefined,
+    }),
+    /dev-<40-hex>/,
+  );
+
+  const checkWith = async (
+    mutatePayload: (p: ReturnType<typeof makeDevPrereleaseFixture>["payload"]) => void,
+    mutateSidecars?: (s: Record<string, string>) => void,
+  ) => {
+    const fixture = makeDevPrereleaseFixture(tag);
+    mutatePayload(fixture.payload);
+    mutateSidecars?.(fixture.sidecars);
+    await checkDefaultReleaseReadiness({
+      requestedVersion: tag,
+      channel: "dev",
+      repo: "forge-ci/soldr",
+      log: () => undefined,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith(`/releases/tags/${tag}`)) {
+          return new Response(JSON.stringify(fixture.payload), { status: 200 });
+        }
+        if (url in fixture.sidecars) {
+          return new Response(fixture.sidecars[url], { status: 200 });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+  };
+
+  await assert.rejects(checkWith((p) => { p.prerelease = false; }), /prerelease/);
+  await assert.rejects(checkWith((p) => { p.draft = true; }), /draft/);
+  await assert.rejects(
+    checkWith((p) => {
+      p.assets = p.assets.filter((a) => !a.name.endsWith(".sha256"));
+    }),
+    /\.sha256/,
+  );
+  await assert.rejects(
+    checkWith(
+      () => undefined,
+      (s) => {
+        const firstKey = Object.keys(s)[0]!;
+        s[firstKey] = `${"9".repeat(64)}  soldr-x86_64-unknown-linux-gnu.tar.zst\n`;
+      },
+    ),
+    /digest mismatch/,
+  );
+});
+
+test("update-dev-tag workflow is manual, dry-run by default, smokes via local action, and never touches main or v0", () => {
+  const workflow = readFileSync(".github/workflows/update-dev-tag.yml", "utf8");
+  assert.ok(!workflow.includes("workflow_run:"));
+  assert.ok(workflow.includes("workflow_dispatch:"));
+  assert.ok(workflow.includes("soldr_dev_version:"));
+  assert.ok(workflow.includes("default: true"));
+  assert.ok(workflow.includes("scripts/check-default-release-readiness.mjs --channel dev"));
+  assert.ok(workflow.includes("scripts/bump-default-soldr.mjs --channel dev"));
+  assert.ok(workflow.includes("uses: ./"));
+  assert.ok(workflow.includes("refs/tags/dev"));
+  assert.ok(!workflow.includes("refs/tags/v0:"));
+  assert.ok(!workflow.includes(":refs/tags/v0"));
+  assert.ok(!workflow.includes(":refs/heads/main"));
+});
+
+test("check-default-release-readiness CLI runs under bare node without custom loaders", () => {
+  const devTag = `dev-${"a".repeat(40)}`;
+  const env = { ...process.env, NODE_OPTIONS: "" };
+
+  const rejectedOnStable = spawnSync(
+    process.execPath,
+    ["scripts/check-default-release-readiness.mjs", "--version", devTag],
+    { env, encoding: "utf8" },
+  );
+  assert.notEqual(rejectedOnStable.status, 0);
+  assert.match(rejectedOnStable.stderr, /--channel dev|--allow-dev/);
+
+  const rejectedSemverOnDev = spawnSync(
+    process.execPath,
+    ["scripts/check-default-release-readiness.mjs", "--channel", "dev", "--version", "0.9.69"],
+    { env, encoding: "utf8" },
+  );
+  assert.notEqual(rejectedSemverOnDev.status, 0);
+  assert.match(rejectedSemverOnDev.stderr, /dev-<40-hex>/);
+});

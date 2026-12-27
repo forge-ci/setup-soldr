@@ -28,7 +28,11 @@ const BUMP_FILES: Record<string, string> = {
   "tests/test_action_target_cache_wiring.py": 'EXPECTED_SOLDR_DEFAULT_VERSION = "0.9.69"\n',
 };
 
-async function bumpIn(fetchKnownTools: (version: string) => Promise<string>) {
+async function bumpIn(
+  fetchKnownTools: (version: string) => Promise<string>,
+  requested = "0.9.70",
+  options: { channel?: "stable" | "dev"; allowDev?: boolean } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), "bump-soldr-"));
   mkdirSync(join(root, "src/lib"), { recursive: true });
   mkdirSync(join(root, "tests"));
@@ -37,15 +41,18 @@ async function bumpIn(fetchKnownTools: (version: string) => Promise<string>) {
   let error = "";
   try {
     const { bumpDefaultSoldr } = await import("../scripts/bump-default-soldr.mjs");
-    result = await bumpDefaultSoldr("0.9.70", { root, fetchKnownTools });
+    result = await bumpDefaultSoldr(requested, { root, fetchKnownTools, ...options });
   } catch (err) {
     error = (err as Error).message;
   }
+  const files = Object.fromEntries(
+    Object.keys(BUMP_FILES).map((file) => [file, readFileSync(join(root, file), "utf8")]),
+  );
   const untouched = Object.entries(BUMP_FILES).every(
-    ([file, text]) => readFileSync(join(root, file), "utf8") === text,
+    ([file, text]) => files[file] === text,
   );
   rmSync(root, { recursive: true, force: true });
-  return { result, error, untouched };
+  return { result, error, untouched, files };
 }
 
 test("bump accepts a soldr release whose Dylint pin matches the table", async () => {
@@ -80,4 +87,77 @@ test("bump fails closed when known_tools.rs cannot be read or parsed", async () 
     assert.match(outcome.error, /cannot verify the Dylint pin.*cargo-dylint/);
     assert.equal(outcome.untouched, true);
   }
+});
+
+test("bump rejects dev-<40-hex> on the default stable channel and leaves files untouched", async () => {
+  const devTag = `dev-${"a".repeat(40)}`;
+  const outcome = await bumpIn(async () => knownTools("6.6.0"), devTag);
+  assert.match(outcome.error, /expected X\.Y\.Z/);
+  assert.match(outcome.error, /--channel dev|--allow-dev/);
+  assert.equal(outcome.untouched, true);
+});
+
+test("bump accepts dev-<40-hex> with channel=dev or allowDev=true and normalizes hex", async () => {
+  const sha = "a1b2c3d4e5".repeat(4);
+  const upperTag = `dev-${sha.toUpperCase()}`;
+  const canonicalTag = `dev-${sha}`;
+  for (const options of [{ channel: "dev" as const }, { allowDev: true }]) {
+    const asked: string[] = [];
+    const outcome = await bumpIn(
+      async (version) => {
+        asked.push(version);
+        return knownTools("6.6.0");
+      },
+      upperTag,
+      options,
+    );
+    assert.equal(outcome.error, "");
+    assert.equal(outcome.result, `bumped 0.9.69 -> ${canonicalTag}`);
+    assert.deepEqual(asked, [canonicalTag]);
+    assert.equal(
+      outcome.files["src/lib/default-soldr-version.ts"],
+      `export const DEFAULT_SOLDR_VERSION = "${canonicalTag}";\n`,
+    );
+    assert.match(outcome.files["action.yml"] ?? "", new RegExp(`default: "${canonicalTag}"`));
+    assert.equal(outcome.files["README.md"], `The default Soldr version is \`${canonicalTag}\`.\n`);
+    assert.equal(
+      outcome.files["tests/test_action_target_cache_wiring.py"],
+      `EXPECTED_SOLDR_DEFAULT_VERSION = "${canonicalTag}"\n`,
+    );
+  }
+});
+
+test("bump channel=dev rejects malformed dev tags, semver versions, and stale Dylint pins", async () => {
+  const shortDev = await bumpIn(async () => knownTools("6.6.0"), "dev-deadbeef", { channel: "dev" });
+  assert.match(shortDev.error, /dev-<40-hex>/);
+  assert.equal(shortDev.untouched, true);
+
+  const stableOnDev = await bumpIn(async () => knownTools("6.6.0"), "0.9.70", { channel: "dev" });
+  assert.match(stableOnDev.error, /dev-<40-hex>/);
+  assert.equal(stableOnDev.untouched, true);
+
+  const stalePin = await bumpIn(async () => knownTools("6.7.0"), `dev-${"b".repeat(40)}`, { channel: "dev" });
+  assert.match(stalePin.error, /ships Dylint 6\.7\.0/);
+  assert.equal(stalePin.untouched, true);
+});
+
+test("parseBumpArgs parses channel and allow-dev flags and rejects unknown options", async () => {
+  const { parseBumpArgs } = await import("../scripts/bump-default-soldr.mjs");
+  const devTag = `dev-${"f".repeat(40)}`;
+  assert.deepEqual(parseBumpArgs([devTag, "--channel", "dev"]), {
+    requested: devTag,
+    channel: "dev",
+    allowDev: false,
+  });
+  assert.deepEqual(parseBumpArgs(["--channel=dev", devTag]), {
+    requested: devTag,
+    channel: "dev",
+    allowDev: false,
+  });
+  assert.deepEqual(parseBumpArgs(["--allow-dev", devTag]), {
+    requested: devTag,
+    channel: "stable",
+    allowDev: true,
+  });
+  assert.throws(() => parseBumpArgs(["--channel", "nightly", devTag]), /invalid --channel/);
 });

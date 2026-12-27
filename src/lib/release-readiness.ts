@@ -20,10 +20,31 @@ export const PYPI_WHEEL_PLATFORM_TAGS: Readonly<Record<string, string>> = {
   "aarch64-pc-windows-msvc": "win_arm64",
 };
 
+export const DEV_RELEASE_REQUIRED_TARGETS = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+] as const;
+
 export type ReleasePayload = Record<string, unknown>;
 
 export function isDevReleaseTag(tag: string): boolean {
   return /^dev-[0-9a-fA-F]{40}$/.test(tag);
+}
+
+export function normalizeDevReleaseTag(tag: string): string {
+  const trimmed = tag.trim();
+  if (!isDevReleaseTag(trimmed)) {
+    throw new Error(`expected dev-<40-hex> prerelease tag, got ${JSON.stringify(tag)}`);
+  }
+  return `dev-${trimmed.slice(4).toLowerCase()}`;
+}
+
+export function parseSha256Sidecar(content: string, filename: string): string | undefined {
+  for (const line of content.split(/\r?\n/)) {
+    const entry = /^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line.trim());
+    if (entry?.[2]?.trim() === filename) return entry[1]?.toLowerCase();
+  }
+  return undefined;
 }
 
 const ARCHIVE_SUFFIXES = [".tar.zst", ".tar.gz", ".zip"] as const;

@@ -9,12 +9,13 @@ import type { ToolchainSpec } from "./types.js";
 import type { DylintNightlyIdentity } from "./dylint-nightly.js";
 import { DEFAULT_SOLDR_VERSION } from "./default-soldr-version.js";
 import { githubApiUrl } from "./github-api.js";
-import { isDevReleaseTag } from "./release-readiness.js";
+import { isDevReleaseTag, normalizeDevReleaseTag } from "./release-readiness.js";
 
 /**
  * Optional injectable dependencies for tests. Production code uses defaults.
  */
 export interface ResolveSetupDeps {
+  defaultVersion?: string;
   fetchReleaseTag?: (repo: string, version: string, env: Record<string, string | undefined>) => Promise<string>;
   systemRustup?: SystemRustupProbeDeps;
   systemRustupOverride?: (
@@ -163,13 +164,13 @@ export async function resolveSoldrReleaseVersion(
   let requested = version.trim();
   if (!requested || requested.toLowerCase() === "default") {
     // Vendor-locked default: no network lookup at all.
-    requested = DEFAULT_SOLDR_VERSION;
+    requested = deps?.defaultVersion ?? DEFAULT_SOLDR_VERSION;
   }
-  if (requested.startsWith("dev-")) {
+  if (requested.toLowerCase().startsWith("dev-")) {
     if (!isDevReleaseTag(requested)) {
       throw new Error("a Soldr development release requires version: dev-<40-hex commit>");
     }
-    return requested;
+    return normalizeDevReleaseTag(requested);
   }
   if (requested.toLowerCase() !== "latest") {
     return requested.startsWith("v") ? requested : `v${requested}`;

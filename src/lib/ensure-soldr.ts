@@ -13,7 +13,13 @@ import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as tc from "@actions/tool-cache";
 import * as fzstd from "fzstd";
 import { createLogger, streamExec } from "./log-utils.js";
-import { isDevReleaseTag, isSymbolsSidecar, pypiWheelHasTarget, retryReleaseRequest } from "./release-readiness.js";
+import {
+  isDevReleaseTag,
+  isSymbolsSidecar,
+  parseSha256Sidecar,
+  pypiWheelHasTarget,
+  retryReleaseRequest,
+} from "./release-readiness.js";
 import type { ResolveResult } from "./types.js";
 import { githubApiUrl } from "./github-api.js";
 import { parseVersionJsonOutput } from "./verify-soldr.js";
@@ -1295,10 +1301,7 @@ async function releaseChecksum(repo: string, tag: string, filename: string): Pro
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (response.ok) {
-      for (const line of (await response.text()).split(/\r?\n/)) {
-        const entry = /^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line);
-        if (entry?.[2] === filename) return entry[1]?.toLowerCase();
-      }
+      return parseSha256Sidecar(await response.text(), filename);
     }
   } catch {
     // Older releases may lack a checksum manifest. Download normally in that case.
@@ -1611,6 +1614,9 @@ export async function ensureSoldr(opts: {
   }
 
   log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
+  if (devRelease) {
+    log(`setup-soldr: dev prerelease channel active (${resolvedVersion} from ${repo}, SHA-256 sidecar verified)`);
+  }
   const treeRoot = extractCacheRoot();
   // Cache tag-to-digest pins only for exact official releases.
   const pinRoot = treeRoot && !devRelease && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;

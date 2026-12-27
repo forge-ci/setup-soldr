@@ -53918,6 +53918,7 @@ const log_utils_js_1 = __nccwpck_require__(28129);
 const two_phase_actions_cache_js_1 = __nccwpck_require__(27190);
 const cache_supersede_js_1 = __nccwpck_require__(84412);
 const save_policy_js_1 = __nccwpck_require__(98097);
+const release_readiness_js_1 = __nccwpck_require__(4375);
 const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 function layeredCookBaseReady(restore, loaded) {
     return restore.base.hit && loaded.baseLoaded;
@@ -54070,7 +54071,10 @@ function parseVersion(value) {
     };
 }
 function supportsLayeredCookCache(soldrVersion) {
-    const parsed = parseVersion(soldrVersion);
+    const cleaned = soldrVersion.trim();
+    if ((0, release_readiness_js_1.isDevReleaseTag)(cleaned))
+        return true;
+    const parsed = parseVersion(cleaned);
     if (!parsed)
         return false;
     const min = parseVersion(exports.LAYERED_COOK_MIN_SOLDR_VERSION);
@@ -57089,11 +57093,7 @@ async function releaseChecksum(repo, tag, filename) {
     try {
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
         if (response.ok) {
-            for (const line of (await response.text()).split(/\r?\n/)) {
-                const entry = /^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line);
-                if (entry?.[2] === filename)
-                    return entry[1]?.toLowerCase();
-            }
+            return (0, release_readiness_js_1.parseSha256Sidecar)(await response.text(), filename);
         }
     }
     catch {
@@ -57371,6 +57371,9 @@ async function ensureSoldr(opts) {
         }
     }
     log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
+    if (devRelease) {
+        log(`setup-soldr: dev prerelease channel active (${resolvedVersion} from ${repo}, SHA-256 sidecar verified)`);
+    }
     const treeRoot = (0, extract_cache_js_1.extractCacheRoot)();
     // Cache tag-to-digest pins only for exact official releases.
     const pinRoot = treeRoot && !devRelease && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;
@@ -61817,8 +61820,10 @@ function readRawInputs(env) {
 // contract. A concrete version is always exact: retrying a just-published
 // release is allowed, choosing a different release is not.
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.PYPI_WHEEL_PLATFORM_TAGS = exports.REQUIRED_RELEASE_TARGETS = void 0;
+exports.DEV_RELEASE_REQUIRED_TARGETS = exports.PYPI_WHEEL_PLATFORM_TAGS = exports.REQUIRED_RELEASE_TARGETS = void 0;
 exports.isDevReleaseTag = isDevReleaseTag;
+exports.normalizeDevReleaseTag = normalizeDevReleaseTag;
+exports.parseSha256Sidecar = parseSha256Sidecar;
 exports.isSymbolsSidecar = isSymbolsSidecar;
 exports.pypiWheelHasTarget = pypiWheelHasTarget;
 exports.assertReleaseReady = assertReleaseReady;
@@ -61840,8 +61845,27 @@ exports.PYPI_WHEEL_PLATFORM_TAGS = {
     "x86_64-pc-windows-msvc": "win_amd64",
     "aarch64-pc-windows-msvc": "win_arm64",
 };
+exports.DEV_RELEASE_REQUIRED_TARGETS = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+];
 function isDevReleaseTag(tag) {
     return /^dev-[0-9a-fA-F]{40}$/.test(tag);
+}
+function normalizeDevReleaseTag(tag) {
+    const trimmed = tag.trim();
+    if (!isDevReleaseTag(trimmed)) {
+        throw new Error(`expected dev-<40-hex> prerelease tag, got ${JSON.stringify(tag)}`);
+    }
+    return `dev-${trimmed.slice(4).toLowerCase()}`;
+}
+function parseSha256Sidecar(content, filename) {
+    for (const line of content.split(/\r?\n/)) {
+        const entry = /^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line.trim());
+        if (entry?.[2]?.trim() === filename)
+            return entry[1]?.toLowerCase();
+    }
+    return undefined;
 }
 const ARCHIVE_SUFFIXES = [".tar.zst", ".tar.gz", ".zip"];
 /**
@@ -64454,6 +64478,7 @@ const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_soldr_js_1 = __nccwpck_require__(49252);
+const release_readiness_js_1 = __nccwpck_require__(4375);
 const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 const cold_path_js_1 = __nccwpck_require__(44117);
 // Schema segment `v2` (still inside the `soldr-mini-` eviction namespace):
@@ -64473,12 +64498,13 @@ async function verifyMiniCacheBinary(binaryPath, expectedVersion) {
  */
 function buildMiniCacheKey(parts) {
     const v = parts.soldrVersion.trim().replace(/^v/, "") || "unresolved";
+    const versionSegment = (0, release_readiness_js_1.isDevReleaseTag)(v) ? v.toLowerCase() : `v${v}`;
     return [
         MINI_KEY_PREFIX,
         parts.runnerOs,
         parts.runnerArch,
         parts.libc,
-        `v${v}`,
+        versionSegment,
         ...(parts.sha256?.trim() ? [`sha${parts.sha256.trim().toLowerCase()}`] : []),
     ].join("-");
 }
