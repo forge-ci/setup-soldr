@@ -11,12 +11,14 @@ import {
   type VerdictPaths,
   type CacheEntry,
   type RestoreFn,
+  VERDICT_DIR_ENV,
   janitorPlan,
   isLazy,
   manifestKey,
   manifestScope,
   manifestStagingFile,
   predict,
+  prepareJobVerdictDir,
   publishManifest,
   publishVerdicts,
   resetSeen,
@@ -65,6 +67,8 @@ export interface VerdictPreflight {
 export async function verdictPreflight(opts: {
   mode: VerdictsMode;
   enabled: boolean;
+  /** Whether soldr itself is enabled (independent of `cache: false`). */
+  soldrEnabled?: boolean;
   shimsEnabled: boolean;
   workspace: string;
   soldrPath: string;
@@ -76,6 +80,22 @@ export async function verdictPreflight(opts: {
 }): Promise<VerdictPreflight> {
   const mode: VerdictsMode = opts.enabled ? opts.mode : "off";
   core.saveState("verdictMode", mode);
+  // Isolate soldr's local verdict store into a fresh per-job directory under
+  // runnerTemp whenever the ledger is not explicitly turned off (#847).
+  // Prevents PR/merge-queue records on persistent self-hosted roots from
+  // leaking into default-branch runs and prevents concurrent slots sharing
+  // SOLDR_CACHE_DIR from racing on seen.jsonl / spool/.
+  if (opts.mode !== "off" && (opts.soldrEnabled ?? opts.enabled)) {
+    try {
+      const prepared = prepareJobVerdictDir(opts.runnerTemp, process.env);
+      if (prepared?.isolated) {
+        core.exportVariable(VERDICT_DIR_ENV, prepared.dir);
+        opts.log(`verdict: isolated per-job store at ${prepared.dir}`);
+      }
+    } catch (err) {
+      opts.log(`verdict: failed to isolate per-job store: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   if (mode === "off") return { lazy: false, paths: null, mode };
   const scope = manifestScope(process.env);
   const staging = manifestStagingFile(opts.runnerTemp);

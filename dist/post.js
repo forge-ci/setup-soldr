@@ -67853,7 +67853,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.MAX_MANIFESTS_PER_SCOPE = exports.MAX_VERDICT_ENTRIES = exports.MANIFEST_PREFIX = exports.VERDICT_PREFIX = void 0;
+exports.MAX_MANIFESTS_PER_SCOPE = exports.MAX_VERDICT_ENTRIES = exports.VERDICT_DIR_ENV = exports.MANIFEST_PREFIX = exports.VERDICT_PREFIX = void 0;
+exports.jobVerdictDir = jobVerdictDir;
+exports.prepareJobVerdictDir = prepareJobVerdictDir;
 exports.verdictPaths = verdictPaths;
 exports.manifestScope = manifestScope;
 exports.manifestPrefixes = manifestPrefixes;
@@ -67901,10 +67903,55 @@ const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 exports.VERDICT_PREFIX = "soldr-verdict-v1-";
 exports.MANIFEST_PREFIX = "soldr-verdict-manifest-v1-";
+/** soldr's verdict store override env var (soldr#3894). */
+exports.VERDICT_DIR_ENV = "SOLDR_VERDICT_DIR";
 /** Verdicts kept repository-wide by the post-step janitor. */
 exports.MAX_VERDICT_ENTRIES = 256;
 /** Manifests kept per job scope. */
 exports.MAX_MANIFESTS_PER_SCOPE = 2;
+/**
+ * Per-job verdict store under `runnerTemp` (setup-soldr#847).
+ *
+ * On a persistent self-hosted root (or a host-shared `SOLDR_CACHE_DIR` such as
+ * `/opt/forge-cache/soldr`), soldr's default `<soldr root>/verdicts` outlives
+ * the job and may be shared across concurrent slots on the same host:
+ *
+ * - An earlier pull-request or merge-queue job leaves records on disk that a
+ *   subsequent default-branch job would replay (both leaking untrusted results
+ *   and starving Actions-cache publishing because replayed checks are not
+ *   spooled).
+ * - Concurrent slots sharing one `SOLDR_CACHE_DIR` race on `seen.jsonl` and
+ *   `spool/`, letting a sibling job wipe or contaminate a trusted run's
+ *   published manifest and verdicts.
+ * - A later step that moves `SOLDR_CACHE_DIR` (such as a node-cache domain
+ *   selector) would move soldr away from the store setup-soldr populated.
+ *
+ * Pointing `SOLDR_VERDICT_DIR` at a fresh directory inside `runnerTemp` gives
+ * every job an empty store populated only from trusted Actions-cache restores
+ * and the job's own checks.
+ */
+function jobVerdictDir(runnerTemp) {
+    return path.join(runnerTemp, "setup-soldr-verdicts");
+}
+/**
+ * Prepare a fresh per-job verdict directory under `runnerTemp` unless the
+ * caller already set `SOLDR_VERDICT_DIR`. Returns `{ dir, isolated: true }`
+ * when setup-soldr created and owns the fresh directory, `{ dir, isolated: false }`
+ * when preserving an explicit caller override, or `null` when `runnerTemp` is
+ * empty.
+ */
+function prepareJobVerdictDir(runnerTemp, env = process.env) {
+    const existing = (env[exports.VERDICT_DIR_ENV] ?? "").trim();
+    if (existing)
+        return { dir: existing, isolated: false };
+    const base = runnerTemp.trim();
+    if (!base)
+        return null;
+    const dir = jobVerdictDir(base);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    return { dir, isolated: true };
+}
 /** `soldr verdict paths --json`; null when this soldr predates the ledger. */
 async function verdictPaths(run, cwd) {
     try {
@@ -68358,6 +68405,23 @@ function soldrRunner(soldrPath) {
 async function verdictPreflight(opts) {
     const mode = opts.enabled ? opts.mode : "off";
     core.saveState("verdictMode", mode);
+    // Isolate soldr's local verdict store into a fresh per-job directory under
+    // runnerTemp whenever the ledger is not explicitly turned off (#847).
+    // Prevents PR/merge-queue records on persistent self-hosted roots from
+    // leaking into default-branch runs and prevents concurrent slots sharing
+    // SOLDR_CACHE_DIR from racing on seen.jsonl / spool/.
+    if (opts.mode !== "off" && (opts.soldrEnabled ?? opts.enabled)) {
+        try {
+            const prepared = (0, verdict_cache_js_1.prepareJobVerdictDir)(opts.runnerTemp, process.env);
+            if (prepared?.isolated) {
+                core.exportVariable(verdict_cache_js_1.VERDICT_DIR_ENV, prepared.dir);
+                opts.log(`verdict: isolated per-job store at ${prepared.dir}`);
+            }
+        }
+        catch (err) {
+            opts.log(`verdict: failed to isolate per-job store: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
     if (mode === "off")
         return { lazy: false, paths: null, mode };
     const scope = (0, verdict_cache_js_1.manifestScope)(process.env);

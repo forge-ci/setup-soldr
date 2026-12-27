@@ -15,6 +15,12 @@
   a verdict. `pull_request_target`, `workflow_run` and similar triggers could
   before, and `save-cache-remote: true` no longer overrides this. Merge-queue
   runs do not publish.
+- Each job now isolates `soldr`'s local verdict store into a fresh
+  `SOLDR_VERDICT_DIR` inside `RUNNER_TEMP` (unless `verdicts: off` or the
+  caller already set `SOLDR_VERDICT_DIR`) (#847). On persistent self-hosted
+  roots and host-shared `SOLDR_CACHE_DIR` mounts, an earlier PR or merge-queue
+  job can no longer leave local records for a default-branch job to replay or
+  race with sibling slots on `seen.jsonl` and `spool/`.
 
 - CI: the run-scoped cache cleanup jobs fetch their one script instead of
   checking out the repository, so they fit `forge-quick`'s 120 s on a loaded
