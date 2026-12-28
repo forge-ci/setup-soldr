@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run `soldr lint python --check` with client-side `zccache fp` fingerprint caching.
+"""Run `soldr lint --check` with client-side `zccache fp` fingerprint caching.
 
 Exits in <10ms on an unchanged Python lint surface when `zccache` is available.
 Pass `--no-cache` or set `SOLDR_LINT_NO_CACHE=1` to force a full `soldr lint` run.
@@ -59,7 +59,7 @@ def main(argv: list[str]) -> int:
         if fp_res.returncode == 1:
             return 0
 
-    lint_cmd = ["soldr", "lint", "python", "--check", *extra_args]
+    lint_cmd = ["soldr", "lint", "--check", *extra_args]
     res = subprocess.run(lint_cmd, cwd=ROOT, check=False)
 
     if use_fp:

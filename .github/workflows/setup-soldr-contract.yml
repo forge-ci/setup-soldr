@@ -59,7 +59,7 @@ jobs:
       - name: Select the merge-queue priority lane
         id: priority
         if: vars.FORGE_POOL_MODE != 'hosted'
-        uses: forge-ci/ci.yml/actions/pool-select@837ae7f3ed55d1aaa74044601a62842845400d67
+        uses: forge-ci/ci.yml/actions/pool-select@9b4a79f6e37f49f4ac8e4df126127e19fcaeb848
         with:
           labels: ${{ vars.FORGE_POOL_LABELS }}
           onboarded-labels: ${{ vars.FORGE_POOL_LABELS }}
@@ -81,7 +81,10 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          sparse-checkout: ci/cancel_superseded.py
+          sparse-checkout: |
+            ci/__init__.py
+            ci/_env.py
+            ci/cancel_superseded.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Cancel
@@ -111,7 +114,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: forge-ci/ci.yml
-          ref: eebef02a4828467adde0ab97df15c7672683c45c
+          ref: 9b4a79f6e37f49f4ac8e4df126127e19fcaeb848
           path: .ci-lint
           sparse-checkout: ci_lint
           persist-credentials: false
@@ -177,9 +180,7 @@ jobs:
           SOLDR_PORCELAIN: "1"
           UV_CACHE_DIR: ${{ runner.temp }}/python-static-uv
           UV_DEFAULT_INDEX: https://pypi.org/simple
-        run: |
-          soldr lint --ci-only
-          soldr lint python --check
+        run: soldr lint --check
 
   js-build:
     needs: [ci-mode]
@@ -408,7 +409,10 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          sparse-checkout: ci/ci_summary.py
+          sparse-checkout: |
+            ci/__init__.py
+            ci/_env.py
+            ci/ci_summary.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Gate

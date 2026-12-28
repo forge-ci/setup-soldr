@@ -1,7 +1,12 @@
 # Minimal Python project marker so `soldr lint python --check` discovers this
 # repository's Python lint surface (forge-ci/ci.yml#775).
-# Ruff rules live in ruff.toml; basedpyright config lives in pyrightconfig.json.
+# Ruff rules live in ruff.toml; pyrighter config lives in [tool.pyrighter].
 [project]
 name = "setup-soldr-scripts"
 version = "0.0.0"
 requires-python = ">=3.11"
+
+[tool.pyrighter]
+include = [".github/scripts", "ci", "scripts", "tests"]
+exclude = ["**/__pycache__", "**/node_modules", ".git", "_vender"]
+typeCheckingMode = "basic"
