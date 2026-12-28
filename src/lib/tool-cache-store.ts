@@ -18,11 +18,9 @@ import { execFileSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { EnvKey, envFlag, envFlagOptional, getEnvTrimmed } from "./env.js";
 
-export const TOOL_CACHE_ENV = "SETUP_SOLDR_TOOL_CACHE";
-
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
-const FALSY = new Set(["0", "false", "no", "off"]);
+export const TOOL_CACHE_ENV = EnvKey.SETUP_SOLDR_TOOL_CACHE;
 
 export interface StoreLogger {
   log: (msg: string) => void;
@@ -47,21 +45,22 @@ export function decideToolCacheStore(input: {
   platform: NodeJS.Platform;
   layerOff?: string;
 }): ToolCacheDecision {
-  const toolCache = (input.env["RUNNER_TOOL_CACHE"] ?? "").trim();
+  const toolCache = getEnvTrimmed(EnvKey.RUNNER_TOOL_CACHE, input.env);
   const off = (reason: string): ToolCacheDecision => ({ enabled: false, toolCache, reason });
   const on = (reason: string): ToolCacheDecision => ({ enabled: true, toolCache, reason });
-  const override = (input.env[TOOL_CACHE_ENV] ?? "").trim().toLowerCase();
+  const override = getEnvTrimmed(EnvKey.SETUP_SOLDR_TOOL_CACHE, input.env).toLowerCase();
+  const overrideFlag = envFlagOptional(EnvKey.SETUP_SOLDR_TOOL_CACHE, input.env);
 
-  if (FALSY.has(override)) return off(`${TOOL_CACHE_ENV}=${override}`);
+  if (overrideFlag === false) return off(`${TOOL_CACHE_ENV}=${override}`);
   if (!toolCache) return off("RUNNER_TOOL_CACHE is unset");
   if (input.platform === "win32") return off("not enabled on Windows");
   const layerOff = (input.layerOff ?? "").trim();
   if (layerOff) return off(layerOff);
-  if (TRUTHY.has(override)) return on(`${TOOL_CACHE_ENV}=${override}`);
-  if (TRUTHY.has((input.env["ACT"] ?? "").trim().toLowerCase())) {
+  if (overrideFlag === true) return on(`${TOOL_CACHE_ENV}=${override}`);
+  if (envFlag(EnvKey.ACT, false, input.env)) {
     return on("act runner (tool cache persists across runs)");
   }
-  if ((input.env["RUNNER_ENVIRONMENT"] ?? "").trim() === "self-hosted") {
+  if (getEnvTrimmed(EnvKey.RUNNER_ENVIRONMENT, input.env) === "self-hosted") {
     return on("self-hosted runner (tool cache persists across runs)");
   }
   return off("GitHub-hosted tool cache is per-VM; setup-cache carries this layer");

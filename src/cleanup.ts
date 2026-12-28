@@ -6,11 +6,12 @@
 
 import * as core from "@actions/core";
 import { parseBooleanInput, parseOptionalSeconds } from "./lib/cleanup-inputs.js";
+import { EnvKey, getEnvNonEmpty } from "./lib/env.js";
 import { shutdownCacheDaemons } from "./lib/shutdown-cache.js";
 
 export async function run(): Promise<void> {
   const soldrPathInput = core.getInput("soldr-path").trim();
-  const soldrPath = soldrPathInput || process.env["SOLDR_BINARY"]?.trim() || "soldr";
+  const soldrPath = soldrPathInput || getEnvNonEmpty(EnvKey.SOLDR_BINARY, "soldr");
   const logsArchiveDir = core.getInput("archive-logs").trim() || undefined;
   const shutdownTimeoutSeconds = parseOptionalSeconds(
     "shutdown-timeout-seconds",

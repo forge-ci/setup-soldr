@@ -16,11 +16,17 @@ Exempt jobs (by exact name, never by pattern):
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from ci._env import EnvKey, get_env_nonempty, require_env
 
 SELF = "CI summary"
 EXEMPT = frozenset({SELF, "Cancel superseded queue runs"})
@@ -35,7 +41,7 @@ def get(url: str) -> tuple[dict, str]:
     request = Request(
         url,
         headers={
-            "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+            "Authorization": f"Bearer {require_env(EnvKey.GH_TOKEN)}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         },
@@ -71,9 +77,9 @@ def next_link(link: str) -> str | None:
 
 
 def jobs() -> list[dict]:
-    repo = os.environ["GITHUB_REPOSITORY"]
-    run_id = os.environ["GITHUB_RUN_ID"]
-    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+    repo = require_env(EnvKey.GITHUB_REPOSITORY)
+    run_id = require_env(EnvKey.GITHUB_RUN_ID)
+    attempt = get_env_nonempty(EnvKey.GITHUB_RUN_ATTEMPT, "1")
     url: str | None = (
         f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
         f"/attempts/{attempt}/jobs?per_page=100"

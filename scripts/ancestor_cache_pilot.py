@@ -5,15 +5,22 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from enum import StrEnum
+from enum import Enum
 from pathlib import Path
-from typing import Mapping, TypeAlias
+from typing import Any, TypeAlias
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from ci._env import EnvKey, env_mapping, get_env_nonempty, require_env_path
 
 JsonValue: TypeAlias = (
     str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
@@ -22,11 +29,20 @@ WORKLOAD = "scripts/bench-workloads/demo-small"
 NAMESPACE = "ancestor-phase1-main-seed-v1"
 
 
-class PilotMode(StrEnum):
+class PilotMode(Enum):
     SEED_LEGACY = "seed-legacy"
     SEED_AUTO = "seed-auto"
     LEGACY = "legacy"
     AUTO = "auto"
+
+
+class PilotPhase(Enum):
+    VALIDATE = "validate"
+    MEASURE = "measure"
+
+
+class PilotEventName(Enum):
+    WORKFLOW_DISPATCH = "workflow_dispatch"
 
 
 @dataclass(frozen=True)
@@ -81,6 +97,18 @@ class PilotResult:
     compilation: CompilationStatistics
 
 
+def _serialize_json_value(value: Any) -> JsonValue:
+    if isinstance(value, Enum):
+        return _serialize_json_value(value.value)
+    if isinstance(value, dict):
+        return {str(k): _serialize_json_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_serialize_json_value(item) for item in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
 def checked_command_text(command: tuple[str, ...], cwd: Path) -> str:
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as output:
         subprocess.run(
@@ -93,23 +121,29 @@ def checked_command_text(command: tuple[str, ...], cwd: Path) -> str:
 def configuration(
     env: Mapping[str, str], root: Path, source_sha: str
 ) -> PilotConfiguration:
-    mode = PilotMode(env.get("PILOT_MODE", ""))
-    if env.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+    mode = PilotMode(get_env_nonempty(EnvKey.PILOT_MODE, "", env=env))
+    if (
+        get_env_nonempty(EnvKey.GITHUB_EVENT_NAME, "", env=env)
+        != PilotEventName.WORKFLOW_DISPATCH.value
+    ):
         raise ValueError(
             "the pilot is available only through explicit workflow_dispatch"
         )
-    if env.get("GITHUB_REPOSITORY") != "zackees/setup-soldr":
+    if get_env_nonempty(EnvKey.GITHUB_REPOSITORY, "", env=env) != "zackees/setup-soldr":
         raise ValueError("this mechanics fixture is scoped to zackees/setup-soldr")
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", source_sha):
         raise ValueError("actual checkout must have a full immutable source SHA")
-    if env.get("GITHUB_SHA") != source_sha:
+    if get_env_nonempty(EnvKey.GITHUB_SHA, "", env=env) != source_sha:
         raise ValueError("actual checkout must match the authenticated workflow source")
     if (
         mode in (PilotMode.SEED_LEGACY, PilotMode.SEED_AUTO)
-        and env.get("GITHUB_REF") != "refs/heads/main"
+        and get_env_nonempty(EnvKey.GITHUB_REF, "", env=env) != "refs/heads/main"
     ):
         raise ValueError("seed jobs must actually run in main cache scope")
-    if mode is PilotMode.AUTO and not env.get("PILOT_TRUSTED_WRITERS", "").strip():
+    if (
+        mode is PilotMode.AUTO
+        and not get_env_nonempty(EnvKey.PILOT_TRUSTED_WRITERS, "", env=env).strip()
+    ):
         raise ValueError("automatic comparison requires reviewed immutable writer jobs")
     lock = root / WORKLOAD / "Cargo.lock"
     return PilotConfiguration(
@@ -239,13 +273,15 @@ def write_configuration(config: PilotConfiguration, output: Path) -> None:
 def measure(
     config: PilotConfiguration, env: Mapping[str, str], root: Path
 ) -> PilotResult:
-    write_key = env.get("PILOT_WRITE_KEY", "")
+    write_key = get_env_nonempty(EnvKey.PILOT_WRITE_KEY, "", env=env)
     if not write_key:
         raise ValueError("the enabled pilot must report its actual write key")
     telemetry = parse_telemetry(
-        env.get("PILOT_ANCESTOR_JSON", ""), config.source_sha, write_key
+        get_env_nonempty(EnvKey.PILOT_ANCESTOR_JSON, "", env=env),
+        config.source_sha,
+        write_key,
     )
-    matched_key = env.get("PILOT_MATCHED_KEY", "")
+    matched_key = get_env_nonempty(EnvKey.PILOT_MATCHED_KEY, "", env=env)
     restored = selected_donor_restored(telemetry, matched_key)
     rustc = checked_command_text(("soldr", "rustc", "--version"), root / WORKLOAD)
     soldr = checked_command_text(("soldr", "--version"), root)
@@ -260,7 +296,7 @@ def measure(
     output.mkdir(exist_ok=True)
     started_ns = time.time_ns()
     build = run_build(root, output / "build.log")
-    cache_path = env.get("PILOT_BUILD_CACHE_PATH", "")
+    cache_path = get_env_nonempty(EnvKey.PILOT_BUILD_CACHE_PATH, "", env=env)
     statistics = (
         compilation_statistics(Path(cache_path), started_ns)
         if cache_path
@@ -281,8 +317,9 @@ def measure(
 
 
 def write_report(result: PilotResult, root: Path, summary_path: Path) -> None:
-    document: dict[str, JsonValue] = asdict(result)
-    rendered = json.dumps(document, indent=2, sort_keys=True)
+    serialized = _serialize_json_value(asdict(result))
+    assert isinstance(serialized, dict)
+    rendered = json.dumps(serialized, indent=2, sort_keys=True)
     (root / "ancestor-pilot" / "report.json").write_text(
         rendered + "\n", encoding="utf-8"
     )
@@ -298,17 +335,21 @@ def write_report(result: PilotResult, root: Path, summary_path: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("validate", "measure"))
-    arguments = parser.parse_args()
-    root = Path.cwd()
-    config = configuration(
-        os.environ, root, checked_command_text(("git", "rev-parse", "HEAD"), root)
+    parser.add_argument(
+        "phase", choices=(PilotPhase.VALIDATE.value, PilotPhase.MEASURE.value)
     )
-    if arguments.phase == "validate":
-        write_configuration(config, Path(os.environ["GITHUB_OUTPUT"]))
+    arguments = parser.parse_args()
+    phase = PilotPhase(arguments.phase)
+    root = Path.cwd()
+    env = env_mapping()
+    config = configuration(
+        env, root, checked_command_text(("git", "rev-parse", "HEAD"), root)
+    )
+    if phase is PilotPhase.VALIDATE:
+        write_configuration(config, require_env_path(EnvKey.GITHUB_OUTPUT))
         return 0
-    result = measure(config, os.environ, root)
-    write_report(result, root, Path(os.environ["GITHUB_STEP_SUMMARY"]))
+    result = measure(config, env, root)
+    write_report(result, root, require_env_path(EnvKey.GITHUB_STEP_SUMMARY))
     if result.build.return_code != 0:
         return result.build.return_code
     if config.mode is PilotMode.AUTO and not result.automatic_donor_restored:

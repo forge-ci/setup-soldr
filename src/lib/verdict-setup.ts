@@ -6,6 +6,7 @@
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import * as github from "@actions/github";
+import { EnvKey, getEnv, getGitHubToken } from "./env.js";
 import {
   type SoldrRunner,
   type VerdictPaths,
@@ -216,8 +217,8 @@ export async function verdictPost(opts: { log: (msg: string) => void }): Promise
  * token with `actions: write`; best effort.
  */
 export async function verdictJanitor(log: (msg: string) => void): Promise<void> {
-  const [owner, repo] = (process.env["GITHUB_REPOSITORY"] ?? "").split("/");
-  const token = (process.env["GITHUB_TOKEN"] ?? "").trim() || (process.env["INPUT_TOKEN"] ?? "").trim();
+  const [owner, repo] = (getEnv(EnvKey.GITHUB_REPOSITORY) ?? "").split("/");
+  const token = getGitHubToken();
   if (!owner || !repo || !token) return;
   const octokit = github.getOctokit(token);
   try {

@@ -1,9 +1,11 @@
+import { parseBooleanFlag } from "./env.js";
+
 export function parseBooleanInput(name: string, raw: string, defaultValue: boolean): boolean {
-  const value = raw.trim().toLowerCase();
-  if (!value) return defaultValue;
-  if (["1", "true", "yes", "on"].includes(value)) return true;
-  if (["0", "false", "no", "off"].includes(value)) return false;
-  throw new Error(`invalid '${name}' input: '${raw}'. Expected true or false.`);
+  return parseBooleanFlag(
+    raw,
+    defaultValue,
+    (value) => new Error(`invalid '${name}' input: '${value}'. Expected true or false.`),
+  );
 }
 
 export function parseOptionalSeconds(name: string, raw: string): number | undefined {

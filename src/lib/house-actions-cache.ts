@@ -8,6 +8,7 @@ import * as core from "@actions/core";
 import { getCacheServiceVersion } from "@actions/cache/lib/internal/config.js";
 import * as cacheUtils from "@actions/cache/lib/internal/cacheUtils.js";
 import { extractTar } from "@actions/cache/lib/internal/tar.js";
+import { EnvKey, getEnv } from "./env.js";
 import { restoreCache } from "./symlinked-workspace.js";
 
 const lookupPath = "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL";
@@ -16,13 +17,13 @@ const rpcTimeoutMs = 10_000;
 const downloadTimeoutMs = 120_000;
 
 async function allowProxyRestore(): Promise<boolean> {
-  if (!process.env.GITHUB_EVENT_NAME?.startsWith("pull_request")) return true;
+  if (!getEnv(EnvKey.GITHUB_EVENT_NAME)?.startsWith("pull_request")) return true;
   try {
-    const payload = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH ?? "", "utf8")) as {
+    const payload = JSON.parse(await readFile(getEnv(EnvKey.GITHUB_EVENT_PATH) ?? "", "utf8")) as {
       pull_request?: { head?: { repo?: { full_name?: string; fork?: boolean } } };
     };
     const head = payload.pull_request?.head?.repo;
-    return Boolean(head?.full_name && head.full_name === process.env.GITHUB_REPOSITORY && head.fork === false);
+    return Boolean(head?.full_name && head.full_name === getEnv(EnvKey.GITHUB_REPOSITORY) && head.fork === false);
   } catch {
     return false;
   }
@@ -41,8 +42,8 @@ export async function restoreHouseActionsCache(
   options: NonNullable<Parameters<typeof cache.restoreCache>[3]> = {},
   github: typeof cache.restoreCache = restoreCache,
 ): Promise<string | undefined> {
-  const origin = httpsOrigin(process.env.SETUP_SOLDR_HOUSE_CACHE_URL);
-  const token = process.env.ACTIONS_RUNTIME_TOKEN;
+  const origin = httpsOrigin(getEnv(EnvKey.SETUP_SOLDR_HOUSE_CACHE_URL));
+  const token = getEnv(EnvKey.ACTIONS_RUNTIME_TOKEN);
   // Require the original step-time cache environment. The proxy uses its own
   // operator-pinned results origin for authorization.
   if (!origin || !token || !httpsOrigin(process.env.ACTIONS_RESULTS_URL) ||

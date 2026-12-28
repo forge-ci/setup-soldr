@@ -40,7 +40,21 @@ jobs:
     permissions: {}
     outputs:
       pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
+      run-macos: ${{ steps.macos-gate.outputs.run-macos }}
     steps:
+      - name: Evaluate macOS lane gate
+        id: macos-gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HAS_CI_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'ci-full') }}
+        shell: bash
+        run: |
+          if [[ "$EVENT_NAME" == "schedule" || "$EVENT_NAME" == "workflow_dispatch" || "$HAS_CI_FULL" == "true" ]]; then
+            echo "run-macos=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run-macos=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check Signal
         id: signal
         if: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
@@ -125,9 +139,10 @@ jobs:
   # rustfmt itself, so `soldr cargo clippy` never falls back to a first-use
   # `rustup component add` after the solo-toolchain snapshot was taken.
   macos-runner-components:
+    needs: pool-status
     name: macOS managed toolchain keeps runner components
     # soldr#4395: hosted macOS runs on dispatch or a `ci-full` PR only.
-    if: ${{ github.event.action != 'closed' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) }}
+    if: ${{ needs.pool-status.outputs.run-macos == 'true' }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:

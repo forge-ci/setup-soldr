@@ -7,13 +7,17 @@ Pass `--no-cache` or set `SOLDR_LINT_NO_CACHE=1` to force a full `soldr lint` ru
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from ci._env import EnvKey, get_env_flag
+
 CACHE_FILE = ROOT / ".cache" / "soldr-lint-python.json"
 EXCLUDES = [
     ".cache",
@@ -40,7 +44,7 @@ def _fp_cmd(*args: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    no_cache = "--no-cache" in argv or os.environ.get("SOLDR_LINT_NO_CACHE") == "1"
+    no_cache = "--no-cache" in argv or get_env_flag(EnvKey.SOLDR_LINT_NO_CACHE)
     extra_args = [arg for arg in argv if arg != "--no-cache"]
     use_fp = not no_cache and shutil.which("zccache") is not None
 

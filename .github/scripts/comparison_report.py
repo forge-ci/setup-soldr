@@ -3,19 +3,399 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import math
-import os
+import sys
 import tomllib
 from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from enum import Enum
 from html import escape
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from ci._env import (
+    EnvKey,
+    get_env_nonempty,
+    get_env_path,
+    require_env,
+    require_env_path,
+)
+
 DEFAULT_CONFIG_PATH = REPO_ROOT / "benchmark.toml"
 DEFAULT_TARGET = "x86_64-unknown-linux-gnu"
+
+
+class ReportMode(Enum):
+    """CLI execution mode selected via BENCHMARK_REPORT_MODE."""
+
+    STANDARD = "standard"
+    PHASE1_SUMMARY = "phase1-summary"
+
+    @classmethod
+    def parse(cls, raw: str) -> ReportMode:
+        if raw == cls.PHASE1_SUMMARY.value:
+            return cls.PHASE1_SUMMARY
+        return cls.STANDARD
+
+
+class JobResultStatus(Enum):
+    """Closed-set benchmark cell execution status."""
+
+    SUCCESS = "success"
+    SKIPPED = "skipped"
+    FAILURE = "failure"
+    CANCELLED = "cancelled"
+    UNKNOWN = "unknown"
+
+    @classmethod
+    def parse(cls, raw: Any) -> JobResultStatus:
+        text = str(raw) if raw is not None else cls.SUCCESS.value
+        for member in cls:
+            if text == member.value:
+                return member
+        return cls.UNKNOWN
+
+
+class TrendDirection(Enum):
+    """Headline direction for warm-time comparison."""
+
+    FASTER = "faster"
+    SLOWER = "slower"
+
+
+@dataclass(frozen=True)
+class CompetitorSpec:
+    id: str
+    label: str
+    backend: str
+    show: bool
+    raw: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, **self.raw}
+
+
+@dataclass(frozen=True)
+class ProfileSpec:
+    id: str
+    label: str
+    command: str
+
+
+@dataclass(frozen=True)
+class MutationSpec:
+    id: str
+    label: str
+    path: str
+    raw: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self.raw)
+
+
+@dataclass(frozen=True)
+class SiteConfig:
+    title: str
+    soldr_note: str | None
+    base_competitor: str
+    default_target: str
+
+
+@dataclass(frozen=True)
+class NativeSqliteConfig:
+    issue: int | None = None
+    label: str = "Native SQLite"
+    mode: str = "report-only"
+    fixture_manifest: str | None = None
+    command: str | None = None
+    policies: dict[str, Any] = field(default_factory=dict)
+    targets: list[Any] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Phase1Config:
+    issue: int | None
+    runner: str
+    target: str
+    default_threshold_ratio: float
+    command: str
+
+
+@dataclass(frozen=True)
+class BenchmarkConfig:
+    config_path: Path
+    site: SiteConfig
+    competitors: tuple[CompetitorSpec, ...]
+    profiles: tuple[ProfileSpec, ...]
+    mutations: tuple[MutationSpec, ...]
+    native_sqlite: NativeSqliteConfig
+    phase1: Phase1Config | None
+
+
+@dataclass(frozen=True)
+class BenchmarkResult:
+    competitor: str
+    competitor_label: str
+    backend: str
+    profile: str
+    profile_label: str
+    mutation: str
+    mutation_label: str
+    mutation_path: str
+    command: str
+    result: str
+    status: JobResultStatus
+    cold_seconds: float | None
+    warm_seconds: float | None
+    saved_seconds: float | None
+    speedup_ratio: float | None
+    cache_hit: bool | None
+    cache_hit_detail: str | None
+    cache_dir_bytes: int | None
+    archive_seconds: float | None
+    archive_bytes: int | None
+    restore_seconds: float | None
+    restored_warm_seconds: float | None
+    cross_pr_seed_seconds: float | None
+    cross_pr_build_seconds: float | None
+    threshold_failed: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "competitor": self.competitor,
+            "competitor_label": self.competitor_label,
+            "backend": self.backend,
+            "profile": self.profile,
+            "profile_label": self.profile_label,
+            "mutation": self.mutation,
+            "mutation_label": self.mutation_label,
+            "mutation_path": self.mutation_path,
+            "command": self.command,
+            "result": self.result,
+            "cold_seconds": self.cold_seconds,
+            "warm_seconds": self.warm_seconds,
+            "saved_seconds": self.saved_seconds,
+            "speedup_ratio": self.speedup_ratio,
+            "cache_hit": self.cache_hit,
+            "cache_hit_detail": self.cache_hit_detail,
+            "cache_dir_bytes": self.cache_dir_bytes,
+            "archive_seconds": self.archive_seconds,
+            "archive_bytes": self.archive_bytes,
+            "restore_seconds": self.restore_seconds,
+            "restored_warm_seconds": self.restored_warm_seconds,
+            "cross_pr_seed_seconds": self.cross_pr_seed_seconds,
+            "cross_pr_build_seconds": self.cross_pr_build_seconds,
+            "threshold_failed": self.threshold_failed,
+        }
+
+
+@dataclass(frozen=True)
+class NativeSqliteResult:
+    target: str
+    runner: str
+    os: str
+    arch: str
+    policy: str
+    command: str | None
+    result: str
+    cold_seconds: float | None
+    seed_seconds: float | None
+    warm_seconds: float | None
+    speedup_ratio: float | None
+    cache_hit_detail: str | None
+    zccache_stats: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "target": self.target,
+            "runner": self.runner,
+            "os": self.os,
+            "arch": self.arch,
+            "policy": self.policy,
+            "command": self.command,
+            "result": self.result,
+            "cold_seconds": self.cold_seconds,
+            "seed_seconds": self.seed_seconds,
+            "warm_seconds": self.warm_seconds,
+            "speedup_ratio": self.speedup_ratio,
+            "cache_hit_detail": self.cache_hit_detail,
+            "zccache_stats": dict(self.zccache_stats),
+        }
+
+
+@dataclass(frozen=True)
+class CrossPrSpeedup:
+    wall: float
+    mean: float
+    min: float
+    max: float
+
+
+@dataclass(frozen=True)
+class ComparisonRow:
+    profile: str
+    profile_label: str
+    mutation: str
+    mutation_label: str
+    competitors: dict[str, BenchmarkResult | None]
+    soldr_vs_base_warm_percent: float | None
+
+    def competitor(self, competitor_id: str) -> BenchmarkResult | None:
+        return self.competitors.get(competitor_id)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "profile": self.profile,
+            "profile_label": self.profile_label,
+            "mutation": self.mutation,
+            "mutation_label": self.mutation_label,
+            "competitors": {
+                comp_id: (res.to_dict() if res is not None else None)
+                for comp_id, res in self.competitors.items()
+            },
+            "soldr_vs_base_warm_percent": self.soldr_vs_base_warm_percent,
+        }
+
+
+@dataclass(frozen=True)
+class ProfileCommand:
+    id: str
+    label: str
+    command: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"id": self.id, "label": self.label, "command": self.command}
+
+
+@dataclass(frozen=True)
+class ReportMetadata:
+    generated_at_utc: str
+    last_executed_at_human: str
+    git_sha: str
+    github_run_id: str
+    runner_os: str
+    runner_arch: str
+    target: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "generated_at_utc": self.generated_at_utc,
+            "last_executed_at_human": self.last_executed_at_human,
+            "git_sha": self.git_sha,
+            "github_run_id": self.github_run_id,
+            "runner_os": self.runner_os,
+            "runner_arch": self.runner_arch,
+            "target": self.target,
+        }
+
+
+@dataclass(frozen=True)
+class ReportSiteSummary:
+    title: str
+    soldr_note: str | None
+    base_competitor: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "title": self.title,
+            "soldr_note": self.soldr_note,
+            "base_competitor": self.base_competitor,
+        }
+
+
+@dataclass(frozen=True)
+class NativeSqliteReportSection:
+    issue: int | None
+    label: str
+    mode: str
+    fixture_manifest: str | None
+    command: str | None
+    policies: dict[str, Any]
+    targets: list[Any]
+    results: tuple[NativeSqliteResult, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "issue": self.issue,
+            "label": self.label,
+            "mode": self.mode,
+            "fixture_manifest": self.fixture_manifest,
+            "command": self.command,
+            "policies": dict(self.policies),
+            "targets": list(self.targets),
+            "results": [item.to_dict() for item in self.results],
+        }
+
+
+@dataclass(frozen=True)
+class BenchmarkReport:
+    workflow: str
+    config_path: str
+    requested_scenario: str
+    threshold_ratio: float | None
+    headline: str
+    metadata: ReportMetadata
+    site: ReportSiteSummary
+    competitors: tuple[CompetitorSpec, ...]
+    profiles: tuple[ProfileCommand, ...]
+    mutations: tuple[MutationSpec, ...]
+    comparisons: tuple[ComparisonRow, ...]
+    results: tuple[BenchmarkResult, ...]
+    native_sqlite: NativeSqliteReportSection | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "workflow": self.workflow,
+            "config_path": self.config_path,
+            "requested_scenario": self.requested_scenario,
+            "threshold_ratio": self.threshold_ratio,
+            "headline": self.headline,
+            "metadata": self.metadata.to_dict(),
+            "site": self.site.to_dict(),
+            "competitors": [comp.to_dict() for comp in self.competitors],
+            "profiles": [profile.to_dict() for profile in self.profiles],
+            "mutations": [mutation.to_dict() for mutation in self.mutations],
+            "comparisons": [row.to_dict() for row in self.comparisons],
+            "results": [result.to_dict() for result in self.results],
+            "metric_definition": {
+                "speedup_ratio": "cold_seconds / warm_seconds",
+                "soldr_vs_base_warm_percent": "(base_warm_seconds - soldr_warm_seconds) / base_warm_seconds * 100",
+            },
+        }
+        if self.native_sqlite is not None:
+            payload["native_sqlite"] = self.native_sqlite.to_dict()
+        return payload
+
+
+@dataclass(frozen=True)
+class Phase1ResultRow:
+    mutation: str
+    status_text: str
+    status: JobResultStatus
+    cold_seconds: float | None
+    warm_seconds: float | None
+    saved_seconds: float | None
+    speedup_ratio: float | None
+    cache_hit: bool | None
+    cache_hit_detail: str
+
+
+@dataclass(frozen=True)
+class Phase1Payload:
+    runner: str
+    target: str
+    threshold_ratio: float
+    cache_backend: str
+    scenario: str
+    results: tuple[Phase1ResultRow, ...]
 
 
 class _SafeFormatDict(dict[str, str]):
@@ -72,62 +452,45 @@ def _format_percent(value: float | None) -> str:
 
 
 def _compute_cross_pr_speedup(
-    comparison_rows: list[dict[str, Any]], base_competitor_id: str
-) -> dict[str, float] | None:
+    comparison_rows: tuple[ComparisonRow, ...] | list[ComparisonRow],
+    base_competitor_id: str,
+) -> CrossPrSpeedup | None:
     """Aggregate cross-PR speedup across every row whose backends both
-    populated `cross_pr_build_seconds`.
-
-    Issue #650. Returns `{wall, mean, min, max}` so the headline can
-    surface the full picture:
-
-    - `wall` — sum(base) / sum(soldr). What the CI total wall time looks
-      like if you ran every measured cell back-to-back. Cheap cells
-      contribute less because they take less wall time.
-    - `mean` — mean of per-row ratios. \"On a uniformly random cell, how
-      much faster is soldr.\"
-    - `min` / `max` — the per-cell extremes. Expensive cells (release)
-      undershoot 2x; cheap cells (quick / lint) clear 2x easily.
-
-    Returns None when no row has both backends populated.
+    populated `cross_pr_build_seconds` (Issue #650).
     """
     s_total = 0.0
     b_total = 0.0
     ratios: list[float] = []
     for row in comparison_rows:
-        soldr = (row.get("competitors", {}) or {}).get("soldr") or {}
-        base = (row.get("competitors", {}) or {}).get(base_competitor_id) or {}
-        s = soldr.get("cross_pr_build_seconds")
-        b = base.get("cross_pr_build_seconds")
-        if isinstance(s, (int, float)) and isinstance(b, (int, float)) and s > 0:
+        soldr = row.competitor("soldr")
+        base = row.competitor(base_competitor_id)
+        s = soldr.cross_pr_build_seconds if soldr is not None else None
+        b = base.cross_pr_build_seconds if base is not None else None
+        if s is not None and b is not None and s > 0:
             s_total += s
             b_total += b
             ratios.append(b / s)
     if not ratios or s_total <= 0:
         return None
-    return {
-        "wall": b_total / s_total,
-        "mean": sum(ratios) / len(ratios),
-        "min": min(ratios),
-        "max": max(ratios),
-    }
+    return CrossPrSpeedup(
+        wall=b_total / s_total,
+        mean=sum(ratios) / len(ratios),
+        min=min(ratios),
+        max=max(ratios),
+    )
 
 
 def _compute_cache_ratio_pct(
-    comparison_rows: list[dict[str, Any]], base_competitor_id: str
+    comparison_rows: tuple[ComparisonRow, ...] | list[ComparisonRow],
+    base_competitor_id: str,
 ) -> float | None:
-    """Median soldr cache size / target-cache cache size across successful rows.
-
-    Issue #639. Headline-level summary: if soldr's cache is consistently
-    smaller than target-cache's across the configured cells, the published
-    page should say so. Median (not mean) so a single outlier row from
-    a profile mismatch doesn't drag the number.
-    """
+    """Median soldr cache size / target-cache cache size across successful rows (Issue #639)."""
     ratios: list[float] = []
     for row in comparison_rows:
-        soldr = row.get("competitors", {}).get("soldr") or {}
-        base = row.get("competitors", {}).get(base_competitor_id) or {}
-        s_bytes = soldr.get("cache_dir_bytes")
-        b_bytes = base.get("cache_dir_bytes")
+        soldr = row.competitor("soldr")
+        base = row.competitor(base_competitor_id)
+        s_bytes = soldr.cache_dir_bytes if soldr is not None else None
+        b_bytes = base.cache_dir_bytes if base is not None else None
         if not s_bytes or not b_bytes:
             continue
         ratios.append(100.0 * s_bytes / b_bytes)
@@ -141,13 +504,7 @@ def _compute_cache_ratio_pct(
 
 
 def _format_bytes(value: int | None) -> str:
-    """Compact human-readable size. Powers of 1024 with two-decimal MiB / GiB.
-
-    Issue #639: the 8 GB cache-size budget the project tracks against
-    real-world workspaces (fastled/fbuild) needs to be visible in the
-    rendered headline alongside the speedup, so the report uses GiB above
-    1 GiB and MiB below — same convention the GitHub Actions cache UI uses.
-    """
+    """Compact human-readable size. Powers of 1024 with two-decimal MiB / GiB (Issue #639)."""
     if value is None:
         return "n/a"
     if value < 1024 * 1024:
@@ -164,7 +521,7 @@ def _format_bool(value: bool | None) -> str:
 
 
 def _generated_at_utc() -> str:
-    override = os.environ.get("BENCHMARK_GENERATED_AT_UTC")
+    override = get_env_nonempty(EnvKey.BENCHMARK_GENERATED_AT_UTC)
     if override:
         return override
     return (
@@ -187,107 +544,99 @@ def _human_datetime_utc(value: str) -> str:
     return f"{parsed.strftime('%B')} {parsed.day}, {parsed.year} at {hour}:{parsed:%M} {parsed:%p} UTC"
 
 
-def _load_config() -> tuple[dict[str, Any], Path]:
-    config_path = Path(os.environ.get("BENCHMARK_CONFIG_PATH", DEFAULT_CONFIG_PATH))
+def _parse_config(raw: Mapping[str, Any], config_path: Path) -> BenchmarkConfig:
+    raw_site = raw["site"]
+    site = SiteConfig(
+        title=str(raw_site["title"]),
+        soldr_note=raw_site.get("soldr_note"),
+        base_competitor=str(raw_site["base_competitor"]),
+        default_target=str(raw_site.get("default_target", DEFAULT_TARGET)),
+    )
+    competitors = tuple(
+        CompetitorSpec(
+            id=str(comp_id),
+            label=str(comp["label"]),
+            backend=str(comp["backend"]),
+            show=bool(comp.get("show", True)),
+            raw=dict(comp),
+        )
+        for comp_id, comp in raw["competitors"].items()
+        if comp.get("show", True)
+    )
+    profiles = tuple(
+        ProfileSpec(
+            id=str(profile["id"]),
+            label=str(profile["label"]),
+            command=str(profile["command"]),
+        )
+        for profile in raw["profiles"]
+    )
+    mutations = tuple(
+        MutationSpec(
+            id=str(mutation["id"]),
+            label=str(mutation["label"]),
+            path=str(mutation["path"]),
+            raw=dict(mutation),
+        )
+        for mutation in raw.get("mutations", [])
+    )
+    raw_native = raw.get("native_sqlite", {})
+    native_sqlite = NativeSqliteConfig(
+        issue=raw_native.get("issue"),
+        label=str(raw_native.get("label", "Native SQLite")),
+        mode=str(raw_native.get("mode", "report-only")),
+        fixture_manifest=raw_native.get("fixture_manifest"),
+        command=raw_native.get("command"),
+        policies=dict(raw_native.get("policies", {})),
+        targets=list(raw_native.get("targets", [])),
+    )
+    raw_phase1 = raw.get("phase1")
+    phase1 = (
+        Phase1Config(
+            issue=raw_phase1.get("issue"),
+            runner=str(raw_phase1["runner"]),
+            target=str(raw_phase1["target"]),
+            default_threshold_ratio=float(raw_phase1["default_threshold_ratio"]),
+            command=str(raw_phase1["command"]),
+        )
+        if raw_phase1 is not None
+        else None
+    )
+    return BenchmarkConfig(
+        config_path=config_path,
+        site=site,
+        competitors=competitors,
+        profiles=profiles,
+        mutations=mutations,
+        native_sqlite=native_sqlite,
+        phase1=phase1,
+    )
+
+
+def _load_config() -> BenchmarkConfig:
+    config_path = get_env_path(EnvKey.BENCHMARK_CONFIG_PATH) or DEFAULT_CONFIG_PATH
     if not config_path.is_absolute():
         config_path = REPO_ROOT / config_path
     config_path = config_path.resolve()
-    return tomllib.loads(config_path.read_text(encoding="utf-8")), config_path
+    raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    return _parse_config(raw, config_path)
 
 
-def _mutation_by_id(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {mutation["id"]: mutation for mutation in config.get("mutations", [])}
+def _mutation_by_id(config: BenchmarkConfig) -> dict[str, MutationSpec]:
+    return {mutation.id: mutation for mutation in config.mutations}
 
 
 def _format_command(template: str, target: str) -> str:
     return template.format_map(_SafeFormatDict(target=target))
 
 
-def _load_results(
-    config: dict[str, Any],
-) -> tuple[
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-]:
-    input_path = Path(os.environ["BENCHMARK_INPUT_JSON"])
-    payload = json.loads(input_path.read_text(encoding="utf-8"))
-    raw_results = payload["results"] if isinstance(payload, dict) else payload
-    native_sqlite_results = (
-        _load_native_sqlite_results(config, payload)
-        if isinstance(payload, dict)
-        else []
+def _resolve_target(config: BenchmarkConfig) -> str:
+    return (
+        get_env_nonempty(EnvKey.BENCHMARK_COMMAND_TARGET) or config.site.default_target
     )
 
-    site = config["site"]
-    target = os.environ.get("BENCHMARK_COMMAND_TARGET") or site.get(
-        "default_target", DEFAULT_TARGET
-    )
-    competitors = [
-        {"id": competitor_id, **competitor}
-        for competitor_id, competitor in config["competitors"].items()
-        if competitor.get("show", True)
-    ]
-    competitor_by_id = {competitor["id"]: competitor for competitor in competitors}
-    profiles = list(config["profiles"])
-    profile_by_id = {profile["id"]: profile for profile in profiles}
-    mutations = list(config["mutations"])
-    mutation_by_id = _mutation_by_id(config)
 
-    results: list[dict[str, Any]] = []
-    for raw_result in raw_results:
-        competitor = competitor_by_id[raw_result["competitor"]]
-        profile = profile_by_id[raw_result["profile"]]
-        mutation = mutation_by_id[raw_result["mutation"]]
-        results.append(
-            {
-                "competitor": competitor["id"],
-                "competitor_label": competitor["label"],
-                "backend": competitor["backend"],
-                "profile": profile["id"],
-                "profile_label": profile["label"],
-                "mutation": mutation["id"],
-                "mutation_label": mutation["label"],
-                "mutation_path": mutation["path"],
-                "command": _format_command(profile["command"], target),
-                "result": raw_result.get("result", "success"),
-                "cold_seconds": _round_metric(
-                    _read_float(raw_result.get("cold_seconds"))
-                ),
-                "warm_seconds": _round_metric(
-                    _read_float(raw_result.get("warm_seconds"))
-                ),
-                "saved_seconds": _round_metric(
-                    _read_float(raw_result.get("saved_seconds"))
-                ),
-                "speedup_ratio": _round_metric(
-                    _read_float(raw_result.get("speedup_ratio"))
-                ),
-                "cache_hit": _read_bool(raw_result.get("cache_hit")),
-                "cache_hit_detail": raw_result.get("cache_hit_detail") or None,
-                "cache_dir_bytes": _read_int(raw_result.get("cache_dir_bytes")),
-                "archive_seconds": _read_float(raw_result.get("archive_seconds")),
-                "archive_bytes": _read_int(raw_result.get("archive_bytes")),
-                "restore_seconds": _read_float(raw_result.get("restore_seconds")),
-                "restored_warm_seconds": _read_float(
-                    raw_result.get("restored_warm_seconds")
-                ),
-                "cross_pr_seed_seconds": _read_float(
-                    raw_result.get("cross_pr_seed_seconds")
-                ),
-                "cross_pr_build_seconds": _read_float(
-                    raw_result.get("cross_pr_build_seconds")
-                ),
-                "threshold_failed": bool(raw_result.get("threshold_failed", False)),
-            }
-        )
-
-    return results, native_sqlite_results, competitors, profiles, mutations
-
-
-def _raw_native_sqlite_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
+def _raw_native_sqlite_rows(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
     rows = payload.get("native_sqlite", [])
     if isinstance(rows, dict):
         rows = rows.get("results", [rows])
@@ -299,319 +648,344 @@ def _raw_native_sqlite_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _load_native_sqlite_results(
-    config: dict[str, Any], payload: dict[str, Any]
-) -> list[dict[str, Any]]:
-    native_config = config.get("native_sqlite", {})
-    command_template = native_config.get("command")
-    results: list[dict[str, Any]] = []
-
+    config: BenchmarkConfig, payload: Mapping[str, Any]
+) -> tuple[NativeSqliteResult, ...]:
+    command_template = config.native_sqlite.command
+    results: list[NativeSqliteResult] = []
     for raw_result in _raw_native_sqlite_rows(payload):
         target = str(raw_result.get("target") or "unknown")
         command = raw_result.get("command")
         if not command and command_template:
             command = _format_command(command_template, target)
         results.append(
-            {
-                "target": target,
-                "runner": raw_result.get("runner") or "unknown",
-                "os": raw_result.get("os") or "unknown",
-                "arch": raw_result.get("arch") or "unknown",
-                "policy": raw_result.get("policy") or "unknown",
-                "command": command,
-                "result": raw_result.get("result", "success"),
-                "cold_seconds": _round_metric(
-                    _read_float(raw_result.get("cold_seconds"))
-                ),
-                "seed_seconds": _round_metric(
-                    _read_float(raw_result.get("seed_seconds"))
-                ),
-                "warm_seconds": _round_metric(
-                    _read_float(raw_result.get("warm_seconds"))
-                ),
-                "speedup_ratio": _round_metric(
+            NativeSqliteResult(
+                target=target,
+                runner=str(raw_result.get("runner") or "unknown"),
+                os=str(raw_result.get("os") or "unknown"),
+                arch=str(raw_result.get("arch") or "unknown"),
+                policy=str(raw_result.get("policy") or "unknown"),
+                command=str(command) if command is not None else None,
+                result=str(raw_result.get("result", JobResultStatus.SUCCESS.value)),
+                cold_seconds=_round_metric(_read_float(raw_result.get("cold_seconds"))),
+                seed_seconds=_round_metric(_read_float(raw_result.get("seed_seconds"))),
+                warm_seconds=_round_metric(_read_float(raw_result.get("warm_seconds"))),
+                speedup_ratio=_round_metric(
                     _read_float(raw_result.get("speedup_ratio"))
                 ),
-                "cache_hit_detail": raw_result.get("cache_hit_detail") or None,
-                "zccache_stats": raw_result.get("zccache_stats") or {},
-            }
+                cache_hit_detail=raw_result.get("cache_hit_detail") or None,
+                zccache_stats=dict(raw_result.get("zccache_stats") or {}),
+            )
+        )
+    return tuple(results)
+
+
+def _load_results(
+    config: BenchmarkConfig,
+) -> tuple[tuple[BenchmarkResult, ...], tuple[NativeSqliteResult, ...]]:
+    input_path = require_env_path(EnvKey.BENCHMARK_INPUT_JSON)
+    payload = json.loads(input_path.read_text(encoding="utf-8"))
+    raw_results = payload["results"] if isinstance(payload, dict) else payload
+    native_sqlite_results = (
+        _load_native_sqlite_results(config, payload)
+        if isinstance(payload, dict)
+        else ()
+    )
+
+    target = _resolve_target(config)
+    competitor_by_id = {comp.id: comp for comp in config.competitors}
+    profile_by_id = {profile.id: profile for profile in config.profiles}
+    mutation_by_id = _mutation_by_id(config)
+
+    results: list[BenchmarkResult] = []
+    for raw_result in raw_results:
+        competitor = competitor_by_id[raw_result["competitor"]]
+        profile = profile_by_id[raw_result["profile"]]
+        mutation = mutation_by_id[raw_result["mutation"]]
+        result_text = str(raw_result.get("result", JobResultStatus.SUCCESS.value))
+        results.append(
+            BenchmarkResult(
+                competitor=competitor.id,
+                competitor_label=competitor.label,
+                backend=competitor.backend,
+                profile=profile.id,
+                profile_label=profile.label,
+                mutation=mutation.id,
+                mutation_label=mutation.label,
+                mutation_path=mutation.path,
+                command=_format_command(profile.command, target),
+                result=result_text,
+                status=JobResultStatus.parse(result_text),
+                cold_seconds=_round_metric(_read_float(raw_result.get("cold_seconds"))),
+                warm_seconds=_round_metric(_read_float(raw_result.get("warm_seconds"))),
+                saved_seconds=_round_metric(
+                    _read_float(raw_result.get("saved_seconds"))
+                ),
+                speedup_ratio=_round_metric(
+                    _read_float(raw_result.get("speedup_ratio"))
+                ),
+                cache_hit=_read_bool(raw_result.get("cache_hit")),
+                cache_hit_detail=raw_result.get("cache_hit_detail") or None,
+                cache_dir_bytes=_read_int(raw_result.get("cache_dir_bytes")),
+                archive_seconds=_read_float(raw_result.get("archive_seconds")),
+                archive_bytes=_read_int(raw_result.get("archive_bytes")),
+                restore_seconds=_read_float(raw_result.get("restore_seconds")),
+                restored_warm_seconds=_read_float(
+                    raw_result.get("restored_warm_seconds")
+                ),
+                cross_pr_seed_seconds=_read_float(
+                    raw_result.get("cross_pr_seed_seconds")
+                ),
+                cross_pr_build_seconds=_read_float(
+                    raw_result.get("cross_pr_build_seconds")
+                ),
+                threshold_failed=bool(raw_result.get("threshold_failed", False)),
+            )
         )
 
-    return results
+    return tuple(results), native_sqlite_results
 
 
-def _build_report(
-    config: dict[str, Any],
-    config_path: Path,
-    results: list[dict[str, Any]],
-    native_sqlite_results: list[dict[str, Any]],
-    competitors: list[dict[str, Any]],
-    profiles: list[dict[str, Any]],
-    mutations: list[dict[str, Any]],
-) -> dict[str, Any]:
-    site = config["site"]
-    target = os.environ.get("BENCHMARK_COMMAND_TARGET") or site.get(
-        "default_target", DEFAULT_TARGET
+def _build_comparison_rows(
+    config: BenchmarkConfig,
+    results: tuple[BenchmarkResult, ...],
+    visible_mutations: tuple[MutationSpec, ...],
+) -> tuple[ComparisonRow, ...]:
+    base_competitor_id = config.site.base_competitor
+    results_by_key: dict[tuple[str, str], dict[str, BenchmarkResult]] = defaultdict(
+        dict
     )
-    base_competitor_id = site["base_competitor"]
-    measured_mutation_ids = {result["mutation"] for result in results}
-    visible_mutations = [
-        mutation for mutation in mutations if mutation["id"] in measured_mutation_ids
-    ]
-    results_by_key: dict[tuple[str, str], dict[str, dict[str, Any]]] = defaultdict(dict)
     for result in results:
-        results_by_key[(result["profile"], result["mutation"])][
-            result["competitor"]
-        ] = result
+        results_by_key[(result.profile, result.mutation)][result.competitor] = result
 
-    comparison_rows: list[dict[str, Any]] = []
-    for profile in profiles:
+    rows: list[ComparisonRow] = []
+    for profile in config.profiles:
         for mutation in visible_mutations:
-            key = (profile["id"], mutation["id"])
-            competitor_results = results_by_key.get(key, {})
-            visible_results = {
-                competitor["id"]: competitor_results.get(competitor["id"])
-                for competitor in competitors
+            competitor_results = results_by_key.get((profile.id, mutation.id), {})
+            visible_results: dict[str, BenchmarkResult | None] = {
+                competitor.id: competitor_results.get(competitor.id)
+                for competitor in config.competitors
             }
-
             soldr_result = visible_results.get("soldr")
             base_result = visible_results.get(base_competitor_id)
-            soldr_vs_base = None
+            soldr_vs_base: float | None = None
             if (
-                soldr_result
-                and base_result
-                and soldr_result["result"] == "success"
-                and base_result["result"] == "success"
-                and soldr_result["warm_seconds"] is not None
-                and base_result["warm_seconds"] is not None
+                soldr_result is not None
+                and base_result is not None
+                and soldr_result.status is JobResultStatus.SUCCESS
+                and base_result.status is JobResultStatus.SUCCESS
+                and soldr_result.warm_seconds is not None
+                and base_result.warm_seconds is not None
             ):
                 soldr_vs_base = _round_metric(
                     _percent_less_time(
-                        base_result["warm_seconds"], soldr_result["warm_seconds"]
+                        base_result.warm_seconds, soldr_result.warm_seconds
                     )
                 )
-
-            comparison_rows.append(
-                {
-                    "profile": profile["id"],
-                    "profile_label": profile["label"],
-                    "mutation": mutation["id"],
-                    "mutation_label": mutation["label"],
-                    "competitors": visible_results,
-                    "soldr_vs_base_warm_percent": soldr_vs_base,
-                }
+            rows.append(
+                ComparisonRow(
+                    profile=profile.id,
+                    profile_label=profile.label,
+                    mutation=mutation.id,
+                    mutation_label=mutation.label,
+                    competitors=visible_results,
+                    soldr_vs_base_warm_percent=soldr_vs_base,
+                )
             )
+    return tuple(rows)
 
+
+def _build_headline(
+    comparison_rows: tuple[ComparisonRow, ...], base_competitor_id: str
+) -> str:
     comparison_values = [
-        row["soldr_vs_base_warm_percent"]
+        row.soldr_vs_base_warm_percent
         for row in comparison_rows
-        if row["soldr_vs_base_warm_percent"] is not None
+        if row.soldr_vs_base_warm_percent is not None
     ]
+    if not comparison_values:
+        return "No successful soldr vs target-cache comparisons yet."
+
     soldr_wins = sum(1 for value in comparison_values if value > 0)
-    headline = "No successful soldr vs target-cache comparisons yet."
-    if comparison_values:
-        average = sum(comparison_values) / len(comparison_values)
-        trend = "faster" if average >= 0 else "slower"
-        # Issue #639: same-job-seed warm timing is almost-tied; the real
-        # advantage soldr ships in CI is a substantially smaller on-disk
-        # cache (~half target-cache's in this workspace, since #640 wired the
-        # measurement). Surface that ratio in the headline so the rendered
-        # page doesn't read like "soldr is X% slower" without context.
-        cache_ratio_pct = _compute_cache_ratio_pct(comparison_rows, base_competitor_id)
-        cache_clause = ""
-        if cache_ratio_pct is not None and cache_ratio_pct < 95:
-            cache_clause = (
-                f"; soldr's cache is {cache_ratio_pct:.0f}% the size of target-cache's"
-            )
-        # Issue #650: when the operator dispatches the workflow with
-        # `include_cross_pr=true`, the per-row `cross_pr_build_seconds`
-        # values carry the structural-advantage story — target-cache cannot
-        # share artifacts between two PRs that touch different files,
-        # soldr's content-addressed cache can. Surface the overall
-        # speedup (sum/sum across rows where both backends produced a
-        # number) so the headline reflects the actual measured win when
-        # the scenario was exercised. Clause stays absent on scheduled
-        # runs that don't populate the fields.
-        cross_pr_speedup = _compute_cross_pr_speedup(
-            comparison_rows, base_competitor_id
+    average = sum(comparison_values) / len(comparison_values)
+    trend = TrendDirection.FASTER if average >= 0 else TrendDirection.SLOWER
+    cache_ratio_pct = _compute_cache_ratio_pct(comparison_rows, base_competitor_id)
+    cache_clause = ""
+    if cache_ratio_pct is not None and cache_ratio_pct < 95:
+        cache_clause = (
+            f"; soldr's cache is {cache_ratio_pct:.0f}% the size of target-cache's"
         )
-        cross_pr_clause = ""
-        if cross_pr_speedup is not None and cross_pr_speedup["max"] >= 1.10:
-            # Use the range to capture both the expensive-cell floor and
-            # the cheap-cell ceiling. Single-number aggregates hide that
-            # cheap profiles routinely clear 2x while release builds drag
-            # the average down to ~1.55x. Mean reports the typical-cell
-            # win for a headline reader.
-            cross_pr_clause = (
-                f"; in the cross-PR cache-sharing scenario, soldr is "
-                f"{cross_pr_speedup['min']:.1f}×-{cross_pr_speedup['max']:.1f}× "
-                f"faster than target-cache (mean {cross_pr_speedup['mean']:.2f}×)"
-            )
-        headline = (
-            f"Across {len(comparison_values)} configured comparisons, soldr is "
-            f"{abs(average):.2f}% {trend} on warm time than target-cache and leads "
-            f"{soldr_wins} rows{cache_clause}{cross_pr_clause}."
+    cross_pr_speedup = _compute_cross_pr_speedup(comparison_rows, base_competitor_id)
+    cross_pr_clause = ""
+    if cross_pr_speedup is not None and cross_pr_speedup.max >= 1.10:
+        cross_pr_clause = (
+            f"; in the cross-PR cache-sharing scenario, soldr is "
+            f"{cross_pr_speedup.min:.1f}×-{cross_pr_speedup.max:.1f}× "
+            f"faster than target-cache (mean {cross_pr_speedup.mean:.2f}×)"
         )
+    return (
+        f"Across {len(comparison_values)} configured comparisons, soldr is "
+        f"{abs(average):.2f}% {trend.value} on warm time than target-cache and leads "
+        f"{soldr_wins} rows{cache_clause}{cross_pr_clause}."
+    )
 
-    profile_commands = [
-        {
-            "id": profile["id"],
-            "label": profile["label"],
-            "command": _format_command(
-                profile["command"],
-                target,
-            ),
-        }
-        for profile in profiles
-    ]
 
+def _build_report(
+    config: BenchmarkConfig,
+    results: tuple[BenchmarkResult, ...],
+    native_sqlite_results: tuple[NativeSqliteResult, ...],
+) -> BenchmarkReport:
+    target = _resolve_target(config)
+    measured_mutation_ids = {result.mutation for result in results}
+    visible_mutations = tuple(
+        mutation
+        for mutation in config.mutations
+        if mutation.id in measured_mutation_ids
+    )
+    comparison_rows = _build_comparison_rows(config, results, visible_mutations)
+    headline = _build_headline(comparison_rows, config.site.base_competitor)
+    profile_commands = tuple(
+        ProfileCommand(
+            id=profile.id,
+            label=profile.label,
+            command=_format_command(profile.command, target),
+        )
+        for profile in config.profiles
+    )
     generated_at_utc = _generated_at_utc()
-    report = {
-        "workflow": "cache-benchmark.yml",
-        "config_path": str(config_path.relative_to(REPO_ROOT)),
-        "requested_scenario": os.environ["SCENARIO"],
-        "threshold_ratio": _round_metric(float(os.environ["THRESHOLD_RATIO"])),
-        "headline": headline,
-        "metadata": {
-            "generated_at_utc": generated_at_utc,
-            "last_executed_at_human": _human_datetime_utc(generated_at_utc),
-            "git_sha": os.environ.get("GITHUB_SHA") or "unknown",
-            "github_run_id": os.environ.get("GITHUB_RUN_ID") or "local",
-            "runner_os": os.environ.get("RUNNER_OS") or "unknown",
-            "runner_arch": os.environ.get("RUNNER_ARCH") or "unknown",
-            "target": target,
-        },
-        "site": {
-            "title": site["title"],
-            "soldr_note": site.get("soldr_note"),
-            "base_competitor": base_competitor_id,
-        },
-        "competitors": competitors,
-        "profiles": profile_commands,
-        "mutations": visible_mutations,
-        "comparisons": comparison_rows,
-        "results": results,
-        "metric_definition": {
-            "speedup_ratio": "cold_seconds / warm_seconds",
-            "soldr_vs_base_warm_percent": "(base_warm_seconds - soldr_warm_seconds) / base_warm_seconds * 100",
-        },
-    }
+    metadata = ReportMetadata(
+        generated_at_utc=generated_at_utc,
+        last_executed_at_human=_human_datetime_utc(generated_at_utc),
+        git_sha=get_env_nonempty(EnvKey.GITHUB_SHA, "unknown"),
+        github_run_id=get_env_nonempty(EnvKey.GITHUB_RUN_ID, "local"),
+        runner_os=get_env_nonempty(EnvKey.RUNNER_OS, "unknown"),
+        runner_arch=get_env_nonempty(EnvKey.RUNNER_ARCH, "unknown"),
+        target=target,
+    )
+    native_section: NativeSqliteReportSection | None = None
     if native_sqlite_results:
-        native_config = config.get("native_sqlite", {})
-        report["native_sqlite"] = {
-            "issue": native_config.get("issue"),
-            "label": native_config.get("label", "Native SQLite"),
-            "mode": native_config.get("mode", "report-only"),
-            "fixture_manifest": native_config.get("fixture_manifest"),
-            "command": native_config.get("command"),
-            "policies": native_config.get("policies", {}),
-            "targets": native_config.get("targets", []),
-            "results": native_sqlite_results,
-        }
+        native_cfg = config.native_sqlite
+        native_section = NativeSqliteReportSection(
+            issue=native_cfg.issue,
+            label=native_cfg.label,
+            mode=native_cfg.mode,
+            fixture_manifest=native_cfg.fixture_manifest,
+            command=native_cfg.command,
+            policies=native_cfg.policies,
+            targets=native_cfg.targets,
+            results=native_sqlite_results,
+        )
+    return BenchmarkReport(
+        workflow="cache-benchmark.yml",
+        config_path=str(config.config_path.relative_to(REPO_ROOT)),
+        requested_scenario=require_env(EnvKey.SCENARIO),
+        threshold_ratio=_round_metric(float(require_env(EnvKey.THRESHOLD_RATIO))),
+        headline=headline,
+        metadata=metadata,
+        site=ReportSiteSummary(
+            title=config.site.title,
+            soldr_note=config.site.soldr_note,
+            base_competitor=config.site.base_competitor,
+        ),
+        competitors=config.competitors,
+        profiles=profile_commands,
+        mutations=visible_mutations,
+        comparisons=comparison_rows,
+        results=results,
+        native_sqlite=native_section,
+    )
 
-    return report
 
-
-def _write_json_report(report: dict[str, Any]) -> None:
-    output_path = Path(os.environ["BENCHMARK_SUMMARY_JSON"])
+def _write_json_report(report: BenchmarkReport) -> None:
+    output_path = require_env_path(EnvKey.BENCHMARK_SUMMARY_JSON)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    output_path.write_text(
+        json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8"
+    )
 
 
-def _comparison_result(
-    row: dict[str, Any], competitor_id: str
-) -> dict[str, Any] | None:
-    return row["competitors"].get(competitor_id)
-
-
-def _build_table_rows(report: dict[str, Any]) -> str:
+def _build_table_rows(report: BenchmarkReport) -> str:
     rows: list[str] = []
-    for row in report["comparisons"]:
-        soldr = _comparison_result(row, "soldr") or {}
-        baseline = _comparison_result(row, report["site"]["base_competitor"]) or {}
+    for row in report.comparisons:
+        soldr = row.competitor("soldr")
+        baseline = row.competitor(report.site.base_competitor)
         rows.append(
             "<tr>"
-            f"<td>{escape(row['profile_label'])}</td>"
-            f"<td>{escape(row['mutation_label'])}</td>"
-            f"<td>{_format_seconds(soldr.get('cold_seconds'))}</td>"
-            f"<td>{_format_seconds(soldr.get('warm_seconds'))}</td>"
-            f"<td>{_format_ratio(soldr.get('speedup_ratio'))}</td>"
-            f"<td>{_format_bytes(soldr.get('cache_dir_bytes'))}</td>"
-            f"<td>{_format_seconds(baseline.get('cold_seconds'))}</td>"
-            f"<td>{_format_seconds(baseline.get('warm_seconds'))}</td>"
-            f"<td>{_format_ratio(baseline.get('speedup_ratio'))}</td>"
-            f"<td>{_format_bytes(baseline.get('cache_dir_bytes'))}</td>"
-            f"<td>{_format_percent(row['soldr_vs_base_warm_percent'])}</td>"
+            f"<td>{escape(row.profile_label)}</td>"
+            f"<td>{escape(row.mutation_label)}</td>"
+            f"<td>{_format_seconds(soldr.cold_seconds if soldr else None)}</td>"
+            f"<td>{_format_seconds(soldr.warm_seconds if soldr else None)}</td>"
+            f"<td>{_format_ratio(soldr.speedup_ratio if soldr else None)}</td>"
+            f"<td>{_format_bytes(soldr.cache_dir_bytes if soldr else None)}</td>"
+            f"<td>{_format_seconds(baseline.cold_seconds if baseline else None)}</td>"
+            f"<td>{_format_seconds(baseline.warm_seconds if baseline else None)}</td>"
+            f"<td>{_format_ratio(baseline.speedup_ratio if baseline else None)}</td>"
+            f"<td>{_format_bytes(baseline.cache_dir_bytes if baseline else None)}</td>"
+            f"<td>{_format_percent(row.soldr_vs_base_warm_percent)}</td>"
             "</tr>"
         )
     return "\n".join(rows)
 
 
-def _build_profile_command_items(report: dict[str, Any]) -> str:
-    items: list[str] = []
-    for profile in report["profiles"]:
-        items.append(
-            "<li>"
-            f"<strong>{escape(profile['label'])}</strong>: "
-            f"<code>{escape(profile['command'])}</code>"
-            "</li>"
-        )
-    return "\n".join(items)
+def _build_profile_command_items(report: BenchmarkReport) -> str:
+    return "\n".join(
+        f"<li><strong>{escape(profile.label)}</strong>: <code>{escape(profile.command)}</code></li>"
+        for profile in report.profiles
+    )
 
 
-def _native_sqlite_results(report: dict[str, Any]) -> list[dict[str, Any]]:
-    native = report.get("native_sqlite")
-    if not native:
-        return []
-    return native.get("results", [])
+def _native_sqlite_results(report: BenchmarkReport) -> tuple[NativeSqliteResult, ...]:
+    if report.native_sqlite is None:
+        return ()
+    return report.native_sqlite.results
 
 
-def _build_native_sqlite_table_rows(report: dict[str, Any]) -> str:
+def _build_native_sqlite_table_rows(report: BenchmarkReport) -> str:
     rows: list[str] = []
     for result in _native_sqlite_results(report):
         rows.append(
             "<tr>"
-            f"<td><code>{escape(result['target'])}</code></td>"
-            f"<td>{escape(result['runner'])}</td>"
-            f"<td>{escape(result['policy'])}</td>"
-            f"<td>{escape(result['result'])}</td>"
-            f"<td>{_format_seconds(result.get('cold_seconds'))}</td>"
-            f"<td>{_format_seconds(result.get('seed_seconds'))}</td>"
-            f"<td>{_format_seconds(result.get('warm_seconds'))}</td>"
-            f"<td>{_format_ratio(result.get('speedup_ratio'))}</td>"
+            f"<td><code>{escape(result.target)}</code></td>"
+            f"<td>{escape(result.runner)}</td>"
+            f"<td>{escape(result.policy)}</td>"
+            f"<td>{escape(result.result)}</td>"
+            f"<td>{_format_seconds(result.cold_seconds)}</td>"
+            f"<td>{_format_seconds(result.seed_seconds)}</td>"
+            f"<td>{_format_seconds(result.warm_seconds)}</td>"
+            f"<td>{_format_ratio(result.speedup_ratio)}</td>"
             "</tr>"
         )
     return "\n".join(rows)
 
 
-def _restore_phase_rows(
-    report: dict[str, Any],
-) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
-    """Yield (row, soldr_result, baseline_result) when restore-phase data exists.
+def _has_restore_metrics(result: BenchmarkResult | None) -> bool:
+    if result is None:
+        return False
+    return any(
+        value is not None
+        for value in (
+            result.archive_seconds,
+            result.archive_bytes,
+            result.restore_seconds,
+            result.restored_warm_seconds,
+        )
+    )
 
-    Issue #639: PR #644 added `archive_*` / `restore_*` / `restored_warm_*`
-    fields per row when the operator dispatches the workflow with
-    `include_restore_phase=true`. The section only renders when *any* row
-    has the data, so the scheduled-run page stays unchanged.
-    """
-    base_competitor_id = report["site"]["base_competitor"]
-    out: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
-    for row in report["comparisons"]:
-        soldr = _comparison_result(row, "soldr") or {}
-        base = _comparison_result(row, base_competitor_id) or {}
-        if any(
-            soldr.get(key) is not None or base.get(key) is not None
-            for key in (
-                "archive_seconds",
-                "archive_bytes",
-                "restore_seconds",
-                "restored_warm_seconds",
-            )
-        ):
+
+def _restore_phase_rows(
+    report: BenchmarkReport,
+) -> list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]]:
+    """Yield (row, soldr_result, baseline_result) when restore-phase data exists (Issue #639)."""
+    base_competitor_id = report.site.base_competitor
+    out: list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]] = []
+    for row in report.comparisons:
+        soldr = row.competitor("soldr")
+        base = row.competitor(base_competitor_id)
+        if _has_restore_metrics(soldr) or _has_restore_metrics(base):
             out.append((row, soldr, base))
     return out
 
 
-def _build_restore_phase_section(report: dict[str, Any]) -> str:
+def _build_restore_phase_section(report: BenchmarkReport) -> str:
     rows_with_data = _restore_phase_rows(report)
     if not rows_with_data:
         return ""
@@ -619,16 +993,16 @@ def _build_restore_phase_section(report: dict[str, Any]) -> str:
     for row, soldr, base in rows_with_data:
         table_rows.append(
             "<tr>"
-            f"<td>{escape(row['profile_label'])}</td>"
-            f"<td>{escape(row['mutation_label'])}</td>"
-            f"<td>{_format_bytes(soldr.get('archive_bytes'))}</td>"
-            f"<td>{_format_seconds(soldr.get('archive_seconds'))}</td>"
-            f"<td>{_format_seconds(soldr.get('restore_seconds'))}</td>"
-            f"<td>{_format_seconds(soldr.get('restored_warm_seconds'))}</td>"
-            f"<td>{_format_bytes(base.get('archive_bytes'))}</td>"
-            f"<td>{_format_seconds(base.get('archive_seconds'))}</td>"
-            f"<td>{_format_seconds(base.get('restore_seconds'))}</td>"
-            f"<td>{_format_seconds(base.get('restored_warm_seconds'))}</td>"
+            f"<td>{escape(row.profile_label)}</td>"
+            f"<td>{escape(row.mutation_label)}</td>"
+            f"<td>{_format_bytes(soldr.archive_bytes if soldr else None)}</td>"
+            f"<td>{_format_seconds(soldr.archive_seconds if soldr else None)}</td>"
+            f"<td>{_format_seconds(soldr.restore_seconds if soldr else None)}</td>"
+            f"<td>{_format_seconds(soldr.restored_warm_seconds if soldr else None)}</td>"
+            f"<td>{_format_bytes(base.archive_bytes if base else None)}</td>"
+            f"<td>{_format_seconds(base.archive_seconds if base else None)}</td>"
+            f"<td>{_format_seconds(base.restore_seconds if base else None)}</td>"
+            f"<td>{_format_seconds(base.restored_warm_seconds if base else None)}</td>"
             "</tr>"
         )
     return f"""
@@ -667,46 +1041,51 @@ def _build_restore_phase_section(report: dict[str, Any]) -> str:
 """
 
 
-def _cross_pr_rows(
-    report: dict[str, Any],
-) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
-    """Yield (row, soldr_result, baseline_result) when cross-PR data exists.
+def _has_cross_pr_metrics(result: BenchmarkResult | None) -> bool:
+    if result is None:
+        return False
+    return (
+        result.cross_pr_seed_seconds is not None
+        or result.cross_pr_build_seconds is not None
+    )
 
-    Issue #650: only renders when at least one row has the cross-PR fields
-    populated, so scheduled runs are unaffected.
-    """
-    base_competitor_id = report["site"]["base_competitor"]
-    out: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
-    for row in report["comparisons"]:
-        soldr = _comparison_result(row, "soldr") or {}
-        base = _comparison_result(row, base_competitor_id) or {}
-        if any(
-            soldr.get(key) is not None or base.get(key) is not None
-            for key in ("cross_pr_seed_seconds", "cross_pr_build_seconds")
-        ):
+
+def _cross_pr_rows(
+    report: BenchmarkReport,
+) -> list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]]:
+    """Yield (row, soldr_result, baseline_result) when cross-PR data exists (Issue #650)."""
+    base_competitor_id = report.site.base_competitor
+    out: list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]] = []
+    for row in report.comparisons:
+        soldr = row.competitor("soldr")
+        base = row.competitor(base_competitor_id)
+        if _has_cross_pr_metrics(soldr) or _has_cross_pr_metrics(base):
             out.append((row, soldr, base))
     return out
 
 
-def _build_cross_pr_section(report: dict[str, Any]) -> str:
+def _build_cross_pr_section(report: BenchmarkReport) -> str:
     rows = _cross_pr_rows(report)
     if not rows:
         return ""
     table_rows: list[str] = []
     for row, soldr, base in rows:
-        s_seed = soldr.get("cross_pr_seed_seconds")
-        s_build = soldr.get("cross_pr_build_seconds")
-        b_seed = base.get("cross_pr_seed_seconds")
-        b_build = base.get("cross_pr_build_seconds")
+        s_seed = soldr.cross_pr_seed_seconds if soldr else None
+        s_build = soldr.cross_pr_build_seconds if soldr else None
+        b_seed = base.cross_pr_seed_seconds if base else None
+        b_build = base.cross_pr_build_seconds if base else None
         speedup = (
             f"{b_build / s_build:.2f}x"
-            if s_build and b_build and s_build > 0 and b_build > 0
+            if s_build is not None
+            and b_build is not None
+            and s_build > 0
+            and b_build > 0
             else "n/a"
         )
         table_rows.append(
             "<tr>"
-            f"<td>{escape(row['profile_label'])}</td>"
-            f"<td>{escape(row['mutation_label'])}</td>"
+            f"<td>{escape(row.profile_label)}</td>"
+            f"<td>{escape(row.mutation_label)}</td>"
             f"<td>{_format_seconds(s_seed)}</td>"
             f"<td>{_format_seconds(s_build)}</td>"
             f"<td>{_format_seconds(b_seed)}</td>"
@@ -750,18 +1129,20 @@ def _build_cross_pr_section(report: dict[str, Any]) -> str:
 """
 
 
-def _build_native_sqlite_section(report: dict[str, Any]) -> str:
-    native = report.get("native_sqlite")
-    if not native or not _native_sqlite_results(report):
+def _build_native_sqlite_section(report: BenchmarkReport) -> str:
+    native = report.native_sqlite
+    if native is None or not native.results:
         return ""
-    issue = native.get("issue")
-    issue_text = f"issue #{issue}" if issue is not None else "native cache tracking"
-    mode = native.get("mode", "report-only")
+    issue_text = (
+        f"issue #{native.issue}"
+        if native.issue is not None
+        else "native cache tracking"
+    )
     return f"""
       <h2>Native SQLite</h2>
       <p class="meta">
         Report-only bundled SQLite native C benchmark for {escape(issue_text)}.
-        Mode: {escape(mode)}.
+        Mode: {escape(native.mode)}.
       </p>
       <div class="table-wrap">
         <table>
@@ -785,29 +1166,32 @@ def _build_native_sqlite_section(report: dict[str, Any]) -> str:
 """
 
 
-def _metadata_line(report: dict[str, Any]) -> str:
-    metadata = report["metadata"]
-    git_sha = metadata["git_sha"]
-    short_sha = git_sha[:12] if git_sha != "unknown" else git_sha
-    last_executed = (
-        metadata.get("last_executed_at_human") or metadata["generated_at_utc"]
+def _metadata_line(report: BenchmarkReport) -> str:
+    metadata = report.metadata
+    short_sha = (
+        metadata.git_sha[:12] if metadata.git_sha != "unknown" else metadata.git_sha
     )
+    last_executed = metadata.last_executed_at_human or metadata.generated_at_utc
     return (
         f"Last run {last_executed} | "
         f"SHA {short_sha} | "
-        f"{metadata['runner_os']}/{metadata['runner_arch']} | "
-        f"Target {metadata['target']}"
+        f"{metadata.runner_os}/{metadata.runner_arch} | "
+        f"Target {metadata.target}"
     )
 
 
-def _build_html_page(report: dict[str, Any]) -> str:
-    soldr_note = report["site"].get("soldr_note") or ""
+def _format_threshold(threshold: float | None) -> str:
+    return "n/a" if threshold is None else f"{threshold:.2f}x"
+
+
+def _build_html_page(report: BenchmarkReport) -> str:
+    soldr_note = report.site.soldr_note or ""
     return f"""<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{escape(report["site"]["title"])}</title>
+    <title>{escape(report.site.title)}</title>
     <style>
       body {{
         margin: 0;
@@ -882,12 +1266,12 @@ def _build_html_page(report: dict[str, Any]) -> str:
   </head>
   <body>
     <main>
-      <h1>{escape(report["site"]["title"])}</h1>
-      <p>{escape(report["headline"])}</p>
+      <h1>{escape(report.site.title)}</h1>
+      <p>{escape(report.headline)}</p>
       <p class="meta">
-        Workflow: {escape(report["workflow"])} |
-        Scenario: {escape(report["requested_scenario"])} |
-        Threshold: {report["threshold_ratio"]:.2f}x
+        Workflow: {escape(report.workflow)} |
+        Scenario: {escape(report.requested_scenario)} |
+        Threshold: {_format_threshold(report.threshold_ratio)}
       </p>
       <p class="meta">{escape(_metadata_line(report))}</p>
       <p class="note">
@@ -936,21 +1320,24 @@ def _build_html_page(report: dict[str, Any]) -> str:
       <ul>
         {_build_profile_command_items(report)}
       </ul>
-      <p class="footer">Config: <code>{escape(report["config_path"])}</code>.</p>
+      <p class="footer">Config: <code>{escape(report.config_path)}</code>.</p>
     </main>
   </body>
 </html>
 """
 
 
-def _load_image_font(size: int, bold: bool = False) -> Any:
+def _import_pillow_module(module_name: str) -> Any:
     try:
-        from PIL import ImageFont
+        return importlib.import_module(module_name)
     except ImportError as exc:
         raise SystemExit(
             "Pillow is required to generate benchmark.jpg. Install it with `python -m pip install pillow`."
         ) from exc
 
+
+def _load_image_font(size: int, bold: bool = False) -> Any:
+    image_font = _import_pillow_module("PIL.ImageFont")
     names = (
         ["DejaVuSans-Bold.ttf", "Arial Bold.ttf"]
         if bold
@@ -962,10 +1349,10 @@ def _load_image_font(size: int, bold: bool = False) -> Any:
     for path in paths:
         if path.exists():
             try:
-                return ImageFont.truetype(str(path), size)
+                return image_font.truetype(str(path), size)
             except OSError:
                 continue
-    return ImageFont.load_default()
+    return image_font.load_default()
 
 
 def _text_width(draw: Any, text: str, font: Any) -> int:
@@ -1001,84 +1388,32 @@ def _wrap_text(
             break
     if current and len(lines) < max_lines:
         lines.append(current)
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
-    if len(lines) == max_lines:
-        original_prefix = " ".join(lines)
-        if len(original_prefix) < len(text):
-            lines[-1] = _truncate_text(draw, lines[-1], font, max_width)
+    lines = lines[:max_lines]
+    if len(lines) == max_lines and len(" ".join(lines)) < len(text):
+        lines[-1] = _truncate_text(draw, lines[-1], font, max_width)
     return lines
 
 
-def _base_competitor_label(report: dict[str, Any]) -> str:
-    base = report["site"]["base_competitor"]
-    for competitor in report["competitors"]:
-        if competitor["id"] == base:
-            return competitor["label"]
+def _base_competitor_label(report: BenchmarkReport) -> str:
+    base = report.site.base_competitor
+    for competitor in report.competitors:
+        if competitor.id == base:
+            return competitor.label
     return base
 
 
-def _write_benchmark_image(report: dict[str, Any], output_path: Path) -> None:
-    try:
-        from PIL import Image, ImageDraw
-    except ImportError as exc:
-        raise SystemExit(
-            "Pillow is required to generate benchmark.jpg. Install it with `python -m pip install pillow`."
-        ) from exc
-
-    width, height = 1200, 630
-    image = Image.new("RGB", (width, height), "#f8f8f6")
-    draw = ImageDraw.Draw(image)
-
-    title_font = _load_image_font(48, bold=True)
-    headline_font = _load_image_font(27, bold=True)
-    body_font = _load_image_font(24)
-    small_font = _load_image_font(19)
-    table_font = _load_image_font(20)
-    table_header_font = _load_image_font(20, bold=True)
-
+def _draw_benchmark_table(
+    draw: Any,
+    report: BenchmarkReport,
+    table_x: int,
+    table_y: int,
+    table_w: int,
+    table_font: Any,
+    table_header_font: Any,
+) -> None:
     ink = "#202426"
-    muted = "#4e5a5f"
     border = "#d7dcdf"
     panel = "#ffffff"
-    accent = "#0f766e"
-    x = 52
-    y = 42
-
-    draw.text((x, y), report["site"]["title"], fill=ink, font=title_font)
-    y += 66
-    for line in _wrap_text(draw, report["headline"], headline_font, width - 2 * x, 2):
-        draw.text((x, y), line, fill=accent, font=headline_font)
-        y += 36
-
-    y += 12
-    last_executed = f"Last run {report['metadata'].get('last_executed_at_human', report['metadata']['generated_at_utc'])}"
-    draw.text(
-        (x, y),
-        _truncate_text(draw, last_executed, small_font, width - 2 * x),
-        fill=muted,
-        font=small_font,
-    )
-    y += 28
-
-    metadata = (
-        f"Scenario {report['requested_scenario']} | "
-        f"Threshold {report['threshold_ratio']:.2f}x | "
-        f"SHA {report['metadata']['git_sha'][:12] if report['metadata']['git_sha'] != 'unknown' else 'unknown'} | "
-        f"{report['metadata']['runner_os']}/{report['metadata']['runner_arch']} | "
-        f"Target {report['metadata']['target']}"
-    )
-    draw.text(
-        (x, y),
-        _truncate_text(draw, metadata, small_font, width - 2 * x),
-        fill=muted,
-        font=small_font,
-    )
-    y += 46
-
-    table_x = x
-    table_y = y
-    table_w = width - 2 * x
     row_h = 46
     columns = [
         ("Profile", 205),
@@ -1112,22 +1447,21 @@ def _write_benchmark_image(report: dict[str, Any], output_path: Path) -> None:
         width=1,
     )
 
-    rows = report["comparisons"][:6]
-    base_id = report["site"]["base_competitor"]
-    for idx, row in enumerate(rows):
+    base_id = report.site.base_competitor
+    for idx, row in enumerate(report.comparisons[:6]):
         row_y = table_y + row_h * (idx + 1)
         if idx % 2 == 1:
             draw.rectangle(
                 (table_x, row_y, table_x + table_w, row_y + row_h), fill="#fafcfc"
             )
-        soldr = _comparison_result(row, "soldr") or {}
-        base = _comparison_result(row, base_id) or {}
+        soldr = row.competitor("soldr")
+        base = row.competitor(base_id)
         values = [
-            row["profile_label"],
-            row["mutation_label"],
-            _format_seconds(soldr.get("warm_seconds")),
-            _format_seconds(base.get("warm_seconds")),
-            _format_percent(row["soldr_vs_base_warm_percent"]),
+            row.profile_label,
+            row.mutation_label,
+            _format_seconds(soldr.warm_seconds if soldr else None),
+            _format_seconds(base.warm_seconds if base else None),
+            _format_percent(row.soldr_vs_base_warm_percent),
         ]
         cursor = table_x
         for value, (_label, col_w) in zip(values, columns):
@@ -1140,34 +1474,94 @@ def _write_benchmark_image(report: dict[str, Any], output_path: Path) -> None:
             width=1,
         )
 
+
+def _write_benchmark_image(report: BenchmarkReport, output_path: Path) -> None:
+    image_mod = _import_pillow_module("PIL.Image")
+    image_draw = _import_pillow_module("PIL.ImageDraw")
+
+    width, height = 1200, 630
+    image = image_mod.new("RGB", (width, height), "#f8f8f6")
+    draw = image_draw.Draw(image)
+
+    title_font = _load_image_font(48, bold=True)
+    headline_font = _load_image_font(27, bold=True)
+    body_font = _load_image_font(24)
+    small_font = _load_image_font(19)
+    table_font = _load_image_font(20)
+    table_header_font = _load_image_font(20, bold=True)
+
+    ink = "#202426"
+    muted = "#4e5a5f"
+    accent = "#0f766e"
+    x = 52
+    y = 42
+
+    draw.text((x, y), report.site.title, fill=ink, font=title_font)
+    y += 66
+    for line in _wrap_text(draw, report.headline, headline_font, width - 2 * x, 2):
+        draw.text((x, y), line, fill=accent, font=headline_font)
+        y += 36
+
+    y += 12
+    last_executed = f"Last run {report.metadata.last_executed_at_human or report.metadata.generated_at_utc}"
+    draw.text(
+        (x, y),
+        _truncate_text(draw, last_executed, small_font, width - 2 * x),
+        fill=muted,
+        font=small_font,
+    )
+    y += 28
+
+    short_sha = (
+        report.metadata.git_sha[:12]
+        if report.metadata.git_sha != "unknown"
+        else "unknown"
+    )
+    metadata = (
+        f"Scenario {report.requested_scenario} | "
+        f"Threshold {_format_threshold(report.threshold_ratio)} | "
+        f"SHA {short_sha} | "
+        f"{report.metadata.runner_os}/{report.metadata.runner_arch} | "
+        f"Target {report.metadata.target}"
+    )
+    draw.text(
+        (x, y),
+        _truncate_text(draw, metadata, small_font, width - 2 * x),
+        fill=muted,
+        font=small_font,
+    )
+    y += 46
+
+    _draw_benchmark_table(
+        draw, report, x, y, width - 2 * x, table_font, table_header_font
+    )
+
     footer_y = height - 70
     footer = "Full report: https://zackees.github.io/soldr/ | Raw data: latest.json"
     draw.text((x, footer_y), footer, fill=muted, font=body_font)
     image.save(output_path, "JPEG", quality=90, optimize=True)
 
 
-def _write_www_bundle(report: dict[str, Any]) -> None:
-    www_dir = os.environ.get("BENCHMARK_SUMMARY_WWW_DIR")
-    if not www_dir:
+def _write_www_bundle(report: BenchmarkReport) -> None:
+    output_dir = get_env_path(EnvKey.BENCHMARK_SUMMARY_WWW_DIR)
+    if output_dir is None:
         return
-
-    output_dir = Path(www_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "index.html").write_text(_build_html_page(report), encoding="utf-8")
     (output_dir / "latest.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8"
     )
     _write_benchmark_image(report, output_dir / "benchmark.jpg")
     (output_dir / ".nojekyll").write_text("", encoding="utf-8")
 
 
-def _build_summary_lines(report: dict[str, Any]) -> list[str]:
+def _build_summary_lines(report: BenchmarkReport) -> list[str]:
     lines = [
         "### Cache Benchmark Summary",
         "",
-        f"- requested scenario: `{report['requested_scenario']}`",
-        f"- threshold ratio: `{report['threshold_ratio']:.2f}x`",
-        f"- config: `{report['config_path']}`",
+        f"- requested scenario: `{report.requested_scenario}`",
+        f"- threshold ratio: `{_format_threshold(report.threshold_ratio)}`",
+        f"- config: `{report.config_path}`",
         "- artifact: `cache-benchmark-summary.json`",
         "- raw detail artifact: `cache-benchmark-results.json`",
         "",
@@ -1177,14 +1571,14 @@ def _build_summary_lines(report: dict[str, Any]) -> list[str]:
         "| --- | --- | ---: | ---: | ---: |",
     ]
 
-    for row in report["comparisons"]:
-        soldr = _comparison_result(row, "soldr") or {}
-        baseline = _comparison_result(row, report["site"]["base_competitor"]) or {}
+    for row in report.comparisons:
+        soldr = row.competitor("soldr")
+        baseline = row.competitor(report.site.base_competitor)
         lines.append(
-            f"| `{row['profile_label']}` | `{row['mutation_label']}` | "
-            f"`{_format_seconds(soldr.get('warm_seconds'))}` | "
-            f"`{_format_seconds(baseline.get('warm_seconds'))}` | "
-            f"`{_format_percent(row['soldr_vs_base_warm_percent'])}` |"
+            f"| `{row.profile_label}` | `{row.mutation_label}` | "
+            f"`{_format_seconds(soldr.warm_seconds if soldr else None)}` | "
+            f"`{_format_seconds(baseline.warm_seconds if baseline else None)}` | "
+            f"`{_format_percent(row.soldr_vs_base_warm_percent)}` |"
         )
 
     native_rows = _native_sqlite_results(report)
@@ -1200,89 +1594,103 @@ def _build_summary_lines(report: dict[str, Any]) -> list[str]:
         )
         for result in native_rows:
             lines.append(
-                f"| `{result['target']}` | `{result['runner']}` | "
-                f"`{result['policy']}` | `{result['result']}` | "
-                f"`{_format_seconds(result.get('cold_seconds'))}` | "
-                f"`{_format_seconds(result.get('seed_seconds'))}` | "
-                f"`{_format_seconds(result.get('warm_seconds'))}` | "
-                f"`{_format_ratio(result.get('speedup_ratio'))}` |"
+                f"| `{result.target}` | `{result.runner}` | "
+                f"`{result.policy}` | `{result.result}` | "
+                f"`{_format_seconds(result.cold_seconds)}` | "
+                f"`{_format_seconds(result.seed_seconds)}` | "
+                f"`{_format_seconds(result.warm_seconds)}` | "
+                f"`{_format_ratio(result.speedup_ratio)}` |"
             )
 
     return lines
 
 
-def _append_step_summary(report: dict[str, Any]) -> None:
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if not summary_path:
+def _append_step_summary(report: BenchmarkReport) -> None:
+    summary_path = get_env_path(EnvKey.GITHUB_STEP_SUMMARY)
+    if summary_path is None:
         return
     summary_lines = _build_summary_lines(report)
-    with Path(summary_path).open("a", encoding="utf-8") as handle:
+    with summary_path.open("a", encoding="utf-8") as handle:
         handle.write("\n".join(summary_lines) + "\n")
 
 
 def _phase1_result_label(
-    mutation_by_id: dict[str, dict[str, Any]], mutation_id: str
+    mutation_by_id: Mapping[str, MutationSpec], mutation_id: str
 ) -> str:
     mutation = mutation_by_id.get(mutation_id)
     if mutation is None:
         return f"`{mutation_id}`"
-    return f"{mutation['label']} (`{mutation['path']}`)"
+    return f"{mutation.label} (`{mutation.path}`)"
 
 
-def _phase1_issue_target(config: dict[str, Any]) -> str:
-    issue_number = config["phase1"].get("issue")
+def _phase1_issue_target(phase1: Phase1Config) -> str:
     return (
-        f"#{issue_number}" if issue_number is not None else "the Phase 1 tracker issue"
+        f"#{phase1.issue}" if phase1.issue is not None else "the Phase 1 tracker issue"
+    )
+
+
+def _parse_phase1_payload(
+    phase1: Phase1Config, raw: Mapping[str, Any]
+) -> Phase1Payload:
+    rows: list[Phase1ResultRow] = []
+    for item in raw["results"]:
+        status_text = str(item.get("result", JobResultStatus.SUCCESS.value))
+        rows.append(
+            Phase1ResultRow(
+                mutation=str(item["mutation"]),
+                status_text=status_text,
+                status=JobResultStatus.parse(status_text),
+                cold_seconds=_read_float(item.get("cold_seconds")),
+                warm_seconds=_read_float(item.get("warm_seconds")),
+                saved_seconds=_read_float(item.get("saved_seconds")),
+                speedup_ratio=_read_float(item.get("speedup_ratio")),
+                cache_hit=_read_bool(item.get("cache_hit")),
+                cache_hit_detail=str(item.get("cache_hit_detail") or "n/a"),
+            )
+        )
+    return Phase1Payload(
+        runner=str(raw.get("runner") or phase1.runner),
+        target=str(raw.get("target") or phase1.target),
+        threshold_ratio=float(
+            raw.get("threshold_ratio") or phase1.default_threshold_ratio
+        ),
+        cache_backend=str(raw["cache_backend"]),
+        scenario=str(raw["scenario"]),
+        results=tuple(rows),
     )
 
 
 def _build_phase1_issue_comment_lines(
-    config: dict[str, Any], payload: dict[str, Any]
+    config: BenchmarkConfig, payload: Phase1Payload
 ) -> list[str]:
-    phase1 = config["phase1"]
     mutation_by_id = _mutation_by_id(config)
-    runner = payload.get("runner") or phase1["runner"]
-    target = payload.get("target") or phase1["target"]
-    threshold = float(
-        payload.get("threshold_ratio") or phase1["default_threshold_ratio"]
-    )
-    cache_backend = payload["cache_backend"]
     issue_comment_lines = [
         "### Phase 1 benchmark results",
         "",
         "- workflow: `cache-benchmark.yml`",
-        f"- cache backend under test: `{cache_backend}`",
-        f"- threshold used: `{threshold:.2f}x`",
-        f"- runner: `{runner}`",
-        f"- target: `{target}`",
+        f"- cache backend under test: `{payload.cache_backend}`",
+        f"- threshold used: `{payload.threshold_ratio:.2f}x`",
+        f"- runner: `{payload.runner}`",
+        f"- target: `{payload.target}`",
         "",
     ]
 
-    for result in payload["results"]:
-        mutation_id = result["mutation"]
-        label = _phase1_result_label(mutation_by_id, mutation_id)
-        status = result.get("result", "success")
-        cold = _read_float(result.get("cold_seconds"))
-        warm = _read_float(result.get("warm_seconds"))
-        saved = _read_float(result.get("saved_seconds"))
-        ratio = _read_float(result.get("speedup_ratio"))
-        cache_hit = _read_bool(result.get("cache_hit"))
-        hit_detail = result.get("cache_hit_detail") or "n/a"
-
-        if status == "skipped":
+    for row in payload.results:
+        if row.status is JobResultStatus.SKIPPED:
             continue
-
-        issue_summary = [
-            f"- {label}: job result `{status}`",
-            f"  cache detail: `{hit_detail}`",
-        ]
-        if status == "success":
-            issue_summary[0] = (
-                f"- {label}: cold `{_format_seconds(cold)}`, warm `{_format_seconds(warm)}`, "
-                f"saved `{_format_seconds(saved)}`, speedup `{_format_ratio(ratio)}`, "
-                f"cache hit `{_format_bool(cache_hit)}`"
+        label = _phase1_result_label(mutation_by_id, row.mutation)
+        summary_line = f"- {label}: job result `{row.status_text}`"
+        if row.status is JobResultStatus.SUCCESS:
+            summary_line = (
+                f"- {label}: cold `{_format_seconds(row.cold_seconds)}`, "
+                f"warm `{_format_seconds(row.warm_seconds)}`, "
+                f"saved `{_format_seconds(row.saved_seconds)}`, "
+                f"speedup `{_format_ratio(row.speedup_ratio)}`, "
+                f"cache hit `{_format_bool(row.cache_hit)}`"
             )
-        issue_comment_lines.extend(issue_summary)
+        issue_comment_lines.extend(
+            [summary_line, f"  cache detail: `{row.cache_hit_detail}`"]
+        )
 
     issue_comment_lines.extend(
         [
@@ -1290,40 +1698,30 @@ def _build_phase1_issue_comment_lines(
             "Timing artifacts are attached for each seed, cold, and warm child job as `cache-benchmark-<backend>-<mutation>-<stage>-timings`.",
         ]
     )
-
     return issue_comment_lines
 
 
 def _build_phase1_workflow_detail_lines(
-    config: dict[str, Any], payload: dict[str, Any]
+    config: BenchmarkConfig, payload: Phase1Payload
 ) -> list[str]:
     mutation_by_id = _mutation_by_id(config)
     detail_lines: list[str] = []
 
-    for result in payload["results"]:
-        mutation_id = result["mutation"]
-        label = _phase1_result_label(mutation_by_id, mutation_id)
-        status = result.get("result", "success")
-        if status == "skipped":
+    for row in payload.results:
+        if row.status is JobResultStatus.SKIPPED:
             continue
-
-        cold = _read_float(result.get("cold_seconds"))
-        warm = _read_float(result.get("warm_seconds"))
-        saved = _read_float(result.get("saved_seconds"))
-        ratio = _read_float(result.get("speedup_ratio"))
-        cache_hit = _read_bool(result.get("cache_hit"))
-        hit_detail = result.get("cache_hit_detail") or "n/a"
+        label = _phase1_result_label(mutation_by_id, row.mutation)
         detail_lines.extend(
             [
                 f"#### {label}",
                 "",
-                f"- job result: `{status}`",
-                f"- cold wall seconds: `{_format_seconds(cold)}`",
-                f"- warm wall seconds: `{_format_seconds(warm)}`",
-                f"- seconds saved: `{_format_seconds(saved)}`",
-                f"- speedup ratio: `{_format_ratio(ratio)}`",
-                f"- warm cache hit: `{_format_bool(cache_hit)}`",
-                f"- warm cache hit detail: `{hit_detail}`",
+                f"- job result: `{row.status_text}`",
+                f"- cold wall seconds: `{_format_seconds(row.cold_seconds)}`",
+                f"- warm wall seconds: `{_format_seconds(row.warm_seconds)}`",
+                f"- seconds saved: `{_format_seconds(row.saved_seconds)}`",
+                f"- speedup ratio: `{_format_ratio(row.speedup_ratio)}`",
+                f"- warm cache hit: `{_format_bool(row.cache_hit)}`",
+                f"- warm cache hit detail: `{row.cache_hit_detail}`",
                 "",
             ]
         )
@@ -1332,7 +1730,7 @@ def _build_phase1_workflow_detail_lines(
 
 
 def _write_phase1_issue_comment(lines: list[str]) -> str | None:
-    issue_comment_path = os.environ.get("BENCHMARK_PHASE1_ISSUE_COMMENT_PATH")
+    issue_comment_path = get_env_nonempty(EnvKey.BENCHMARK_PHASE1_ISSUE_COMMENT_PATH)
     if not issue_comment_path:
         return None
     output_path = Path(issue_comment_path)
@@ -1342,28 +1740,20 @@ def _write_phase1_issue_comment(lines: list[str]) -> str | None:
 
 
 def _build_phase1_summary_lines(
-    config: dict[str, Any], payload: dict[str, Any]
+    config: BenchmarkConfig, phase1: Phase1Config, payload: Phase1Payload
 ) -> list[str]:
-    phase1 = config["phase1"]
-    runner = payload.get("runner") or phase1["runner"]
-    target = payload.get("target") or phase1["target"]
-    threshold = float(
-        payload.get("threshold_ratio") or phase1["default_threshold_ratio"]
-    )
-    cache_backend = payload["cache_backend"]
-    scenario = payload["scenario"]
-    command = _format_command(phase1["command"], target)
+    command = _format_command(phase1.command, payload.target)
     issue_comment_lines = _build_phase1_issue_comment_lines(config, payload)
-    issue_target = _phase1_issue_target(config)
+    issue_target = _phase1_issue_target(phase1)
     issue_comment_path = _write_phase1_issue_comment(issue_comment_lines)
     workflow_summary = [
         "### Cache Benchmark Summary",
         "",
-        f"- cache backend: `{cache_backend}`",
-        f"- requested scenario: `{scenario}`",
-        f"- required ratio: `{threshold:.2f}x`",
-        f"- runner: `{runner}`",
-        f"- target: `{target}`",
+        f"- cache backend: `{payload.cache_backend}`",
+        f"- requested scenario: `{payload.scenario}`",
+        f"- required ratio: `{payload.threshold_ratio:.2f}x`",
+        f"- runner: `{payload.runner}`",
+        f"- target: `{payload.target}`",
         f"- measured command: `{command}`",
         "",
     ]
@@ -1389,34 +1779,29 @@ def _build_phase1_summary_lines(
     ]
 
 
-def _append_phase1_step_summary(config: dict[str, Any]) -> None:
-    input_path = Path(os.environ["BENCHMARK_PHASE1_INPUT_JSON"])
-    payload = json.loads(input_path.read_text(encoding="utf-8"))
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if not summary_path:
+def _append_phase1_step_summary(config: BenchmarkConfig) -> None:
+    phase1 = config.phase1
+    if phase1 is None:
+        raise ValueError("phase1 configuration section is required for phase1-summary")
+    input_path = require_env_path(EnvKey.BENCHMARK_PHASE1_INPUT_JSON)
+    raw_payload = json.loads(input_path.read_text(encoding="utf-8"))
+    summary_path = get_env_path(EnvKey.GITHUB_STEP_SUMMARY)
+    if summary_path is None:
         return
-    summary_lines = _build_phase1_summary_lines(config, payload)
-    with Path(summary_path).open("a", encoding="utf-8") as handle:
+    payload = _parse_phase1_payload(phase1, raw_payload)
+    summary_lines = _build_phase1_summary_lines(config, phase1, payload)
+    with summary_path.open("a", encoding="utf-8") as handle:
         handle.write("\n".join(summary_lines) + "\n")
 
 
 def main() -> None:
-    config, config_path = _load_config()
-    if os.environ.get("BENCHMARK_REPORT_MODE") == "phase1-summary":
+    config = _load_config()
+    mode = ReportMode.parse(get_env_nonempty(EnvKey.BENCHMARK_REPORT_MODE))
+    if mode is ReportMode.PHASE1_SUMMARY:
         _append_phase1_step_summary(config)
         return
-    results, native_sqlite_results, competitors, profiles, mutations = _load_results(
-        config
-    )
-    report = _build_report(
-        config,
-        config_path,
-        results,
-        native_sqlite_results,
-        competitors,
-        profiles,
-        mutations,
-    )
+    results, native_sqlite_results = _load_results(config)
+    report = _build_report(config, results, native_sqlite_results)
     _write_json_report(report)
     _write_www_bundle(report)
     _append_step_summary(report)

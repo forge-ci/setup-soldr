@@ -19,6 +19,7 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
 import * as cache from "@actions/cache";
+import { EnvKey, getEnvTrimmed } from "./env.js";
 import { forgeNodeCache } from "./forge-node-cache.js";
 import { activePersistentRoot, remoteCacheBypassed } from "./persistent-root.js";
 import {
@@ -568,7 +569,7 @@ export async function restoreCookCache(opts: CookRestoreOpts): Promise<CookResto
   // SOLDRENC-framed (encrypted) archives appear as magic="unknown" here;
   // delegate the detection to decompressCache when a cache-encrypt-key is set.
   const magic = await detectCompressMagic(archivePath);
-  const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+  const haveEncryptKey = getEnvTrimmed(EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
   if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
     warn(
       `cook-cache: matched key ${matched} produced an unusable payload: ` +
