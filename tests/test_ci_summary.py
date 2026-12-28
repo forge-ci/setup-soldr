@@ -116,3 +116,50 @@ def test_workflow_triggers_are_unfiltered():
         assert not (spec if isinstance(spec, dict) else {}).get("paths-ignore"), (
             f"{event} must not use paths-ignore"
         )
+
+
+def test_sparse_checkout_scripts_run_in_isolation(tmp_path: Path) -> None:
+    """Sparse-checkout jobs must check out all local modules their scripts import."""
+    import shutil
+    import subprocess
+    import sys
+
+    import yaml
+
+    repo_root = Path(__file__).parents[1]
+    wf = yaml.safe_load(
+        (repo_root / ".github/workflows/setup-soldr-contract.yml").read_text()
+    )
+    cases = [
+        ("ci-summary", "ci/ci_summary.py"),
+        ("cancel-superseded", "ci/cancel_superseded.py"),
+    ]
+    for job_id, script_rel in cases:
+        checkout = wf["jobs"][job_id]["steps"][0]
+        raw_paths = str(checkout["with"]["sparse-checkout"])
+        paths = [line.strip() for line in raw_paths.splitlines() if line.strip()]
+        sandbox = tmp_path / job_id
+        for rel in paths:
+            src = repo_root / rel
+            dst = sandbox / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        probe = (
+            "import importlib.util, pathlib; "
+            f"p = pathlib.Path({script_rel!r}).resolve(); "
+            "s = importlib.util.spec_from_file_location('probe', p); "
+            "assert s and s.loader; "
+            "m = importlib.util.module_from_spec(s); "
+            "s.loader.exec_module(m)"
+        )
+        res = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=sandbox,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert res.returncode == 0, (
+            f"{job_id} sparse-checkout {paths!r} cannot import {script_rel}: "
+            f"{res.stderr or res.stdout}"
+        )
