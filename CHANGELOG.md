@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The default soldr is 0.9.70 (#860), which contains 5db2398b2225 (Dylint
+  dependency reuse, soldr#5278) plus soldr#5257 and soldr#5289, so the built-in
+  patched soldr pin (`0.9.70+patch.5db2398b2225`, over 0.9.69) is retired.
+  Default steps install the plain release again and use `soldr-mini-cache`.
+
 - The `setup-cache` lookup is retired: no step ever saved it, so it always
   missed and warned (#796). `cache-hit` and `cache-restore-status` now report
   the layers that are saved (`soldr-mini-cache`, `solo-toolchain-cache`,
