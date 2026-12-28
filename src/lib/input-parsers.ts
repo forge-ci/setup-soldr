@@ -5,6 +5,7 @@
 // Split out of resolve-setup.ts so the orchestration module stays
 // focused on cache-key derivation and side-effecting work.
 
+import { isFalsyFlag, isTruthyFlag } from "./env.js";
 import type { CodegenBackend, CompileCacheStatsMode, StatsMode } from "./types.js";
 
 /**
@@ -20,7 +21,7 @@ import type { CodegenBackend, CompileCacheStatsMode, StatsMode } from "./types.j
  */
 export function parseCacheShutdownOnIdleSeconds(raw: string): number | null {
   const value = raw.trim().toLowerCase();
-  if (value === "" || value === "0" || value === "off" || value === "false" || value === "no") {
+  if (value === "" || isFalsyFlag(value)) {
     return null;
   }
   const m = value.match(/^(\d+)\s*(s|m|h)?$/);
@@ -72,10 +73,10 @@ export function detectUserLinkerEnv(env: Record<string, string | undefined>): st
  */
 export function parseRustBacktrace(raw: string): string | null {
   const value = raw.trim().toLowerCase();
-  if (value === "" || value === "0" || value === "false" || value === "off" || value === "no") {
+  if (value === "" || isFalsyFlag(value)) {
     return null;
   }
-  if (value === "1" || value === "true" || value === "on" || value === "yes") return "1";
+  if (isTruthyFlag(value)) return "1";
   if (value === "full") return "full";
   throw new Error(
     `invalid 'rust-backtrace' input: '${raw}'. ` +

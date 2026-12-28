@@ -10,6 +10,14 @@ import * as path from "node:path";
 import { spawn } from "node:child_process";
 import * as core from "@actions/core";
 import {
+  EnvKey,
+  envFlag,
+  getEnv,
+  getEnvTrimmed,
+  isFalsyFlag,
+  isTruthyFlag,
+} from "./lib/env.js";
+import {
   configFromEnv as s3ConfigFromEnv,
   credentialValues as s3CredentialValues,
   s3OffNotice,
@@ -255,14 +263,11 @@ function writeCacheKeysManifest(
   }
 }
 
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
-const FALSY = new Set(["0", "false", "no", "off"]);
-
 function isTruthy(value: string | undefined): boolean {
-  return TRUTHY.has(((value ?? "").trim().toLowerCase()));
+  return isTruthyFlag(value);
 }
 function isFalsy(value: string | undefined): boolean {
-  return FALSY.has(((value ?? "").trim().toLowerCase()));
+  return isFalsyFlag(value);
 }
 
 export function resolveRuntimeCacheFlags(
@@ -480,7 +485,7 @@ async function buildActionContext(): Promise<ActionContext> {
 }
 
 function actionRoot(): string {
-  const explicit = process.env["GITHUB_ACTION_PATH"]?.trim() || process.env["SETUP_SOLDR_ACTION_ROOT"]?.trim();
+  const explicit = getEnvTrimmed(EnvKey.GITHUB_ACTION_PATH) || getEnvTrimmed(EnvKey.SETUP_SOLDR_ACTION_ROOT);
   if (explicit) return path.resolve(explicit);
   const moduleDir = typeof __dirname === "string" ? __dirname : process.cwd();
   return path.resolve(moduleDir, "..");
@@ -550,7 +555,7 @@ export async function run(): Promise<void> {
     input: inputs.persistentRoot,
     scope: resolveScope(inputs.scope, process.env),
     env: process.env,
-    dryRun: TRUTHY.has((process.env["SETUP_SOLDR_DRY_RUN"] ?? "").trim().toLowerCase()),
+    dryRun: envFlag(EnvKey.SETUP_SOLDR_DRY_RUN),
     log: (msg) => logger.log(msg),
     warn: (msg) => logger.warning(msg),
   });
@@ -596,7 +601,7 @@ export async function run(): Promise<void> {
     logger.log(line);
     core.setOutput("zstd-level", zstd.level === null ? "" : String(zstd.level));
     try {
-      if (process.env["GITHUB_STEP_SUMMARY"]) await core.summary.addRaw(`${line}\n`, true).write();
+      if (getEnv(EnvKey.GITHUB_STEP_SUMMARY)) await core.summary.addRaw(`${line}\n`, true).write();
     } catch {
       /* the summary is diagnostics only */
     }
@@ -642,11 +647,11 @@ export async function run(): Promise<void> {
       rawInputs: inputs,
       result,
       logger,
-      stepSummaryPath: process.env["GITHUB_STEP_SUMMARY"]?.trim() || undefined,
+      stepSummaryPath: getEnvTrimmed(EnvKey.GITHUB_STEP_SUMMARY) || undefined,
     });
   }
 
-  const dryRun = TRUTHY.has((process.env["SETUP_SOLDR_DRY_RUN"] ?? "").trim().toLowerCase());
+  const dryRun = envFlag(EnvKey.SETUP_SOLDR_DRY_RUN);
   if (dryRun) {
     logger.log("DRY RUN: setup-soldr dry run — skipping cache, install, and verify");
     await finishPhase("action");
@@ -1246,10 +1251,10 @@ export async function run(): Promise<void> {
       const fleet = await runFleetRestore({
         budget: optionalBudget,
         config: fleetConfig,
-        repository: process.env["GITHUB_REPOSITORY"] ?? "",
+        repository: getEnv(EnvKey.GITHUB_REPOSITORY) ?? "",
         identity: fleetIdentity({
-          platform: process.env["RUNNER_OS"],
-          architecture: process.env["RUNNER_ARCH"],
+          platform: getEnv(EnvKey.RUNNER_OS),
+          architecture: getEnv(EnvKey.RUNNER_ARCH),
           toolchain: fleetToolchain,
         }),
         cacheDir: result.buildCache.path,
@@ -1265,7 +1270,7 @@ export async function run(): Promise<void> {
       } else if (fleet.reason !== "fleet tier is off") {
         logger.log(`fleet-cache: skipped (${fleet.reason})`);
       }
-      if (fleet.restore && process.env["GITHUB_STEP_SUMMARY"]) {
+      if (fleet.restore && getEnv(EnvKey.GITHUB_STEP_SUMMARY)) {
         try {
           await core.summary.addHeading("Fleet cache", 3)
             .addRaw(fleetRestoreSummary(fleet.restore), true).write();
@@ -1305,7 +1310,7 @@ export async function run(): Promise<void> {
         archivePath,
         persistentRoot: result.persistentRoot,
         workspace: ctx.workspace,
-        repository: process.env["GITHUB_REPOSITORY"] ?? "",
+        repository: getEnv(EnvKey.GITHUB_REPOSITORY) ?? "",
       })
       : null;
     const restorePaths = seedPaths ? [seedPaths.versionPath] : [archivePath];
@@ -1378,7 +1383,7 @@ export async function run(): Promise<void> {
     }
     if (restore.matchedKey && !snapshotHit && !fleetHit && !nodeBuildWarm && fileExists(archivePath)) {
       const magic = await detectCompressMagic(archivePath);
-      const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+      const haveEncryptKey = getEnvTrimmed(EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
       if (magic === "zstd" || magic === "gzip" || haveEncryptKey) {
         try {
           const dr = await decompressCache({
@@ -2900,10 +2905,10 @@ export async function run(): Promise<void> {
     const bypassWarnings = diagnoseShimBypass({
       shimsEnabled: true,
       shimDir: result.shimsDir,
-      path: process.env["PATH"] ?? "",
-      cargoEnv: process.env["CARGO"],
-      rustcEnv: process.env["RUSTC"],
-      rustcWrapperEnv: process.env["RUSTC_WRAPPER"],
+      path: getEnv(EnvKey.PATH) ?? "",
+      cargoEnv: getEnv(EnvKey.CARGO),
+      rustcEnv: getEnv(EnvKey.RUSTC),
+      rustcWrapperEnv: getEnv(EnvKey.RUSTC_WRAPPER),
       soldrBinary: result.soldrPath,
     });
     for (const msg of bypassWarnings) {
@@ -2995,7 +3000,7 @@ export async function run(): Promise<void> {
       });
       appendLedgerHistory(persistent.root, {
         at: new Date().toISOString(),
-        runId: process.env["GITHUB_RUN_ID"] ?? "",
+        runId: getEnv(EnvKey.GITHUB_RUN_ID) ?? "",
         layers: layers.map((l) => ({ layer: l.layer, status: l.status, durationMs: l.durationMs })),
       });
     } else {
@@ -3026,11 +3031,11 @@ export async function run(): Promise<void> {
 // Actions runtime so the check trips and the action executes normally.
 if (
   typeof process !== "undefined" &&
-  process.env["SETUP_SOLDR_SKIP_AUTOSTART"] !== "1" &&
+  getEnv(EnvKey.SETUP_SOLDR_SKIP_AUTOSTART) !== "1" &&
   // import.meta.url is the file URL of this module; argv[1] is the runner
   // entrypoint. ncc bundles into dist/main.js so the bundled path won't equal
   // the dev path — we rely on the env-var opt-out for tests instead.
-  !process.env["SETUP_SOLDR_TEST_IMPORT"]
+  !getEnv(EnvKey.SETUP_SOLDR_TEST_IMPORT)
 ) {
   if (process.argv[2] === YANK_AUDIT_WORKER_ARG) {
     const configPath = process.argv[3];

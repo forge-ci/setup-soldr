@@ -23,6 +23,7 @@ import {
   type RustcVersionInfo,
 } from "./solo-poison.js";
 import { createHash } from "node:crypto";
+import { EnvKey, getEnvTrimmed } from "./env.js";
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as os from "node:os";
@@ -848,7 +849,7 @@ export async function restoreSoloCache(opts: {
     return { hit: false, matchedKey: matched, restoredBytes: 0, archivePath: null, verified: false };
   }
   const magic = await detectCompressMagic(archivePath);
-  const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+  const haveEncryptKey = getEnvTrimmed(EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
   if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
     log(`solo-toolchain-cache: restored archive has unknown codec, treating as miss`);
     return { hit: false, matchedKey: matched, restoredBytes: archiveBytes, archivePath, verified: false };

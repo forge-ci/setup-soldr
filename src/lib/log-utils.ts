@@ -9,10 +9,11 @@
 
 import * as core from "@actions/core";
 import * as fs from "node:fs";
+import { EnvKey, envFlag, getEnvNumber, getEnvTrimmed } from "./env.js";
 import type { Logger } from "./types.js";
 
 function makeFileLogger(env: Record<string, string | undefined>): ((line: string) => void) | null {
-  const logPath = (env["SETUP_SOLDR_LOG"] ?? "").trim();
+  const logPath = getEnvTrimmed(EnvKey.SETUP_SOLDR_LOG, env);
   if (!logPath) return null;
   return (line: string): void => {
     try {
@@ -23,8 +24,6 @@ function makeFileLogger(env: Record<string, string | undefined>): ((line: string
   };
 }
 
-const FALSY_VALUES: ReadonlySet<string> = new Set(["0", "false", "no", "off"]);
-
 export type TimestampFormat = "mmss" | "seconds";
 const VALID_TIMESTAMP_FORMATS: ReadonlySet<TimestampFormat> = new Set(["mmss", "seconds"]);
 
@@ -33,13 +32,11 @@ const VALID_TIMESTAMP_FORMATS: ReadonlySet<TimestampFormat> = new Set(["mmss", "
 const FALLBACK_START_SECONDS = Date.now() / 1000;
 
 function timestampsEnabled(env: Record<string, string | undefined>): boolean {
-  const raw = env["SETUP_SOLDR_TIMESTAMPS"] ?? "true";
-  const value = raw.trim().toLowerCase();
-  return !FALSY_VALUES.has(value);
+  return envFlag(EnvKey.SETUP_SOLDR_TIMESTAMPS, true, env);
 }
 
 function timestampFormat(env: Record<string, string | undefined>): TimestampFormat {
-  const raw = (env["SETUP_SOLDR_TIMESTAMP_FORMAT"] ?? "").trim().toLowerCase();
+  const raw = getEnvTrimmed(EnvKey.SETUP_SOLDR_TIMESTAMP_FORMAT, env).toLowerCase();
   if (VALID_TIMESTAMP_FORMATS.has(raw as TimestampFormat)) {
     return raw as TimestampFormat;
   }
@@ -47,14 +44,7 @@ function timestampFormat(env: Record<string, string | undefined>): TimestampForm
 }
 
 function startEpoch(env: Record<string, string | undefined>): number {
-  const raw = (env["SETUP_SOLDR_LOG_START_EPOCH"] ?? "").trim();
-  if (raw) {
-    const parsed = Number(raw);
-    if (!Number.isNaN(parsed) && Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return FALLBACK_START_SECONDS;
+  return getEnvNumber(EnvKey.SETUP_SOLDR_LOG_START_EPOCH, FALLBACK_START_SECONDS, env) ?? FALLBACK_START_SECONDS;
 }
 
 function elapsedPrefix(env: Record<string, string | undefined>): string {

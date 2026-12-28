@@ -13,6 +13,7 @@
  *   skipped to avoid redundant multi-archive roundtrips.
  */
 import { OptionalAttemptBudget } from "./optional-attempt.js";
+import { EnvKey, envFlag, envFlagOptional, getEnv, getEnvTrimmed, parseFlag } from "./env.js";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -168,26 +169,16 @@ export interface SnapshotStatePayload {
 
 const defaultLog = (message: string): void => console.log(message);
 
-function isTruthyFlag(raw: string | undefined): boolean {
-  const value = (raw ?? "").trim().toLowerCase();
-  return value === "1" || value === "true" || value === "yes" || value === "on";
-}
-
-function isFalsyFlag(raw: string | undefined): boolean {
-  const value = (raw ?? "").trim().toLowerCase();
-  return value === "0" || value === "false" || value === "no" || value === "off";
-}
-
 /** True when the runner advertises forge-ci node cache mode. */
 export function isForgeNodeEnv(env: NodeJS.ProcessEnv = process.env): boolean {
-  const mode = (env["FORGE_CACHE_MODE"] ?? "").trim().toLowerCase();
+  const mode = getEnvTrimmed(EnvKey.FORGE_CACHE_MODE, env).toLowerCase();
   if (mode === "node") return true;
   if (mode === "hosted" || mode === "off" || mode === "none") return false;
-  return env["FORGE_NODE_CACHE"] === "1";
+  return getEnv(EnvKey.FORGE_NODE_CACHE, env) === "1";
 }
 
 function isExplicitHostedEnv(env: NodeJS.ProcessEnv): boolean {
-  const mode = (env["FORGE_CACHE_MODE"] ?? "").trim().toLowerCase();
+  const mode = getEnvTrimmed(EnvKey.FORGE_CACHE_MODE, env).toLowerCase();
   return mode === "hosted" || mode === "off" || mode === "none";
 }
 
@@ -200,8 +191,9 @@ export function parseSnapshotMode(
   const value = (raw ?? "").trim().toLowerCase();
   if (!value) return defaultMode;
   if (value === "auto") return "auto";
-  if (["1", "true", "yes", "on"].includes(value)) return "true";
-  if (["0", "false", "no", "off"].includes(value)) return "false";
+  const flag = parseFlag(value);
+  if (flag === true) return "true";
+  if (flag === false) return "false";
   throw new Error(`${inputName} must be one of auto, true, false (got '${raw}')`);
 }
 
@@ -660,9 +652,9 @@ export function decideSnapshotCapture(opts: SnapshotCaptureDecisionOptions): Sna
     return { capture: false, mode: opts.mode, reason: "job did not succeed" };
   }
   if (
-    isTruthyFlag(env["FORGE_SNAPSHOT_READONLY"]) ||
-    isTruthyFlag(env["SOLDR_SNAPSHOT_READONLY"]) ||
-    isFalsyFlag(env["FORGE_CACHE_WRITE"])
+    envFlag(EnvKey.FORGE_SNAPSHOT_READONLY, false, env) ||
+    envFlag(EnvKey.SOLDR_SNAPSHOT_READONLY, false, env) ||
+    envFlagOptional(EnvKey.FORGE_CACHE_WRITE, env) === false
   ) {
     return { capture: false, mode: opts.mode, reason: "runner is read-only for snapshot remote" };
   }
@@ -675,15 +667,21 @@ export function decideSnapshotCapture(opts: SnapshotCaptureDecisionOptions): Sna
   }
 
   // `auto` mode: respect explicit save-cache / save-cache-remote opt-outs.
-  if (isFalsyFlag(env["INPUT_SAVE-CACHE"]) || isFalsyFlag(env["INPUT_SAVE_CACHE"])) {
+  if (
+    envFlagOptional(EnvKey.INPUT_SAVE_CACHE_DASH, env) === false ||
+    envFlagOptional(EnvKey.INPUT_SAVE_CACHE, env) === false
+  ) {
     return { capture: false, mode: opts.mode, reason: "save-cache=false (snapshot-capture=auto)" };
   }
-  if (isFalsyFlag(env["INPUT_SAVE-CACHE-REMOTE"]) || isFalsyFlag(env["INPUT_SAVE_CACHE_REMOTE"])) {
+  if (
+    envFlagOptional(EnvKey.INPUT_SAVE_CACHE_REMOTE_DASH, env) === false ||
+    envFlagOptional(EnvKey.INPUT_SAVE_CACHE_REMOTE, env) === false
+  ) {
     return { capture: false, mode: opts.mode, reason: "save-cache-remote=false (snapshot-capture=auto)" };
   }
 
-  const eventName = (env["GITHUB_EVENT_NAME"] ?? "").trim();
-  const meta = readEventMetadata(env["GITHUB_EVENT_PATH"]);
+  const eventName = getEnvTrimmed(EnvKey.GITHUB_EVENT_NAME, env);
+  const meta = readEventMetadata(getEnv(EnvKey.GITHUB_EVENT_PATH, env));
   const isForkPr = opts.isForkPr ?? meta.isForkPr;
   if (isForkPr) {
     return { capture: false, mode: opts.mode, reason: "fork pull request (snapshot-capture=auto)" };

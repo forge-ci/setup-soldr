@@ -27,6 +27,7 @@
 // itself, so it saves nothing: `save-policy.ts`'s shared gate applies the
 // dependency rule to every layer.
 
+import { parseBooleanFlag } from "./env.js";
 import { readRawInputs } from "./raw-inputs.js";
 
 /** Save status recorded when a failed or cancelled job skips the save. */
@@ -37,20 +38,19 @@ export interface BuildOutputSaveDecision {
   reason: string;
 }
 
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
-const FALSY = new Set(["", "0", "false", "no", "off"]);
 const NOT_SUCCEEDED = new Set(["failure", "cancelled"]);
 
 export function decideBuildOutputSave(input: { jobStatus: string; saveOnFailure: string }): BuildOutputSaveDecision {
   const status = input.jobStatus.trim().toLowerCase();
-  const raw = input.saveOnFailure.trim().toLowerCase();
-  if (!TRUTHY.has(raw) && !FALSY.has(raw)) {
-    throw new Error(`save-on-failure must be true or false (got '${input.saveOnFailure}')`);
-  }
+  const saveOnFailure = parseBooleanFlag(
+    input.saveOnFailure,
+    false,
+    (raw) => new Error(`save-on-failure must be true or false (got '${raw}')`),
+  );
   if (!NOT_SUCCEEDED.has(status)) {
     return { save: true, reason: `job status ${status || "unknown"}` };
   }
-  if (TRUTHY.has(raw)) return { save: true, reason: `job status ${status}, save-on-failure=true` };
+  if (saveOnFailure) return { save: true, reason: `job status ${status}, save-on-failure=true` };
   return { save: false, reason: `job status ${status} (set save-on-failure: true to save anyway)` };
 }
 

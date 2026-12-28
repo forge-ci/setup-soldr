@@ -22,6 +22,7 @@ import {
 } from "./cache-keys.js";
 import { detectLibc } from "./solo-toolchain-cache.js";
 import { cacheProfileDefault, isLocalRunner } from "./local-profile.js";
+import { parseBooleanFlag } from "./env.js";
 import { activePersistentRoot } from "./persistent-root.js";
 
 export interface DeferredCookInputs {
@@ -80,11 +81,11 @@ export function selectDeferredCookSaveLayer(
 }
 
 export function parseBooleanInput(name: string, raw: string, defaultValue: boolean): boolean {
-  const value = raw.trim().toLowerCase();
-  if (!value) return defaultValue;
-  if (["1", "true", "yes", "on"].includes(value)) return true;
-  if (["0", "false", "no", "off"].includes(value)) return false;
-  throw new Error(`invalid '${name}' input: ${JSON.stringify(raw)}`);
+  return parseBooleanFlag(
+    raw,
+    defaultValue,
+    (value) => new Error(`invalid '${name}' input: ${JSON.stringify(value)}`),
+  );
 }
 
 export function resolveWorkspacePath(workspace: string, value: string, fallback: string): string {

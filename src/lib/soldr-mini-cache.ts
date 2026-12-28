@@ -23,6 +23,7 @@
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
+import { EnvKey, getEnvTrimmed } from "./env.js";
 import * as cache from "@actions/cache";
 import { forgeNodeCache } from "./forge-node-cache.js";
 import { compressCache, decompressCache, detectCompressMagic } from "./cache-compress.js";
@@ -165,7 +166,7 @@ export async function restoreMiniCache(opts: MiniCacheRestoreOpts): Promise<Mini
   // produce magic="unknown" here, so we additionally let decompressCache
   // try when an encrypt key is configured — it knows how to detect SOLDRENC.
   const magic = await detectCompressMagic(archivePath);
-  const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+  const haveEncryptKey = getEnvTrimmed(EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
   if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
     warn(
       `soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +

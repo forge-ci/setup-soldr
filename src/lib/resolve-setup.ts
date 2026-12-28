@@ -78,6 +78,7 @@ import {
   runnerToolComponents,
   systemRustupSatisfiesRequest,
 } from "./toolchain.js";
+import { EnvKey, envFlag, isFalsyFlag, isTruthyFlag, parseBooleanFlag } from "./env.js";
 import type {
   ActionContext,
   BuildCachePlan,
@@ -88,14 +89,13 @@ import type {
   TargetCachePlan,
 } from "./types.js";
 
-const FALSY_VALUES: ReadonlySet<string> = new Set(["0", "false", "no", "off"]);
-const TRUTHY_VALUES: ReadonlySet<string> = new Set(["1", "true", "yes", "on"]);
 export function setupEnabled(input: string): boolean {
   const value = input.trim() || "true";
-  if (!TRUTHY_VALUES.has(value.toLowerCase()) && !FALSY_VALUES.has(value.toLowerCase())) {
-    throw new Error(`invalid 'enable' input: '${value}'. Allowed: true | false`);
-  }
-  return !FALSY_VALUES.has(value.toLowerCase());
+  return parseBooleanFlag(
+    value,
+    true,
+    () => new Error(`invalid 'enable' input: '${value}'. Allowed: true | false`),
+  );
 }
 
 const ALLOWED_LINKER_VALUES = [
@@ -148,11 +148,11 @@ export {
 };
 
 function isFalsy(value: string): boolean {
-  return FALSY_VALUES.has(value.trim().toLowerCase());
+  return isFalsyFlag(value);
 }
 
 function isTruthy(value: string): boolean {
-  return TRUTHY_VALUES.has(value.trim().toLowerCase());
+  return isTruthyFlag(value);
 }
 
 function defaultHomeDir(env: Record<string, string | undefined>, name: string): string {
@@ -161,12 +161,10 @@ function defaultHomeDir(env: Record<string, string | undefined>, name: string): 
 }
 
 function parseOptInBool(inputName: string, value: string, defaultValue = false): boolean {
-  const raw = value.trim().toLowerCase();
-  if (!raw) return defaultValue;
-  if (TRUTHY_VALUES.has(raw)) return true;
-  if (FALSY_VALUES.has(raw)) return false;
-  throw new Error(
-    `invalid '${inputName}' input: '${value}'. Allowed: true | false`,
+  return parseBooleanFlag(
+    value,
+    defaultValue,
+    () => new Error(`invalid '${inputName}' input: '${value}'. Allowed: true | false`),
   );
 }
 
@@ -279,8 +277,7 @@ export function resolveRustupStrategy(opts: {
 export function detectZccachePrivateOverlap(
   env: Record<string, string | undefined>,
 ): string | null {
-  const raw = (env["SOLDR_ZCCACHE_PRIVATE"] ?? "").trim().toLowerCase();
-  if (!TRUTHY_VALUES.has(raw)) return null;
+  if (!envFlag(EnvKey.SOLDR_ZCCACHE_PRIVATE, false, env)) return null;
   return (
     "setup-soldr: SOLDR_ZCCACHE_PRIVATE is set but will be ignored — " +
     "setup-soldr pins ZCCACHE_CACHE_DIR=<soldr-root>/cache/zccache " +
@@ -313,8 +310,7 @@ export function detectZccachePrivateOverlap(
 export function detectZccacheTestBinOptIn(
   env: Record<string, string | undefined>,
 ): string | null {
-  const raw = (env["ZCCACHE_CACHE_TEST_BINS"] ?? "").trim().toLowerCase();
-  if (!TRUTHY_VALUES.has(raw)) return null;
+  if (!envFlag(EnvKey.ZCCACHE_CACHE_TEST_BINS, false, env)) return null;
   return (
     "setup-soldr: ZCCACHE_CACHE_TEST_BINS is set truthy in this job's " +
     "environment, which re-enables caching of linked test binaries. " +
@@ -1688,7 +1684,7 @@ export async function resolveSetup(
     setEnv("SETUP_SOLDR_CACHE_ENCRYPT_ON_FAILURE", cacheEncryptOnFailure);
   }
 
-  if (!FALSY_VALUES.has(timestamps.toLowerCase()) && env["NO_COLOR"] === undefined) {
+  if (!isFalsyFlag(timestamps) && env["NO_COLOR"] === undefined) {
     if (!env["CARGO_TERM_COLOR"]) setEnv("CARGO_TERM_COLOR", "always");
     if (!env["CLICOLOR_FORCE"]) setEnv("CLICOLOR_FORCE", "1");
     if (!env["FORCE_COLOR"]) setEnv("FORCE_COLOR", "1");

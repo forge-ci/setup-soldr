@@ -11,6 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import * as core from "@actions/core";
+import { EnvKey, getEnv, getEnvNonEmpty, getEnvTrimmed, getGitHubToken } from "./lib/env.js";
 import { forgeNodeCache } from "./lib/forge-node-cache.js";
 import { verdictPost } from "./lib/verdict-setup.js";
 import { readSeenSummary, type SeenSummary, type VerdictPaths } from "./lib/verdict-cache.js";
@@ -945,7 +946,7 @@ export function buildFinalCacheSummary(
       save: saves.cargoRegistryCache,
     }),
     zccache_session: readZccacheSessionSummary(result.buildCache.path),
-    compile_cache_report: readSoldrCacheReport(process.env["SOLDR_BINARY"]?.trim(), passthrough),
+    compile_cache_report: readSoldrCacheReport(getEnvTrimmed(EnvKey.SOLDR_BINARY) || undefined, passthrough),
     // PR4 — walk the per-session archive that soldr#379's
     // `cache shutdown --archive-logs` populates between cargo invocations
     // and roll the per-session stats up into a single job-wide aggregate.
@@ -1350,7 +1351,7 @@ function writeCompileCacheReportFile(
 }
 
 function writeStepSummary(markdown: string, log: (msg: string) => void): void {
-  const summaryPath = process.env["GITHUB_STEP_SUMMARY"]?.trim();
+  const summaryPath = getEnvTrimmed(EnvKey.GITHUB_STEP_SUMMARY);
   if (!summaryPath) return;
   try {
     fs.appendFileSync(summaryPath, markdown, "utf8");
@@ -1401,7 +1402,7 @@ async function emitInsightsAnnotationsAndTrace(opts: {
   // "unknown subcommand"/"unrecognized flag" error (i.e. the user is on
   // a soldr build that predates the trace flag).
   if (!soldrBinary || !fileExists(soldrBinary) || !runnerTemp) return;
-  const runId = process.env["GITHUB_RUN_ID"]?.trim() || "local";
+  const runId = getEnvNonEmpty(EnvKey.GITHUB_RUN_ID, "local");
   const tracePath = path.join(runnerTemp, `setup-soldr-trace-${runId}.json`);
   let traced = false;
   try {
@@ -1507,10 +1508,9 @@ export async function joinYankAudit(log: (message: string) => void): Promise<"no
   }
   const yanked = audit.yanked ?? [];
   const crates = yanked.map((dependency) => `${dependency.name} ${dependency.version}`).join(", ");
-  const githubRepository = (process.env["GITHUB_REPOSITORY"] ?? "").trim();
+  const githubRepository = getEnvTrimmed(EnvKey.GITHUB_REPOSITORY);
   const [owner, repo] = githubRepository.split("/");
-  const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-    (process.env["INPUT_TOKEN"] ?? "").trim();
+  const token = getGitHubToken();
   // #771: evict from the tier each entry was restored from, and drop its
   // node-cache marker so this runner does not serve it again.
   for (const entry of restoredEntries) forgeNodeCache.reject(entry.layer);
@@ -1538,7 +1538,7 @@ export async function joinYankAudit(log: (message: string) => void): Promise<"no
 export async function run(): Promise<void> {
   try {
     await runPost();
-    const jobStatus = (process.env["INPUT_JOB-STATUS"] ?? "").trim().toLowerCase();
+    const jobStatus = getEnvTrimmed(EnvKey.INPUT_JOB_STATUS).toLowerCase();
     forgeNodeCache.finish(core.getState("persistentMainComplete") === "true" && jobStatus === "success", core.info);
   } finally {
     closePersistentRootIfComplete((msg) => core.info(msg), (msg) => core.warning(msg));
@@ -1625,7 +1625,7 @@ async function runPost(): Promise<void> {
     ? path.join(result.buildCache.path, "logs", "archive")
     : undefined;
   await shutdownCacheDaemons({
-    soldrPath: process.env["SOLDR_BINARY"]?.trim() || undefined,
+    soldrPath: getEnvTrimmed(EnvKey.SOLDR_BINARY) || undefined,
     logsArchiveDir,
     log,
   });
@@ -1705,8 +1705,8 @@ async function runPost(): Promise<void> {
     matchedKey: buildCacheMatched.trim(),
     newCompiles: buildDeltaMisses,
     minCompiles: buildMinCompiles,
-    runId: process.env["GITHUB_RUN_ID"] ?? "",
-    runAttempt: process.env["GITHUB_RUN_ATTEMPT"] ?? "",
+    runId: getEnv(EnvKey.GITHUB_RUN_ID) ?? "",
+    runAttempt: getEnv(EnvKey.GITHUB_RUN_ATTEMPT) ?? "",
   });
   const buildSaveKey = "key" in buildSaveKeyPlan ? buildSaveKeyPlan.key : result.buildCache.key;
   let buildSave: CacheSaveResultWithStats;
@@ -1770,7 +1770,7 @@ async function runPost(): Promise<void> {
         keepKey: buildSaveKey,
         log,
         warn: (msg) => core.warning(msg),
-        token: (process.env["GITHUB_TOKEN"] ?? "").trim() || (process.env["INPUT_TOKEN"] ?? "").trim(),
+        token: getGitHubToken(),
       });
     }
   }
@@ -1948,8 +1948,8 @@ async function runPost(): Promise<void> {
           exactKey: result.buildCache.key,
           newCompiles: buildDeltaMisses,
           minCompiles: buildMinCompiles,
-          runId: process.env["GITHUB_RUN_ID"] ?? "",
-          runAttempt: process.env["GITHUB_RUN_ATTEMPT"] ?? "",
+          runId: getEnv(EnvKey.GITHUB_RUN_ID) ?? "",
+          runAttempt: getEnv(EnvKey.GITHUB_RUN_ATTEMPT) ?? "",
           env: process.env,
         });
         const generationKey = "key" in s3Plan && s3Plan.generation ? s3Plan.key : undefined;
@@ -1981,7 +1981,7 @@ async function runPost(): Promise<void> {
             generationKey,
             archivePath,
             state: s3State,
-            eventName: process.env["GITHUB_EVENT_NAME"]?.trim() ?? "",
+            eventName: getEnvTrimmed(EnvKey.GITHUB_EVENT_NAME),
             limit: s3.limit,
             l2Root: s3L2RootFor(process.env, result.setupCache.setupCachePath),
             log,
@@ -2227,7 +2227,7 @@ async function runPost(): Promise<void> {
           const archiveResult = await saveCargoRegistryArchive({
             plan: result.cargoRegistryCache.archive,
             cargoHome: result.cargoHome,
-            soldrPath: result.soldrPath || process.env["SOLDR_BINARY"]?.trim() || "",
+            soldrPath: result.soldrPath || getEnvTrimmed(EnvKey.SOLDR_BINARY),
             soldrVersion: core.getState("soldrRuntimeVersion") || result.soldrVersionResolved,
             debug: debugMode,
             log: debugLog,
@@ -2376,10 +2376,9 @@ async function runPost(): Promise<void> {
         `exactHit=${soloExactHit} restoreInvalid=${soloRestoreInvalid} ` +
         `incrementalEmpty=${soloIncrementalEmpty} saveDiffPath=${soloSaveDiffPath}`,
     );
-    const [soloRepoOwner, soloRepoName] = (process.env["GITHUB_REPOSITORY"] ?? "").trim().split("/");
-    const soloCacheToken = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-      (process.env["INPUT_TOKEN"] ?? "").trim();
-    const soloCacheRef = (process.env["GITHUB_REF"] ?? "").trim();
+    const [soloRepoOwner, soloRepoName] = getEnvTrimmed(EnvKey.GITHUB_REPOSITORY).split("/");
+    const soloCacheToken = getGitHubToken();
+    const soloCacheRef = getEnvTrimmed(EnvKey.GITHUB_REF);
     let repairDeletionComplete = false;
     if (soloRestoreInvalid) {
       const deletion = await deleteCorruptSoloCacheEntries({
@@ -2417,7 +2416,7 @@ async function runPost(): Promise<void> {
     // the post-step (~100 s × N parallel jobs).
     let raceSkipped = false;
     if (!soloRestoreInvalid && !(soloExactHit && soloIncrementalEmpty) && soloSaveDiffPath && fs.existsSync(soloSaveDiffPath)
-        && (process.env["FORGE_NODE_CACHE"] !== "1" || allowCacheSave("solo-toolchain-cache", log))) {
+        && (getEnv(EnvKey.FORGE_NODE_CACHE) !== "1" || allowCacheSave("solo-toolchain-cache", log))) {
       try {
         const probeStart = Date.now();
         // #316: probe MUST use the same paths array that the actual
@@ -2664,7 +2663,7 @@ async function runPost(): Promise<void> {
       const cookDeltaArchive = core.getState("cookDeltaArchive");
       const cookBaseManifest = core.getState("cookBaseManifest");
       const soldrBinary =
-        core.getState("cookSoldrBinary") || process.env["SOLDR_BINARY"]?.trim() || "soldr";
+        core.getState("cookSoldrBinary") || getEnvNonEmpty(EnvKey.SOLDR_BINARY, "soldr");
       log(
         `cook-cache: post-step layered save_layer=${cookSaveLayer} hit=${cookHit} ` +
           `ran=${cookRan} target=${cookTargetDir}`,
@@ -3255,10 +3254,9 @@ async function runPost(): Promise<void> {
     if (policy !== "disabled" && activePersistentRoot()) {
       log("cache-eviction: skipped: persistent-root writes no Actions cache entries");
     } else if (policy !== "disabled") {
-      const githubRepository = (process.env["GITHUB_REPOSITORY"] ?? "").trim();
+      const githubRepository = getEnvTrimmed(EnvKey.GITHUB_REPOSITORY);
       const [owner, repo] = githubRepository.split("/");
-      const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-        (process.env["INPUT_TOKEN"] ?? "").trim();
+      const token = getGitHubToken();
       if (!owner || !repo) {
         log("cache-eviction: GITHUB_REPOSITORY not set or malformed — skipping");
       } else if (!token) {
@@ -3340,10 +3338,10 @@ async function runPost(): Promise<void> {
       // obs-rust/obs-studio#7335: checks soldr replayed from saved verdicts.
       verdicts: readJobSeenSummary(),
       env: {
-        rustcWrapper: process.env["RUSTC_WRAPPER"],
-        soldrCacheDir: process.env["SOLDR_CACHE_DIR"],
-        zccacheCacheDir: process.env["ZCCACHE_CACHE_DIR"],
-        shimsDir: process.env["SETUP_SOLDR_SHIMS_DIR"],
+        rustcWrapper: getEnv(EnvKey.RUSTC_WRAPPER),
+        soldrCacheDir: getEnv(EnvKey.SOLDR_CACHE_DIR),
+        zccacheCacheDir: getEnv(EnvKey.ZCCACHE_CACHE_DIR),
+        shimsDir: getEnv(EnvKey.SETUP_SOLDR_SHIMS_DIR),
         statsPath:
           finalSummary.compile_cache_report.status === "ok"
             ? resolveZccacheSessionStatsPath(result.buildCache.path)

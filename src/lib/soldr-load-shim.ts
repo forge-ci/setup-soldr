@@ -16,6 +16,7 @@
 
 import * as fs from "node:fs/promises";
 import * as exec from "@actions/exec";
+import { EnvKey, getEnvTrimmed, isFalsyFlag } from "./env.js";
 
 /** Min soldr version with parallel-extract `soldr load`. Released in 0.7.46 alongside zackees/soldr#575. */
 export const MIN_SOLDR_VERSION_FOR_LOAD = "0.7.46";
@@ -34,12 +35,12 @@ export const MIN_SOLDR_VERSION_FOR_SAVE_ROUNDTRIP = "0.7.47";
  * legacy tar+zstd path keeps running until #263's measurement validates
  * the Windows wall-clock improvement.
  */
-export const CARGO_REGISTRY_VIA_SOLDR_ENV = "SOLDR_CARGO_REGISTRY_VIA_SOLDR";
+export const CARGO_REGISTRY_VIA_SOLDR_ENV = EnvKey.SOLDR_CARGO_REGISTRY_VIA_SOLDR;
 
 /** True when [[CARGO_REGISTRY_VIA_SOLDR_ENV]] is set to a truthy value. */
 export function cargoRegistryViaSoldrEnvOn(): boolean {
-  const raw = (process.env[CARGO_REGISTRY_VIA_SOLDR_ENV] ?? "").trim().toLowerCase();
-  return raw !== "" && raw !== "0" && raw !== "false" && raw !== "no" && raw !== "off";
+  const raw = getEnvTrimmed(EnvKey.SOLDR_CARGO_REGISTRY_VIA_SOLDR);
+  return raw !== "" && !isFalsyFlag(raw);
 }
 
 /** Filename of the manifest at the root of every `soldr save` archive. */

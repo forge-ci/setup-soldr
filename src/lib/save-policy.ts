@@ -31,6 +31,7 @@ import * as cache from "@actions/cache";
 // re-exported so existing callers keep importing it from here.
 import { isLocalRunner } from "./local-profile.js";
 import { readDependencyLayerSaveGate } from "./failed-job-save.js";
+import { EnvKey, getEnv, parseFlag } from "./env.js";
 import { activePersistentRoot } from "./persistent-root.js";
 export { isLocalRunner };
 
@@ -54,8 +55,9 @@ export function parseSaveCacheMode(raw: string | undefined, defaultMode: SaveCac
   const value = (raw ?? "").trim().toLowerCase();
   if (!value) return defaultMode;
   if (value === "auto") return "auto";
-  if (["1", "true", "yes", "on"].includes(value)) return "true";
-  if (["0", "false", "no", "off"].includes(value)) return "false";
+  const flag = parseFlag(value);
+  if (flag === true) return "true";
+  if (flag === false) return "false";
   throw new Error(`save-cache must be one of auto, true, false (got '${raw}')`);
 }
 
@@ -150,9 +152,9 @@ export function allowCacheSave(layer: string, log: (msg: string) => void = conso
   // #626: a cancelled job saves no layer at all (the dependency phase may
   // have been interrupted). A failed job still passes here; output layers
   // apply their own stricter #559 gate in the post step.
-  if (decision.save && process.env["FORGE_NODE_CACHE"] === "1") {
-    const branch = defaultBranchFromEvent(process.env["GITHUB_EVENT_PATH"]);
-    const defaultBranch = Boolean(branch && process.env["GITHUB_REF"] === `refs/heads/${branch}`);
+  if (decision.save && getEnv(EnvKey.FORGE_NODE_CACHE) === "1") {
+    const branch = defaultBranchFromEvent(getEnv(EnvKey.GITHUB_EVENT_PATH));
+    const defaultBranch = Boolean(branch && getEnv(EnvKey.GITHUB_REF) === `refs/heads/${branch}`);
     if (forgeNodeCache.blocksSave(layer, defaultBranch)) {
       decision = { save: false, mode: decision.mode, reason: "Forge node cache persists on this slot" };
     }

@@ -51,6 +51,7 @@
  * compile-cache keys match. The `.clean`, quarantine and session-lock rules
  * are unchanged.
  */
+import { EnvKey, envFlag, envFlagOptional, getEnv, getEnvTrimmed, isExtendedFalsyFlag } from "./env.js";
 import { scopeRoot } from "./scope-lower.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -86,9 +87,6 @@ const STALE_SESSION_MS = 7 * 3600 * 1000;
 const BACKWARD_SKEW_TOLERANCE_MS = 5 * 60_000;
 const SESSION_LOCK_TIMEOUT_MS = 30_000;
 const LEDGER_HISTORY_LIMIT = 200;
-
-const TRUTHY_ON = new Set(["1", "true", "yes", "on"]);
-const TRUTHY_OFF = new Set(["off", "false", "0", "no", "none", "disabled"]);
 
 export type PersistentRootSource = "input" | "descriptor";
 
@@ -191,12 +189,12 @@ export function choosePersistentRoot(opts: ChoosePersistentRootOptions): Persist
   const lowered = raw.toLowerCase();
   const off = (reason: string, warning?: string): PersistentRootChoice => ({ root: null, source: null, reason, ...(warning ? { warning } : {}) });
 
-  if (TRUTHY_OFF.has(lowered)) return off(`persistent-root=${raw}`);
-  if ((env["SETUP_SOLDR_PROFILE"] ?? "").trim().toLowerCase() === "hosted") {
+  if (isExtendedFalsyFlag(lowered)) return off(`persistent-root=${raw}`);
+  if (getEnvTrimmed(EnvKey.SETUP_SOLDR_PROFILE, env).toLowerCase() === "hosted") {
     return off("SETUP_SOLDR_PROFILE=hosted");
   }
   const explicit = raw !== "" && lowered !== "auto";
-  const selfHosted = (env["RUNNER_ENVIRONMENT"] ?? "").trim().toLowerCase() === "self-hosted";
+  const selfHosted = getEnvTrimmed(EnvKey.RUNNER_ENVIRONMENT, env).toLowerCase() === "self-hosted";
   if (!selfHosted) {
     return explicit
       ? off("not a self-hosted runner", `setup-soldr: persistent-root=${raw} ignored: RUNNER_ENVIRONMENT is not self-hosted; using the GitHub Actions cache`)
@@ -312,7 +310,7 @@ export function readLinuxBootId(): string {
 
 /** Boot-scoped checkpoints never trust a cache across a kernel restart. */
 function checkpointBootId(): string {
-  if (process.env["SETUP_SOLDR_PERSISTENT_CHECKPOINT"] !== "boot") return "";
+  if (getEnv(EnvKey.SETUP_SOLDR_PERSISTENT_CHECKPOINT) !== "boot") return "";
   return readLinuxBootId();
 }
 
@@ -1274,7 +1272,7 @@ export function zccacheStoreCold(dir: string): boolean {
 export const ZCCACHE_SEED_ENV = "SETUP_SOLDR_ZCCACHE_SEED";
 
 export function zccacheSeedEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return ["1", "true", "yes", "on"].includes((env[ZCCACHE_SEED_ENV] ?? "").trim().toLowerCase());
+  return envFlag(EnvKey.SETUP_SOLDR_ZCCACHE_SEED, false, env);
 }
 
 /** RUNNER_TEMP of a GitHub-hosted runner of this OS. */
@@ -1437,9 +1435,9 @@ export function recordFallbackEvent(
 }
 
 function isPersistentFailClosed(env: Record<string, string | undefined>, choice: PersistentRootChoice): boolean {
-  const raw = (env[PERSISTENT_FAIL_CLOSED_ENV] ?? "").trim().toLowerCase();
-  if (TRUTHY_ON.has(raw)) return true;
-  if (TRUTHY_OFF.has(raw)) return false;
+  const parsed = envFlagOptional(EnvKey.SETUP_SOLDR_PERSISTENT_FAIL_CLOSED, env);
+  if (parsed !== undefined) return parsed;
+  if (isExtendedFalsyFlag(getEnv(EnvKey.SETUP_SOLDR_PERSISTENT_FAIL_CLOSED, env))) return false;
   return choice.failClosed === true;
 }
 

@@ -52605,6 +52605,7 @@ exports.quietSaveSkip = quietSaveSkip;
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 const core = __importStar(__nccwpck_require__(37484));
+const env_js_1 = __nccwpck_require__(74996);
 exports.QuietSkip = {
     /** The layer was turned off by an input (`cache`, `enable`, a layer input). */
     DisabledByInput: "disabled-by-input",
@@ -52647,7 +52648,7 @@ function redactColdPathText(text, env = process.env) {
         .slice(0, MAX_REASON);
 }
 function rowsPath(name) {
-    const temp = (process.env["RUNNER_TEMP"] ?? "").trim();
+    const temp = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.RUNNER_TEMP);
     return temp ? path.join(temp, name) : null;
 }
 /** Every annotated cold path of this job so far, across steps. */
@@ -52704,7 +52705,7 @@ async function writeColdPathSummary(log = console.log) {
         }
     }
     const pending = rows.slice(flushed);
-    if (pending.length === 0 || !process.env["GITHUB_STEP_SUMMARY"])
+    if (pending.length === 0 || !(0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_STEP_SUMMARY))
         return;
     try {
         const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -53910,6 +53911,7 @@ const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
 const toolrunner_js_1 = __nccwpck_require__(6665);
+const env_js_1 = __nccwpck_require__(74996);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const persistent_root_js_1 = __nccwpck_require__(75163);
 const cook_local_store_js_1 = __nccwpck_require__(15509);
@@ -54223,7 +54225,7 @@ async function restoreCookCache(opts) {
     // SOLDRENC-framed (encrypted) archives appear as magic="unknown" here;
     // delegate the detection to decompressCache when a cache-encrypt-key is set.
     const magic = await (0, cache_compress_js_1.detectCompressMagic)(archivePath);
-    const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+    const haveEncryptKey = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
     if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
         warn(`cook-cache: matched key ${matched} produced an unusable payload: ` +
             `archive=${archiveBytes}B codec=unknown; treating as miss`);
@@ -57623,6 +57625,262 @@ exports._internal = {
 
 /***/ }),
 
+/***/ 74996:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/**
+ * Typed environment variable access and canonical boolean flag parsing (ENV-05).
+ *
+ * Centralizes truthy/falsy flag parsing and typed key reads so individual
+ * modules do not carry hand-rolled boolean parsers or scattered raw
+ * `process.env[...]` lookups.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.EXTENDED_FALSY_FLAG_VALUES = exports.FALSY_FLAG_VALUES = exports.TRUTHY_FLAG_VALUES = exports.EnvKey = void 0;
+exports.isTruthyFlag = isTruthyFlag;
+exports.isFalsyFlag = isFalsyFlag;
+exports.isExtendedFalsyFlag = isExtendedFalsyFlag;
+exports.parseFlag = parseFlag;
+exports.parseBooleanFlag = parseBooleanFlag;
+exports.getEnv = getEnv;
+exports.getEnvTrimmed = getEnvTrimmed;
+exports.getEnvNonEmpty = getEnvNonEmpty;
+exports.envFlagOptional = envFlagOptional;
+exports.envFlag = envFlag;
+exports.getEnvNumber = getEnvNumber;
+exports.getGitHubToken = getGitHubToken;
+exports.EnvKey = {
+    ACT: "ACT",
+    ACTIONS_RESULTS_URL: "ACTIONS_RESULTS_URL",
+    ACTIONS_RUNTIME_TOKEN: "ACTIONS_RUNTIME_TOKEN",
+    ACTION_ARCH: "ACTION_ARCH",
+    ACTION_OS: "ACTION_OS",
+    ACTION_WORKSPACE: "ACTION_WORKSPACE",
+    CARGO: "CARGO",
+    CARGO_BUILD_JOBS: "CARGO_BUILD_JOBS",
+    CARGO_BUILD_TARGET: "CARGO_BUILD_TARGET",
+    CARGO_HOME: "CARGO_HOME",
+    CARGO_TARGET_DIR: "CARGO_TARGET_DIR",
+    CARGO_TERM_COLOR: "CARGO_TERM_COLOR",
+    CLICOLOR_FORCE: "CLICOLOR_FORCE",
+    FLEET_CACHE_TIMEOUT_MS: "FLEET_CACHE_TIMEOUT_MS",
+    FLEET_CACHE_TOKEN: "FLEET_CACHE_TOKEN",
+    FLEET_CACHE_URL: "FLEET_CACHE_URL",
+    FORCE_COLOR: "FORCE_COLOR",
+    FORGE_CACHE_MODE: "FORGE_CACHE_MODE",
+    FORGE_CACHE_WRITE: "FORGE_CACHE_WRITE",
+    FORGE_NODE_CACHE: "FORGE_NODE_CACHE",
+    FORGE_NODE_CACHE_EPOCH: "FORGE_NODE_CACHE_EPOCH",
+    FORGE_NODE_CACHE_RESTORE_LOG: "FORGE_NODE_CACHE_RESTORE_LOG",
+    FORGE_NODE_CACHE_ROOT: "FORGE_NODE_CACHE_ROOT",
+    FORGE_NODE_CACHE_TRUST: "FORGE_NODE_CACHE_TRUST",
+    FORGE_PUBLIC_RELEASE_MIRROR_URL: "FORGE_PUBLIC_RELEASE_MIRROR_URL",
+    FORGE_REPO_CACHE: "FORGE_REPO_CACHE",
+    FORGE_RUNNER_HOST: "FORGE_RUNNER_HOST",
+    FORGE_RUNTIME_DIR: "FORGE_RUNTIME_DIR",
+    FORGE_SLOT_NAME: "FORGE_SLOT_NAME",
+    FORGE_SNAPSHOT_DIR: "FORGE_SNAPSHOT_DIR",
+    FORGE_SNAPSHOT_READONLY: "FORGE_SNAPSHOT_READONLY",
+    FORGE_SNAPSHOT_REMOTE: "FORGE_SNAPSHOT_REMOTE",
+    FORGE_SOLDR_DELTA: "FORGE_SOLDR_DELTA",
+    GH_TOKEN: "GH_TOKEN",
+    GITHUB_ACTION: "GITHUB_ACTION",
+    GITHUB_ACTION_PATH: "GITHUB_ACTION_PATH",
+    GITHUB_ACTOR: "GITHUB_ACTOR",
+    GITHUB_API_URL: "GITHUB_API_URL",
+    GITHUB_BASE_REF: "GITHUB_BASE_REF",
+    GITHUB_ENV: "GITHUB_ENV",
+    GITHUB_EVENT_NAME: "GITHUB_EVENT_NAME",
+    GITHUB_EVENT_PATH: "GITHUB_EVENT_PATH",
+    GITHUB_JOB: "GITHUB_JOB",
+    GITHUB_OUTPUT: "GITHUB_OUTPUT",
+    GITHUB_REF: "GITHUB_REF",
+    GITHUB_REF_NAME: "GITHUB_REF_NAME",
+    GITHUB_REPOSITORY: "GITHUB_REPOSITORY",
+    GITHUB_REPOSITORY_ID: "GITHUB_REPOSITORY_ID",
+    GITHUB_REPOSITORY_OWNER: "GITHUB_REPOSITORY_OWNER",
+    GITHUB_RUN_ATTEMPT: "GITHUB_RUN_ATTEMPT",
+    GITHUB_RUN_ID: "GITHUB_RUN_ID",
+    GITHUB_SERVER_URL: "GITHUB_SERVER_URL",
+    GITHUB_SHA: "GITHUB_SHA",
+    GITHUB_STEP_SUMMARY: "GITHUB_STEP_SUMMARY",
+    GITHUB_TOKEN: "GITHUB_TOKEN",
+    GITHUB_WORKFLOW: "GITHUB_WORKFLOW",
+    GITHUB_WORKFLOW_REF: "GITHUB_WORKFLOW_REF",
+    GITHUB_WORKSPACE: "GITHUB_WORKSPACE",
+    HOME: "HOME",
+    HOSTNAME: "HOSTNAME",
+    INPUT_JOB_STATUS: "INPUT_JOB-STATUS",
+    INPUT_SAVE_CACHE: "INPUT_SAVE_CACHE",
+    INPUT_SAVE_CACHE_DASH: "INPUT_SAVE-CACHE",
+    INPUT_SAVE_CACHE_REMOTE: "INPUT_SAVE_CACHE_REMOTE",
+    INPUT_SAVE_CACHE_REMOTE_DASH: "INPUT_SAVE-CACHE-REMOTE",
+    INPUT_TOKEN: "INPUT_TOKEN",
+    NEXTEST_TEST_THREADS: "NEXTEST_TEST_THREADS",
+    NO_COLOR: "NO_COLOR",
+    OBS_RUNNER_NAME: "OBS_RUNNER_NAME",
+    PATH: "PATH",
+    RUNNER_ARCH: "RUNNER_ARCH",
+    RUNNER_ENVIRONMENT: "RUNNER_ENVIRONMENT",
+    RUNNER_NAME: "RUNNER_NAME",
+    RUNNER_OS: "RUNNER_OS",
+    RUNNER_TEMP: "RUNNER_TEMP",
+    RUNNER_TOOL_CACHE: "RUNNER_TOOL_CACHE",
+    RUSTC: "RUSTC",
+    RUSTC_WRAPPER: "RUSTC_WRAPPER",
+    RUSTUP_HOME: "RUSTUP_HOME",
+    RUSTUP_TOOLCHAIN: "RUSTUP_TOOLCHAIN",
+    SETUP_SOLDR_ACTION_ROOT: "SETUP_SOLDR_ACTION_ROOT",
+    SETUP_SOLDR_BOOTSTRAP_ARCHIVE: "SETUP_SOLDR_BOOTSTRAP_ARCHIVE",
+    SETUP_SOLDR_CACHE_ENCRYPT_KEY: "SETUP_SOLDR_CACHE_ENCRYPT_KEY",
+    SETUP_SOLDR_CACHE_ENCRYPT_ON_FAILURE: "SETUP_SOLDR_CACHE_ENCRYPT_ON_FAILURE",
+    SETUP_SOLDR_DRY_RUN: "SETUP_SOLDR_DRY_RUN",
+    SETUP_SOLDR_DYLINT_CACHE_HIT: "SETUP_SOLDR_DYLINT_CACHE_HIT",
+    SETUP_SOLDR_DYLINT_CACHE_MATCHED_KEY: "SETUP_SOLDR_DYLINT_CACHE_MATCHED_KEY",
+    SETUP_SOLDR_FALLBACK_LOG: "SETUP_SOLDR_FALLBACK_LOG",
+    SETUP_SOLDR_HOLDER_ID: "SETUP_SOLDR_HOLDER_ID",
+    SETUP_SOLDR_HOLDER_LOCK: "SETUP_SOLDR_HOLDER_LOCK",
+    SETUP_SOLDR_HOUSE_CACHE_URL: "SETUP_SOLDR_HOUSE_CACHE_URL",
+    SETUP_SOLDR_LOG: "SETUP_SOLDR_LOG",
+    SETUP_SOLDR_LOG_START_EPOCH: "SETUP_SOLDR_LOG_START_EPOCH",
+    SETUP_SOLDR_PATCHED: "SETUP_SOLDR_PATCHED",
+    SETUP_SOLDR_PERSISTENT_CHECKPOINT: "SETUP_SOLDR_PERSISTENT_CHECKPOINT",
+    SETUP_SOLDR_PERSISTENT_DESCRIPTOR: "SETUP_SOLDR_PERSISTENT_DESCRIPTOR",
+    SETUP_SOLDR_PERSISTENT_FAIL_CLOSED: "SETUP_SOLDR_PERSISTENT_FAIL_CLOSED",
+    SETUP_SOLDR_PERSISTENT_ROOT: "SETUP_SOLDR_PERSISTENT_ROOT",
+    SETUP_SOLDR_PROFILE: "SETUP_SOLDR_PROFILE",
+    SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: "SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY",
+    SETUP_SOLDR_READONLY_PATHS: "SETUP_SOLDR_READONLY_PATHS",
+    SETUP_SOLDR_SHARED_COOK_STORE: "SETUP_SOLDR_SHARED_COOK_STORE",
+    SETUP_SOLDR_SHIMS_DIR: "SETUP_SOLDR_SHIMS_DIR",
+    SETUP_SOLDR_SKIP_AUTOSTART: "SETUP_SOLDR_SKIP_AUTOSTART",
+    SETUP_SOLDR_SLOT: "SETUP_SOLDR_SLOT",
+    SETUP_SOLDR_SOLDR_SHA256: "SETUP_SOLDR_SOLDR_SHA256",
+    SETUP_SOLDR_SOLDR_URL: "SETUP_SOLDR_SOLDR_URL",
+    SETUP_SOLDR_SOLDR_VERSION: "SETUP_SOLDR_SOLDR_VERSION",
+    SETUP_SOLDR_SYSLIB_STORE: "SETUP_SOLDR_SYSLIB_STORE",
+    SETUP_SOLDR_TEST_IMPORT: "SETUP_SOLDR_TEST_IMPORT",
+    SETUP_SOLDR_TIMESTAMPS: "SETUP_SOLDR_TIMESTAMPS",
+    SETUP_SOLDR_TIMESTAMP_FORMAT: "SETUP_SOLDR_TIMESTAMP_FORMAT",
+    SETUP_SOLDR_TOOL_CACHE: "SETUP_SOLDR_TOOL_CACHE",
+    SETUP_SOLDR_ZCCACHE_SEED: "SETUP_SOLDR_ZCCACHE_SEED",
+    SETUP_SOLDR_ZCCACHE_SEEDED: "SETUP_SOLDR_ZCCACHE_SEEDED",
+    SETUP_SOLDR_ZCCACHE_SEED_SOURCE: "SETUP_SOLDR_ZCCACHE_SEED_SOURCE",
+    SETUP_SOLDR_ZCCACHE_VENDOR_DIR: "SETUP_SOLDR_ZCCACHE_VENDOR_DIR",
+    SETUP_SOLDR_ZSTD_LEVEL: "SETUP_SOLDR_ZSTD_LEVEL",
+    SETUP_SOLDR_ZSTD_LEVEL_RESOLVED: "SETUP_SOLDR_ZSTD_LEVEL_RESOLVED",
+    SOLDR_BIN: "SOLDR_BIN",
+    SOLDR_BINARY: "SOLDR_BINARY",
+    SOLDR_CACHE_DIR: "SOLDR_CACHE_DIR",
+    SOLDR_CARGO_CHEF_LOCAL_DIR: "SOLDR_CARGO_CHEF_LOCAL_DIR",
+    SOLDR_CARGO_REGISTRY_VIA_SOLDR: "SOLDR_CARGO_REGISTRY_VIA_SOLDR",
+    SOLDR_CODEGEN_BACKEND: "SOLDR_CODEGEN_BACKEND",
+    SOLDR_DOWNLOAD_MIRROR: "SOLDR_DOWNLOAD_MIRROR",
+    SOLDR_DOWNLOAD_MIRROR_STRICT: "SOLDR_DOWNLOAD_MIRROR_STRICT",
+    SOLDR_EXTRACT_CACHE_DIR: "SOLDR_EXTRACT_CACHE_DIR",
+    SOLDR_JOBS: "SOLDR_JOBS",
+    SOLDR_S3_CACHE_ACCESS_KEY: "SOLDR_S3_CACHE_ACCESS_KEY",
+    SOLDR_S3_CACHE_SECRET_KEY: "SOLDR_S3_CACHE_SECRET_KEY",
+    SOLDR_S3_L2_DIR: "SOLDR_S3_L2_DIR",
+    SOLDR_SCOPE: "SOLDR_SCOPE",
+    SOLDR_SHARED_TOOLS_DIR: "SOLDR_SHARED_TOOLS_DIR",
+    SOLDR_SNAPSHOT_READONLY: "SOLDR_SNAPSHOT_READONLY",
+    SOLDR_SNAPSHOT_REMOTE: "SOLDR_SNAPSHOT_REMOTE",
+    SOLDR_SNAPSHOT_REMOTE_TOKEN: "SOLDR_SNAPSHOT_REMOTE_TOKEN",
+    SOLDR_TOOLCHAIN_CATALOGUE_URL: "SOLDR_TOOLCHAIN_CATALOGUE_URL",
+    SOLDR_TOOLCHAIN_CHANNEL: "SOLDR_TOOLCHAIN_CHANNEL",
+    SOLDR_TOOLCHAIN_CHANNEL_SHA256: "SOLDR_TOOLCHAIN_CHANNEL_SHA256",
+    SOLDR_TOOLCHAIN_LOWER: "SOLDR_TOOLCHAIN_LOWER",
+    SOLDR_TOOLCHAIN_ORIGIN: "SOLDR_TOOLCHAIN_ORIGIN",
+    SOLDR_VERDICT_DIR: "SOLDR_VERDICT_DIR",
+    SOLDR_ZCCACHE_LOCAL_DIR: "SOLDR_ZCCACHE_LOCAL_DIR",
+    SOLDR_ZCCACHE_PRIVATE: "SOLDR_ZCCACHE_PRIVATE",
+    USERPROFILE: "USERPROFILE",
+    ZCCACHE_CACHE_DIR: "ZCCACHE_CACHE_DIR",
+    ZCCACHE_CACHE_TEST_BINS: "ZCCACHE_CACHE_TEST_BINS",
+    ZSTD_CLEVEL: "ZSTD_CLEVEL",
+};
+exports.TRUTHY_FLAG_VALUES = new Set(["1", "true", "yes", "on"]);
+exports.FALSY_FLAG_VALUES = new Set(["0", "false", "no", "off"]);
+exports.EXTENDED_FALSY_FLAG_VALUES = new Set([
+    "0",
+    "false",
+    "no",
+    "off",
+    "none",
+    "disabled",
+]);
+/** True when `raw` matches a canonical truthy token (`1`, `true`, `yes`, `on`). */
+function isTruthyFlag(raw) {
+    return exports.TRUTHY_FLAG_VALUES.has((raw ?? "").trim().toLowerCase());
+}
+/** True when `raw` matches a canonical falsy token (`0`, `false`, `no`, `off`). */
+function isFalsyFlag(raw) {
+    return exports.FALSY_FLAG_VALUES.has((raw ?? "").trim().toLowerCase());
+}
+/** True when `raw` matches a falsy or disablement token (`0`, `false`, `no`, `off`, `none`, `disabled`). */
+function isExtendedFalsyFlag(raw) {
+    return exports.EXTENDED_FALSY_FLAG_VALUES.has((raw ?? "").trim().toLowerCase());
+}
+/** Parse a canonical boolean string, returning `undefined` when empty or unrecognized. */
+function parseFlag(raw) {
+    const value = (raw ?? "").trim().toLowerCase();
+    if (exports.TRUTHY_FLAG_VALUES.has(value))
+        return true;
+    if (exports.FALSY_FLAG_VALUES.has(value))
+        return false;
+    return undefined;
+}
+/** Parse a boolean input string with a default for empty values and strict validation for typos. */
+function parseBooleanFlag(raw, defaultValue, onInvalid) {
+    const trimmed = (raw ?? "").trim();
+    if (!trimmed)
+        return defaultValue;
+    const parsed = parseFlag(trimmed);
+    if (parsed !== undefined)
+        return parsed;
+    throw onInvalid(raw ?? "");
+}
+/** Read a raw environment variable by typed key. */
+function getEnv(key, env = process.env) {
+    return env[key];
+}
+/** Read and trim an environment variable, returning `""` when unset. */
+function getEnvTrimmed(key, env = process.env) {
+    return (env[key] ?? "").trim();
+}
+/** Read and trim an environment variable, falling back to `defaultValue` when unset or empty. */
+function getEnvNonEmpty(key, defaultValue, env = process.env) {
+    const value = getEnvTrimmed(key, env);
+    return value || defaultValue;
+}
+/** Read a canonical boolean flag from the environment, returning `undefined` when unset or unrecognized. */
+function envFlagOptional(key, env = process.env) {
+    return parseFlag(env[key]);
+}
+/** Canonical boolean environment flag parser (`1|true|yes|on` -> true, `0|false|no|off` -> false, else `defaultValue`). */
+function envFlag(key, defaultValue = false, env = process.env) {
+    const parsed = envFlagOptional(key, env);
+    return parsed !== undefined ? parsed : defaultValue;
+}
+/** Read a finite numeric environment variable, or `defaultValue` when unset/invalid. */
+function getEnvNumber(key, defaultValue = null, env = process.env) {
+    const raw = getEnvTrimmed(key, env);
+    if (!raw)
+        return defaultValue;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : defaultValue;
+}
+/** Read the GitHub token from `GITHUB_TOKEN` with fallback to `INPUT_TOKEN`. */
+function getGitHubToken(env = process.env) {
+    return getEnvTrimmed(exports.EnvKey.GITHUB_TOKEN, env) || getEnvTrimmed(exports.EnvKey.INPUT_TOKEN, env);
+}
+
+
+/***/ }),
+
 /***/ 67541:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -57971,22 +58229,18 @@ exports.decideBuildOutputSave = decideBuildOutputSave;
 exports.readBuildOutputSaveGate = readBuildOutputSaveGate;
 exports.decideLayerSave = decideLayerSave;
 exports.readDependencyLayerSaveGate = readDependencyLayerSaveGate;
+const env_js_1 = __nccwpck_require__(74996);
 const raw_inputs_js_1 = __nccwpck_require__(52183);
 /** Save status recorded when a failed or cancelled job skips the save. */
 exports.FAILED_JOB_SKIP_STATUS = "failed-job-skip";
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
-const FALSY = new Set(["", "0", "false", "no", "off"]);
 const NOT_SUCCEEDED = new Set(["failure", "cancelled"]);
 function decideBuildOutputSave(input) {
     const status = input.jobStatus.trim().toLowerCase();
-    const raw = input.saveOnFailure.trim().toLowerCase();
-    if (!TRUTHY.has(raw) && !FALSY.has(raw)) {
-        throw new Error(`save-on-failure must be true or false (got '${input.saveOnFailure}')`);
-    }
+    const saveOnFailure = (0, env_js_1.parseBooleanFlag)(input.saveOnFailure, false, (raw) => new Error(`save-on-failure must be true or false (got '${raw}')`));
     if (!NOT_SUCCEEDED.has(status)) {
         return { save: true, reason: `job status ${status || "unknown"}` };
     }
-    if (TRUTHY.has(raw))
+    if (saveOnFailure)
         return { save: true, reason: `job status ${status}, save-on-failure=true` };
     return { save: false, reason: `job status ${status} (set save-on-failure: true to save anyway)` };
 }
@@ -59453,18 +59707,19 @@ const core = __importStar(__nccwpck_require__(37484));
 const config_js_1 = __nccwpck_require__(17606);
 const cacheUtils = __importStar(__nccwpck_require__(98299));
 const tar_js_1 = __nccwpck_require__(95321);
+const env_js_1 = __nccwpck_require__(74996);
 const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 const lookupPath = "/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL";
 const delegatedPath = "/_soldr/actions/delegated/";
 const rpcTimeoutMs = 10_000;
 const downloadTimeoutMs = 120_000;
 async function allowProxyRestore() {
-    if (!process.env.GITHUB_EVENT_NAME?.startsWith("pull_request"))
+    if (!(0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_EVENT_NAME)?.startsWith("pull_request"))
         return true;
     try {
-        const payload = JSON.parse(await (0, promises_1.readFile)(process.env.GITHUB_EVENT_PATH ?? "", "utf8"));
+        const payload = JSON.parse(await (0, promises_1.readFile)((0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_EVENT_PATH) ?? "", "utf8"));
         const head = payload.pull_request?.head?.repo;
-        return Boolean(head?.full_name && head.full_name === process.env.GITHUB_REPOSITORY && head.fork === false);
+        return Boolean(head?.full_name && head.full_name === (0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_REPOSITORY) && head.fork === false);
     }
     catch {
         return false;
@@ -59478,8 +59733,8 @@ function httpsOrigin(value) {
         return url;
 }
 async function restoreHouseActionsCache(paths, key, restoreKeys = [], options = {}, github = symlinked_workspace_js_1.restoreCache) {
-    const origin = httpsOrigin(process.env.SETUP_SOLDR_HOUSE_CACHE_URL);
-    const token = process.env.ACTIONS_RUNTIME_TOKEN;
+    const origin = httpsOrigin((0, env_js_1.getEnv)(env_js_1.EnvKey.SETUP_SOLDR_HOUSE_CACHE_URL));
+    const token = (0, env_js_1.getEnv)(env_js_1.EnvKey.ACTIONS_RUNTIME_TOKEN);
     // Require the original step-time cache environment. The proxy uses its own
     // operator-pinned results origin for authorization.
     if (!origin || !token || !httpsOrigin(process.env.ACTIONS_RESULTS_URL) ||
@@ -59599,7 +59854,7 @@ function laneHash(env) {
 /***/ }),
 
 /***/ 29720:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 "use strict";
 
@@ -59631,10 +59886,10 @@ exports.isLocalRunner = isLocalRunner;
 exports.cacheProfileDefault = cacheProfileDefault;
 exports.resolveCacheProfileInput = resolveCacheProfileInput;
 exports.describeCacheProfile = describeCacheProfile;
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
+const env_js_1 = __nccwpck_require__(74996);
 /** True on a local runner: act and act2 always export `ACT=true`. */
 function isLocalRunner(env) {
-    return TRUTHY.has((env["ACT"] ?? "").trim().toLowerCase());
+    return (0, env_js_1.envFlag)(env_js_1.EnvKey.ACT, false, env);
 }
 const GITHUB_DEFAULTS = {
     "cache-payload-max-bytes": "6GiB",
@@ -59678,7 +59933,7 @@ const ZSTD_KNOBS = new Set([
  */
 function cacheProfileDefault(knob, local, env = process.env) {
     if (ZSTD_KNOBS.has(knob)) {
-        const resolved = (env[exports.ZSTD_RESOLVED_ENV] ?? "").trim();
+        const resolved = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_ZSTD_LEVEL_RESOLVED, env);
         if (/^\d{1,2}$/.test(resolved) && Number(resolved) >= 1 && Number(resolved) <= 19)
             return resolved;
     }
@@ -59767,8 +60022,9 @@ exports.getTimestampFormat = getTimestampFormat;
 exports.streamExec = streamExec;
 const core = __importStar(__nccwpck_require__(37484));
 const fs = __importStar(__nccwpck_require__(73024));
+const env_js_1 = __nccwpck_require__(74996);
 function makeFileLogger(env) {
-    const logPath = (env["SETUP_SOLDR_LOG"] ?? "").trim();
+    const logPath = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_LOG, env);
     if (!logPath)
         return null;
     return (line) => {
@@ -59780,32 +60036,22 @@ function makeFileLogger(env) {
         }
     };
 }
-const FALSY_VALUES = new Set(["0", "false", "no", "off"]);
 const VALID_TIMESTAMP_FORMATS = new Set(["mmss", "seconds"]);
 // Per-process fallback start epoch (seconds since epoch), mirrors the
 // _FALLBACK_START semantics in log_utils.py: captured once at module load.
 const FALLBACK_START_SECONDS = Date.now() / 1000;
 function timestampsEnabled(env) {
-    const raw = env["SETUP_SOLDR_TIMESTAMPS"] ?? "true";
-    const value = raw.trim().toLowerCase();
-    return !FALSY_VALUES.has(value);
+    return (0, env_js_1.envFlag)(env_js_1.EnvKey.SETUP_SOLDR_TIMESTAMPS, true, env);
 }
 function timestampFormat(env) {
-    const raw = (env["SETUP_SOLDR_TIMESTAMP_FORMAT"] ?? "").trim().toLowerCase();
+    const raw = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_TIMESTAMP_FORMAT, env).toLowerCase();
     if (VALID_TIMESTAMP_FORMATS.has(raw)) {
         return raw;
     }
     return "mmss";
 }
 function startEpoch(env) {
-    const raw = (env["SETUP_SOLDR_LOG_START_EPOCH"] ?? "").trim();
-    if (raw) {
-        const parsed = Number(raw);
-        if (!Number.isNaN(parsed) && Number.isFinite(parsed)) {
-            return parsed;
-        }
-    }
-    return FALLBACK_START_SECONDS;
+    return (0, env_js_1.getEnvNumber)(env_js_1.EnvKey.SETUP_SOLDR_LOG_START_EPOCH, FALLBACK_START_SECONDS, env) ?? FALLBACK_START_SECONDS;
 }
 function elapsedPrefix(env) {
     const format = timestampFormat(env);
@@ -60435,6 +60681,7 @@ exports.preparePersistentRoot = preparePersistentRoot;
  * compile-cache keys match. The `.clean`, quarantine and session-lock rules
  * are unchanged.
  */
+const env_js_1 = __nccwpck_require__(74996);
 const scope_lower_js_1 = __nccwpck_require__(45583);
 const fs = __importStar(__nccwpck_require__(73024));
 const os = __importStar(__nccwpck_require__(48161));
@@ -60467,8 +60714,6 @@ const STALE_SESSION_MS = 7 * 3600 * 1000;
 const BACKWARD_SKEW_TOLERANCE_MS = 5 * 60_000;
 const SESSION_LOCK_TIMEOUT_MS = 30_000;
 const LEDGER_HISTORY_LIMIT = 200;
-const TRUTHY_ON = new Set(["1", "true", "yes", "on"]);
-const TRUTHY_OFF = new Set(["off", "false", "0", "no", "none", "disabled"]);
 function defaultReadFile(p) {
     try {
         if (!fs.statSync(p).isFile())
@@ -60532,13 +60777,13 @@ function choosePersistentRoot(opts) {
     const raw = (opts.input ?? "").trim();
     const lowered = raw.toLowerCase();
     const off = (reason, warning) => ({ root: null, source: null, reason, ...(warning ? { warning } : {}) });
-    if (TRUTHY_OFF.has(lowered))
+    if ((0, env_js_1.isExtendedFalsyFlag)(lowered))
         return off(`persistent-root=${raw}`);
-    if ((env["SETUP_SOLDR_PROFILE"] ?? "").trim().toLowerCase() === "hosted") {
+    if ((0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_PROFILE, env).toLowerCase() === "hosted") {
         return off("SETUP_SOLDR_PROFILE=hosted");
     }
     const explicit = raw !== "" && lowered !== "auto";
-    const selfHosted = (env["RUNNER_ENVIRONMENT"] ?? "").trim().toLowerCase() === "self-hosted";
+    const selfHosted = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.RUNNER_ENVIRONMENT, env).toLowerCase() === "self-hosted";
     if (!selfHosted) {
         return explicit
             ? off("not a self-hosted runner", `setup-soldr: persistent-root=${raw} ignored: RUNNER_ENVIRONMENT is not self-hosted; using the GitHub Actions cache`)
@@ -60654,7 +60899,7 @@ function readLinuxBootId() {
 }
 /** Boot-scoped checkpoints never trust a cache across a kernel restart. */
 function checkpointBootId() {
-    if (process.env["SETUP_SOLDR_PERSISTENT_CHECKPOINT"] !== "boot")
+    if ((0, env_js_1.getEnv)(env_js_1.EnvKey.SETUP_SOLDR_PERSISTENT_CHECKPOINT) !== "boot")
         return "";
     return readLinuxBootId();
 }
@@ -61506,7 +61751,7 @@ function zccacheStoreCold(dir) {
  */
 exports.ZCCACHE_SEED_ENV = "SETUP_SOLDR_ZCCACHE_SEED";
 function zccacheSeedEnabled(env = process.env) {
-    return ["1", "true", "yes", "on"].includes((env[exports.ZCCACHE_SEED_ENV] ?? "").trim().toLowerCase());
+    return (0, env_js_1.envFlag)(env_js_1.EnvKey.SETUP_SOLDR_ZCCACHE_SEED, false, env);
 }
 /** RUNNER_TEMP of a GitHub-hosted runner of this OS. */
 function hostedRunnerTemp(platform = process.platform) {
@@ -61615,10 +61860,10 @@ function recordFallbackEvent(event, env, log) {
     return full;
 }
 function isPersistentFailClosed(env, choice) {
-    const raw = (env[exports.PERSISTENT_FAIL_CLOSED_ENV] ?? "").trim().toLowerCase();
-    if (TRUTHY_ON.has(raw))
-        return true;
-    if (TRUTHY_OFF.has(raw))
+    const parsed = (0, env_js_1.envFlagOptional)(env_js_1.EnvKey.SETUP_SOLDR_PERSISTENT_FAIL_CLOSED, env);
+    if (parsed !== undefined)
+        return parsed;
+    if ((0, env_js_1.isExtendedFalsyFlag)((0, env_js_1.getEnv)(env_js_1.EnvKey.SETUP_SOLDR_PERSISTENT_FAIL_CLOSED, env)))
         return false;
     return choice.failClosed === true;
 }
@@ -62894,6 +63139,7 @@ const cache = __importStar(__nccwpck_require__(5116));
 const local_profile_js_1 = __nccwpck_require__(29720);
 Object.defineProperty(exports, "isLocalRunner", ({ enumerable: true, get: function () { return local_profile_js_1.isLocalRunner; } }));
 const failed_job_save_js_1 = __nccwpck_require__(48188);
+const env_js_1 = __nccwpck_require__(74996);
 const persistent_root_js_1 = __nccwpck_require__(75163);
 /** Status string layers report when the policy suppressed an upload. */
 exports.POLICY_SKIP_STATUS = "policy-skip";
@@ -62907,9 +63153,10 @@ function parseSaveCacheMode(raw, defaultMode = "auto") {
         return defaultMode;
     if (value === "auto")
         return "auto";
-    if (["1", "true", "yes", "on"].includes(value))
+    const flag = (0, env_js_1.parseFlag)(value);
+    if (flag === true)
         return "true";
-    if (["0", "false", "no", "off"].includes(value))
+    if (flag === false)
         return "false";
     throw new Error(`save-cache must be one of auto, true, false (got '${raw}')`);
 }
@@ -62994,9 +63241,9 @@ function allowCacheSave(layer, log = console.log) {
     // #626: a cancelled job saves no layer at all (the dependency phase may
     // have been interrupted). A failed job still passes here; output layers
     // apply their own stricter #559 gate in the post step.
-    if (decision.save && process.env["FORGE_NODE_CACHE"] === "1") {
-        const branch = defaultBranchFromEvent(process.env["GITHUB_EVENT_PATH"]);
-        const defaultBranch = Boolean(branch && process.env["GITHUB_REF"] === `refs/heads/${branch}`);
+    if (decision.save && (0, env_js_1.getEnv)(env_js_1.EnvKey.FORGE_NODE_CACHE) === "1") {
+        const branch = defaultBranchFromEvent((0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_EVENT_PATH));
+        const defaultBranch = Boolean(branch && (0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_REF) === `refs/heads/${branch}`);
         if (forge_node_cache_js_1.forgeNodeCache.blocksSave(layer, defaultBranch)) {
             decision = { save: false, mode: decision.mode, reason: "Forge node cache persists on this slot" };
         }
@@ -63510,6 +63757,7 @@ exports.runSnapshotRemoteCapture = runSnapshotRemoteCapture;
  *   skipped to avoid redundant multi-archive roundtrips.
  */
 const optional_attempt_js_1 = __nccwpck_require__(57695);
+const env_js_1 = __nccwpck_require__(74996);
 const node_child_process_1 = __nccwpck_require__(31421);
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
@@ -63517,25 +63765,17 @@ const path = __importStar(__nccwpck_require__(76760));
 exports.SNAPSHOT_KEY_PREFIX = "snapshot:";
 const DEFAULT_TIMEOUT_MS = 120_000;
 const defaultLog = (message) => console.log(message);
-function isTruthyFlag(raw) {
-    const value = (raw ?? "").trim().toLowerCase();
-    return value === "1" || value === "true" || value === "yes" || value === "on";
-}
-function isFalsyFlag(raw) {
-    const value = (raw ?? "").trim().toLowerCase();
-    return value === "0" || value === "false" || value === "no" || value === "off";
-}
 /** True when the runner advertises forge-ci node cache mode. */
 function isForgeNodeEnv(env = process.env) {
-    const mode = (env["FORGE_CACHE_MODE"] ?? "").trim().toLowerCase();
+    const mode = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.FORGE_CACHE_MODE, env).toLowerCase();
     if (mode === "node")
         return true;
     if (mode === "hosted" || mode === "off" || mode === "none")
         return false;
-    return env["FORGE_NODE_CACHE"] === "1";
+    return (0, env_js_1.getEnv)(env_js_1.EnvKey.FORGE_NODE_CACHE, env) === "1";
 }
 function isExplicitHostedEnv(env) {
-    const mode = (env["FORGE_CACHE_MODE"] ?? "").trim().toLowerCase();
+    const mode = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.FORGE_CACHE_MODE, env).toLowerCase();
     return mode === "hosted" || mode === "off" || mode === "none";
 }
 /** Parse `snapshot-restore` / `snapshot-capture` mode (`auto | true | false`). */
@@ -63545,9 +63785,10 @@ function parseSnapshotMode(raw, inputName, defaultMode = "auto") {
         return defaultMode;
     if (value === "auto")
         return "auto";
-    if (["1", "true", "yes", "on"].includes(value))
+    const flag = (0, env_js_1.parseFlag)(value);
+    if (flag === true)
         return "true";
-    if (["0", "false", "no", "off"].includes(value))
+    if (flag === false)
         return "false";
     throw new Error(`${inputName} must be one of auto, true, false (got '${raw}')`);
 }
@@ -63975,9 +64216,9 @@ function decideSnapshotCapture(opts) {
     if (!opts.jobSucceeded) {
         return { capture: false, mode: opts.mode, reason: "job did not succeed" };
     }
-    if (isTruthyFlag(env["FORGE_SNAPSHOT_READONLY"]) ||
-        isTruthyFlag(env["SOLDR_SNAPSHOT_READONLY"]) ||
-        isFalsyFlag(env["FORGE_CACHE_WRITE"])) {
+    if ((0, env_js_1.envFlag)(env_js_1.EnvKey.FORGE_SNAPSHOT_READONLY, false, env) ||
+        (0, env_js_1.envFlag)(env_js_1.EnvKey.SOLDR_SNAPSHOT_READONLY, false, env) ||
+        (0, env_js_1.envFlagOptional)(env_js_1.EnvKey.FORGE_CACHE_WRITE, env) === false) {
         return { capture: false, mode: opts.mode, reason: "runner is read-only for snapshot remote" };
     }
     if (opts.remoteUrl.startsWith("file://") && !isWritableFileRemote(opts.remoteUrl)) {
@@ -63987,14 +64228,16 @@ function decideSnapshotCapture(opts) {
         return { capture: true, mode: opts.mode, reason: "snapshot-capture=true" };
     }
     // `auto` mode: respect explicit save-cache / save-cache-remote opt-outs.
-    if (isFalsyFlag(env["INPUT_SAVE-CACHE"]) || isFalsyFlag(env["INPUT_SAVE_CACHE"])) {
+    if ((0, env_js_1.envFlagOptional)(env_js_1.EnvKey.INPUT_SAVE_CACHE_DASH, env) === false ||
+        (0, env_js_1.envFlagOptional)(env_js_1.EnvKey.INPUT_SAVE_CACHE, env) === false) {
         return { capture: false, mode: opts.mode, reason: "save-cache=false (snapshot-capture=auto)" };
     }
-    if (isFalsyFlag(env["INPUT_SAVE-CACHE-REMOTE"]) || isFalsyFlag(env["INPUT_SAVE_CACHE_REMOTE"])) {
+    if ((0, env_js_1.envFlagOptional)(env_js_1.EnvKey.INPUT_SAVE_CACHE_REMOTE_DASH, env) === false ||
+        (0, env_js_1.envFlagOptional)(env_js_1.EnvKey.INPUT_SAVE_CACHE_REMOTE, env) === false) {
         return { capture: false, mode: opts.mode, reason: "save-cache-remote=false (snapshot-capture=auto)" };
     }
-    const eventName = (env["GITHUB_EVENT_NAME"] ?? "").trim();
-    const meta = readEventMetadata(env["GITHUB_EVENT_PATH"]);
+    const eventName = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_EVENT_NAME, env);
+    const meta = readEventMetadata((0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_EVENT_PATH, env));
     const isForkPr = opts.isForkPr ?? meta.isForkPr;
     if (isForkPr) {
         return { capture: false, mode: opts.mode, reason: "fork pull request (snapshot-capture=auto)" };
@@ -64180,6 +64423,7 @@ exports.saveViaSoldr = saveViaSoldr;
 exports.trySaveViaSoldr = trySaveViaSoldr;
 const fs = __importStar(__nccwpck_require__(51455));
 const exec = __importStar(__nccwpck_require__(95236));
+const env_js_1 = __nccwpck_require__(74996);
 /** Min soldr version with parallel-extract `soldr load`. Released in 0.7.46 alongside zackees/soldr#575. */
 exports.MIN_SOLDR_VERSION_FOR_LOAD = "0.7.46";
 /**
@@ -64195,11 +64439,11 @@ exports.MIN_SOLDR_VERSION_FOR_SAVE_ROUNDTRIP = "0.7.47";
  * legacy tar+zstd path keeps running until #263's measurement validates
  * the Windows wall-clock improvement.
  */
-exports.CARGO_REGISTRY_VIA_SOLDR_ENV = "SOLDR_CARGO_REGISTRY_VIA_SOLDR";
+exports.CARGO_REGISTRY_VIA_SOLDR_ENV = env_js_1.EnvKey.SOLDR_CARGO_REGISTRY_VIA_SOLDR;
 /** True when [[CARGO_REGISTRY_VIA_SOLDR_ENV]] is set to a truthy value. */
 function cargoRegistryViaSoldrEnvOn() {
-    const raw = (process.env[exports.CARGO_REGISTRY_VIA_SOLDR_ENV] ?? "").trim().toLowerCase();
-    return raw !== "" && raw !== "0" && raw !== "false" && raw !== "no" && raw !== "off";
+    const raw = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SOLDR_CARGO_REGISTRY_VIA_SOLDR);
+    return raw !== "" && !(0, env_js_1.isFalsyFlag)(raw);
 }
 /** Filename of the manifest at the root of every `soldr save` archive. */
 const SOLDR_MANIFEST_NAME = "SOLDR_MANIFEST.pb";
@@ -64474,6 +64718,7 @@ exports.isEligibleForMiniCache = isEligibleForMiniCache;
 const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const path = __importStar(__nccwpck_require__(76760));
+const env_js_1 = __nccwpck_require__(74996);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const cache_compress_js_1 = __nccwpck_require__(24978);
 const save_policy_js_1 = __nccwpck_require__(98097);
@@ -64555,7 +64800,7 @@ async function restoreMiniCache(opts) {
     // produce magic="unknown" here, so we additionally let decompressCache
     // try when an encrypt key is configured — it knows how to detect SOLDRENC.
     const magic = await (0, cache_compress_js_1.detectCompressMagic)(archivePath);
-    const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+    const haveEncryptKey = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
     if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
         warn(`soldr-mini-cache: matched key ${matched} produced an unusable payload: ` +
             `archive=${archiveBytes}B codec=unknown; treating as miss`);
@@ -65533,6 +65778,7 @@ exports.verifyProbeEnv = verifyProbeEnv;
 exports.verifyRestoredToolchain = verifyRestoredToolchain;
 const solo_poison_js_1 = __nccwpck_require__(36489);
 const node_crypto_1 = __nccwpck_require__(77598);
+const env_js_1 = __nccwpck_require__(74996);
 const fs = __importStar(__nccwpck_require__(73024));
 const fsp = __importStar(__nccwpck_require__(51455));
 const os = __importStar(__nccwpck_require__(48161));
@@ -66219,7 +66465,7 @@ async function restoreSoloCache(opts) {
         return { hit: false, matchedKey: matched, restoredBytes: 0, archivePath: null, verified: false };
     }
     const magic = await (0, cache_compress_js_1.detectCompressMagic)(archivePath);
-    const haveEncryptKey = (process.env["SETUP_SOLDR_CACHE_ENCRYPT_KEY"] ?? "").trim().length > 0;
+    const haveEncryptKey = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_CACHE_ENCRYPT_KEY).length > 0;
     if (magic !== "zstd" && magic !== "gzip" && !haveEncryptKey) {
         log(`solo-toolchain-cache: restored archive has unknown codec, treating as miss`);
         return { hit: false, matchedKey: matched, restoredBytes: archiveBytes, archivePath, verified: false };
@@ -67297,20 +67543,20 @@ const node_child_process_1 = __nccwpck_require__(31421);
 const crypto = __importStar(__nccwpck_require__(77598));
 const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
-exports.TOOL_CACHE_ENV = "SETUP_SOLDR_TOOL_CACHE";
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
-const FALSY = new Set(["0", "false", "no", "off"]);
+const env_js_1 = __nccwpck_require__(74996);
+exports.TOOL_CACHE_ENV = env_js_1.EnvKey.SETUP_SOLDR_TOOL_CACHE;
 /**
  * Decide whether a layer may keep its store in RUNNER_TOOL_CACHE.
  * `layerOff`, when non-empty, is the layer's own reason to stay off; it
  * outranks a forcing override but not a disabling one.
  */
 function decideToolCacheStore(input) {
-    const toolCache = (input.env["RUNNER_TOOL_CACHE"] ?? "").trim();
+    const toolCache = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.RUNNER_TOOL_CACHE, input.env);
     const off = (reason) => ({ enabled: false, toolCache, reason });
     const on = (reason) => ({ enabled: true, toolCache, reason });
-    const override = (input.env[exports.TOOL_CACHE_ENV] ?? "").trim().toLowerCase();
-    if (FALSY.has(override))
+    const override = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SETUP_SOLDR_TOOL_CACHE, input.env).toLowerCase();
+    const overrideFlag = (0, env_js_1.envFlagOptional)(env_js_1.EnvKey.SETUP_SOLDR_TOOL_CACHE, input.env);
+    if (overrideFlag === false)
         return off(`${exports.TOOL_CACHE_ENV}=${override}`);
     if (!toolCache)
         return off("RUNNER_TOOL_CACHE is unset");
@@ -67319,12 +67565,12 @@ function decideToolCacheStore(input) {
     const layerOff = (input.layerOff ?? "").trim();
     if (layerOff)
         return off(layerOff);
-    if (TRUTHY.has(override))
+    if (overrideFlag === true)
         return on(`${exports.TOOL_CACHE_ENV}=${override}`);
-    if (TRUTHY.has((input.env["ACT"] ?? "").trim().toLowerCase())) {
+    if ((0, env_js_1.envFlag)(env_js_1.EnvKey.ACT, false, input.env)) {
         return on("act runner (tool cache persists across runs)");
     }
-    if ((input.env["RUNNER_ENVIRONMENT"] ?? "").trim() === "self-hosted") {
+    if ((0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.RUNNER_ENVIRONMENT, input.env) === "self-hosted") {
         return on("self-hosted runner (tool cache persists across runs)");
     }
     return off("GitHub-hosted tool cache is per-VM; setup-cache carries this layer");
@@ -68374,6 +68620,7 @@ exports.verdictJanitor = verdictJanitor;
 const core = __importStar(__nccwpck_require__(37484));
 const exec = __importStar(__nccwpck_require__(95236));
 const github = __importStar(__nccwpck_require__(93228));
+const env_js_1 = __nccwpck_require__(74996);
 const verdict_cache_js_1 = __nccwpck_require__(59033);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_shims_js_1 = __nccwpck_require__(10202);
@@ -68537,8 +68784,8 @@ async function verdictPost(opts) {
  * token with `actions: write`; best effort.
  */
 async function verdictJanitor(log) {
-    const [owner, repo] = (process.env["GITHUB_REPOSITORY"] ?? "").split("/");
-    const token = (process.env["GITHUB_TOKEN"] ?? "").trim() || (process.env["INPUT_TOKEN"] ?? "").trim();
+    const [owner, repo] = ((0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_REPOSITORY) ?? "").split("/");
+    const token = (0, env_js_1.getGitHubToken)();
     if (!owner || !repo || !token)
         return;
     const octokit = github.getOctokit(token);
@@ -69329,6 +69576,7 @@ const fs = __importStar(__nccwpck_require__(73024));
 const path = __importStar(__nccwpck_require__(76760));
 const node_child_process_1 = __nccwpck_require__(31421);
 const core = __importStar(__nccwpck_require__(37484));
+const env_js_1 = __nccwpck_require__(74996);
 const forge_node_cache_js_1 = __nccwpck_require__(45086);
 const verdict_setup_js_1 = __nccwpck_require__(72510);
 const verdict_cache_js_1 = __nccwpck_require__(59033);
@@ -69996,7 +70244,7 @@ function buildFinalCacheSummary(result, state, saves, passthrough = false) {
             save: saves.cargoRegistryCache,
         }),
         zccache_session: readZccacheSessionSummary(result.buildCache.path),
-        compile_cache_report: readSoldrCacheReport(process.env["SOLDR_BINARY"]?.trim(), passthrough),
+        compile_cache_report: readSoldrCacheReport((0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SOLDR_BINARY) || undefined, passthrough),
         // PR4 — walk the per-session archive that soldr#379's
         // `cache shutdown --archive-logs` populates between cargo invocations
         // and roll the per-session stats up into a single job-wide aggregate.
@@ -70370,7 +70618,7 @@ function writeCompileCacheReportFile(report, runnerTemp, log) {
     }
 }
 function writeStepSummary(markdown, log) {
-    const summaryPath = process.env["GITHUB_STEP_SUMMARY"]?.trim();
+    const summaryPath = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_STEP_SUMMARY);
     if (!summaryPath)
         return;
     try {
@@ -70416,7 +70664,7 @@ async function emitInsightsAnnotationsAndTrace(opts) {
     // a soldr build that predates the trace flag).
     if (!soldrBinary || !fileExists(soldrBinary) || !runnerTemp)
         return;
-    const runId = process.env["GITHUB_RUN_ID"]?.trim() || "local";
+    const runId = (0, env_js_1.getEnvNonEmpty)(env_js_1.EnvKey.GITHUB_RUN_ID, "local");
     const tracePath = path.join(runnerTemp, `setup-soldr-trace-${runId}.json`);
     let traced = false;
     try {
@@ -70522,10 +70770,9 @@ async function joinYankAudit(log) {
     }
     const yanked = audit.yanked ?? [];
     const crates = yanked.map((dependency) => `${dependency.name} ${dependency.version}`).join(", ");
-    const githubRepository = (process.env["GITHUB_REPOSITORY"] ?? "").trim();
+    const githubRepository = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_REPOSITORY);
     const [owner, repo] = githubRepository.split("/");
-    const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-        (process.env["INPUT_TOKEN"] ?? "").trim();
+    const token = (0, env_js_1.getGitHubToken)();
     // #771: evict from the tier each entry was restored from, and drop its
     // node-cache marker so this runner does not serve it again.
     for (const entry of restoredEntries)
@@ -70553,7 +70800,7 @@ async function joinYankAudit(log) {
 async function run() {
     try {
         await runPost();
-        const jobStatus = (process.env["INPUT_JOB-STATUS"] ?? "").trim().toLowerCase();
+        const jobStatus = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.INPUT_JOB_STATUS).toLowerCase();
         forge_node_cache_js_1.forgeNodeCache.finish(core.getState("persistentMainComplete") === "true" && jobStatus === "success", core.info);
     }
     finally {
@@ -70634,7 +70881,7 @@ async function runPost() {
         ? path.join(result.buildCache.path, "logs", "archive")
         : undefined;
     await (0, shutdown_cache_js_1.shutdownCacheDaemons)({
-        soldrPath: process.env["SOLDR_BINARY"]?.trim() || undefined,
+        soldrPath: (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SOLDR_BINARY) || undefined,
         logsArchiveDir,
         log,
     });
@@ -70709,8 +70956,8 @@ async function runPost() {
         matchedKey: buildCacheMatched.trim(),
         newCompiles: buildDeltaMisses,
         minCompiles: buildMinCompiles,
-        runId: process.env["GITHUB_RUN_ID"] ?? "",
-        runAttempt: process.env["GITHUB_RUN_ATTEMPT"] ?? "",
+        runId: (0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_RUN_ID) ?? "",
+        runAttempt: (0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_RUN_ATTEMPT) ?? "",
     });
     const buildSaveKey = "key" in buildSaveKeyPlan ? buildSaveKeyPlan.key : result.buildCache.key;
     let buildSave;
@@ -70769,7 +71016,7 @@ async function runPost() {
                 keepKey: buildSaveKey,
                 log,
                 warn: (msg) => core.warning(msg),
-                token: (process.env["GITHUB_TOKEN"] ?? "").trim() || (process.env["INPUT_TOKEN"] ?? "").trim(),
+                token: (0, env_js_1.getGitHubToken)(),
             });
         }
     }
@@ -70955,8 +71202,8 @@ async function runPost() {
                     exactKey: result.buildCache.key,
                     newCompiles: buildDeltaMisses,
                     minCompiles: buildMinCompiles,
-                    runId: process.env["GITHUB_RUN_ID"] ?? "",
-                    runAttempt: process.env["GITHUB_RUN_ATTEMPT"] ?? "",
+                    runId: (0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_RUN_ID) ?? "",
+                    runAttempt: (0, env_js_1.getEnv)(env_js_1.EnvKey.GITHUB_RUN_ATTEMPT) ?? "",
                     env: process.env,
                 });
                 const generationKey = "key" in s3Plan && s3Plan.generation ? s3Plan.key : undefined;
@@ -70989,7 +71236,7 @@ async function runPost() {
                         generationKey,
                         archivePath,
                         state: s3State,
-                        eventName: process.env["GITHUB_EVENT_NAME"]?.trim() ?? "",
+                        eventName: (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_EVENT_NAME),
                         limit: s3.limit,
                         l2Root: (0, s3_cache_js_1.l2RootFor)(process.env, result.setupCache.setupCachePath),
                         log,
@@ -71195,7 +71442,7 @@ async function runPost() {
                     const archiveResult = await (0, cargo_registry_archive_js_1.saveCargoRegistryArchive)({
                         plan: result.cargoRegistryCache.archive,
                         cargoHome: result.cargoHome,
-                        soldrPath: result.soldrPath || process.env["SOLDR_BINARY"]?.trim() || "",
+                        soldrPath: result.soldrPath || (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.SOLDR_BINARY),
                         soldrVersion: core.getState("soldrRuntimeVersion") || result.soldrVersionResolved,
                         debug: debugMode,
                         log: debugLog,
@@ -71317,10 +71564,9 @@ async function runPost() {
         log(`solo-toolchain-cache: post-step exactKey=${soloExactKey} matched=${soloMatchedKey} ` +
             `exactHit=${soloExactHit} restoreInvalid=${soloRestoreInvalid} ` +
             `incrementalEmpty=${soloIncrementalEmpty} saveDiffPath=${soloSaveDiffPath}`);
-        const [soloRepoOwner, soloRepoName] = (process.env["GITHUB_REPOSITORY"] ?? "").trim().split("/");
-        const soloCacheToken = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-            (process.env["INPUT_TOKEN"] ?? "").trim();
-        const soloCacheRef = (process.env["GITHUB_REF"] ?? "").trim();
+        const [soloRepoOwner, soloRepoName] = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_REPOSITORY).split("/");
+        const soloCacheToken = (0, env_js_1.getGitHubToken)();
+        const soloCacheRef = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_REF);
         let repairDeletionComplete = false;
         if (soloRestoreInvalid) {
             const deletion = await (0, solo_toolchain_cache_js_1.deleteCorruptSoloCacheEntries)({
@@ -71359,7 +71605,7 @@ async function runPost() {
         // the post-step (~100 s × N parallel jobs).
         let raceSkipped = false;
         if (!soloRestoreInvalid && !(soloExactHit && soloIncrementalEmpty) && soloSaveDiffPath && fs.existsSync(soloSaveDiffPath)
-            && (process.env["FORGE_NODE_CACHE"] !== "1" || (0, save_policy_js_1.allowCacheSave)("solo-toolchain-cache", log))) {
+            && ((0, env_js_1.getEnv)(env_js_1.EnvKey.FORGE_NODE_CACHE) !== "1" || (0, save_policy_js_1.allowCacheSave)("solo-toolchain-cache", log))) {
             try {
                 const probeStart = Date.now();
                 // #316: probe MUST use the same paths array that the actual
@@ -71584,7 +71830,7 @@ async function runPost() {
             const cookBaseArchive = core.getState("cookBaseArchive");
             const cookDeltaArchive = core.getState("cookDeltaArchive");
             const cookBaseManifest = core.getState("cookBaseManifest");
-            const soldrBinary = core.getState("cookSoldrBinary") || process.env["SOLDR_BINARY"]?.trim() || "soldr";
+            const soldrBinary = core.getState("cookSoldrBinary") || (0, env_js_1.getEnvNonEmpty)(env_js_1.EnvKey.SOLDR_BINARY, "soldr");
             log(`cook-cache: post-step layered save_layer=${cookSaveLayer} hit=${cookHit} ` +
                 `ran=${cookRan} target=${cookTargetDir}`);
             if (!cookRan || cookSaveLayer === "none") {
@@ -72172,10 +72418,9 @@ async function runPost() {
             log("cache-eviction: skipped: persistent-root writes no Actions cache entries");
         }
         else if (policy !== "disabled") {
-            const githubRepository = (process.env["GITHUB_REPOSITORY"] ?? "").trim();
+            const githubRepository = (0, env_js_1.getEnvTrimmed)(env_js_1.EnvKey.GITHUB_REPOSITORY);
             const [owner, repo] = githubRepository.split("/");
-            const token = (process.env["GITHUB_TOKEN"] ?? "").trim() ||
-                (process.env["INPUT_TOKEN"] ?? "").trim();
+            const token = (0, env_js_1.getGitHubToken)();
             if (!owner || !repo) {
                 log("cache-eviction: GITHUB_REPOSITORY not set or malformed — skipping");
             }
@@ -72253,10 +72498,10 @@ async function runPost() {
             // obs-rust/obs-studio#7335: checks soldr replayed from saved verdicts.
             verdicts: readJobSeenSummary(),
             env: {
-                rustcWrapper: process.env["RUSTC_WRAPPER"],
-                soldrCacheDir: process.env["SOLDR_CACHE_DIR"],
-                zccacheCacheDir: process.env["ZCCACHE_CACHE_DIR"],
-                shimsDir: process.env["SETUP_SOLDR_SHIMS_DIR"],
+                rustcWrapper: (0, env_js_1.getEnv)(env_js_1.EnvKey.RUSTC_WRAPPER),
+                soldrCacheDir: (0, env_js_1.getEnv)(env_js_1.EnvKey.SOLDR_CACHE_DIR),
+                zccacheCacheDir: (0, env_js_1.getEnv)(env_js_1.EnvKey.ZCCACHE_CACHE_DIR),
+                shimsDir: (0, env_js_1.getEnv)(env_js_1.EnvKey.SETUP_SOLDR_SHIMS_DIR),
                 statsPath: finalSummary.compile_cache_report.status === "ok"
                     ? resolveZccacheSessionStatsPath(result.buildCache.path)
                     : undefined,

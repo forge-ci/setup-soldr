@@ -21,11 +21,11 @@
  * archive written on GitHub and vice versa.
  */
 
-const TRUTHY = new Set(["1", "true", "yes", "on"]);
+import { EnvKey, envFlag, getEnvTrimmed } from "./env.js";
 
 /** True on a local runner: act and act2 always export `ACT=true`. */
 export function isLocalRunner(env: Record<string, string | undefined>): boolean {
-  return TRUTHY.has((env["ACT"] ?? "").trim().toLowerCase());
+  return envFlag(EnvKey.ACT, false, env);
 }
 
 /** Action inputs whose `action.yml` default is `""` and resolves per profile. */
@@ -95,7 +95,7 @@ export function cacheProfileDefault(
   env: Record<string, string | undefined> = process.env,
 ): string {
   if (ZSTD_KNOBS.has(knob)) {
-    const resolved = (env[ZSTD_RESOLVED_ENV] ?? "").trim();
+    const resolved = getEnvTrimmed(EnvKey.SETUP_SOLDR_ZSTD_LEVEL_RESOLVED, env);
     if (/^\d{1,2}$/.test(resolved) && Number(resolved) >= 1 && Number(resolved) <= 19) return resolved;
   }
   return (local ? LOCAL_DEFAULTS : GITHUB_DEFAULTS)[knob];

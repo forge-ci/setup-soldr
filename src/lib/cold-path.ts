@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as core from "@actions/core";
+import { EnvKey, getEnv, getEnvTrimmed } from "./env.js";
 
 export const QuietSkip = {
   /** The layer was turned off by an input (`cache`, `enable`, a layer input). */
@@ -70,7 +71,7 @@ export function redactColdPathText(text: string, env: NodeJS.ProcessEnv = proces
 }
 
 function rowsPath(name: string): string | null {
-  const temp = (process.env["RUNNER_TEMP"] ?? "").trim();
+  const temp = getEnvTrimmed(EnvKey.RUNNER_TEMP);
   return temp ? path.join(temp, name) : null;
 }
 
@@ -125,7 +126,7 @@ export async function writeColdPathSummary(log: (message: string) => void = cons
     }
   }
   const pending = rows.slice(flushed);
-  if (pending.length === 0 || !process.env["GITHUB_STEP_SUMMARY"]) return;
+  if (pending.length === 0 || !getEnv(EnvKey.GITHUB_STEP_SUMMARY)) return;
   try {
     const escape = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     await core.summary

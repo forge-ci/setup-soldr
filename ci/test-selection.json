@@ -156,6 +156,7 @@
     {
       "why": "Shared core: imported (directly or through cook-cache/save-policy/solo-toolchain-cache) by tests in every product suite.",
       "paths": [
+        "src/lib/env.ts",
         "src/lib/types.ts",
         "src/lib/soldr-override.ts",
         "src/lib/patched-soldr.ts",
