@@ -6,13 +6,12 @@ from __future__ import annotations
 import json
 import math
 import os
+import tomllib
 from collections import defaultdict
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from typing import Any
-
-import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = REPO_ROOT / "benchmark.toml"

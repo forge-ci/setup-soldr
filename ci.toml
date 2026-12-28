@@ -29,7 +29,7 @@ unit          = { run = "npm test", required = true }
 typecheck     = { run = "npm run typecheck", required = true }
 lint          = { run = "npm run lint", required = true }
 build         = { run = "npm run build", required = true }
-contract      = { run = "python -m ruff check .", required = true }
+contract      = { run = "soldr lint python --check", required = true }
 readiness     = { run = "node scripts/check-default-release-readiness.mjs", required = true }
 vendor-prose  = { run = "node scripts/lint-vendor-prose.mjs", required = true }
 cook-selftest = { run = "cook-soldr-selftest.yml" }
