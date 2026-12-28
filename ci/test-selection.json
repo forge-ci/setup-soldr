@@ -137,6 +137,7 @@
     "**/*.png",
     "LICENSE",
     "ruff.toml",
+    "pyproject.toml",
     "pytest.ini",
     ".coderabbit.yaml",
     ".github/ISSUE_TEMPLATE/**"

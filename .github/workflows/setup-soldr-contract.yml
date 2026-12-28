@@ -177,7 +177,9 @@ jobs:
           SOLDR_PORCELAIN: "1"
           UV_CACHE_DIR: ${{ runner.temp }}/python-static-uv
           UV_DEFAULT_INDEX: https://pypi.org/simple
-        run: soldr lint --check
+        run: |
+          soldr lint --ci-only
+          soldr lint python --check
 
   js-build:
     needs: [ci-mode]

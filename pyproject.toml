@@ -1,0 +1,7 @@
+# Minimal Python project marker so `soldr lint python --check` discovers this
+# repository's Python lint surface (forge-ci/ci.yml#775).
+# Ruff rules live in ruff.toml; basedpyright config lives in pyrightconfig.json.
+[project]
+name = "setup-soldr-scripts"
+version = "0.0.0"
+requires-python = ">=3.11"

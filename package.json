@@ -14,6 +14,7 @@
     "build": "node scripts/build-bundles.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings src scripts ci __tests__",
+    "lint:python": "python3 ci/lint_python.py",
     "gate": "node ci/local_gate.mjs run",
     "gate:fast": "node ci/local_gate.mjs run --fast",
     "gate:install-hook": "node ci/local_gate.mjs install-hook",
