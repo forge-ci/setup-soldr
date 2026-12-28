@@ -1229,9 +1229,9 @@ injects these on the Dell runners (gh-runner#930).
 
 ### Built-in patched soldr (default pin)
 
-No pin ships today: the default soldr 0.9.69 contains the admission stall
-and Barrier deadlock fixes (soldr#4858, #4740, #4767) that the last pin
-(`0.9.68+patch.afb40697c387`, over 0.9.67) carried. When a pin is set and
+No pin ships today: the default soldr 0.9.70 contains the Dylint dependency
+reuse fix (soldr#5278) that the last pin (`0.9.70+patch.5db2398b2225`, over
+0.9.69) carried. When a pin is set and
 `DEFAULT_SOLDR_VERSION` is still the release it replaces, a step that asks for the default soldr (no `version` input, or exactly
 the default) installs a pinned build of soldr main instead. It is published as a
 pre-release of `forge-ci/soldr`, verified against a sha256 compiled into this
