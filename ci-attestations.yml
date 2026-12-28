@@ -9,11 +9,11 @@ gates:
   general/all/typecheck: {lane: lint}
   general/all/build: {lane: lint}
   general/all/static: {lane: lint}
-  python/all/basedpyright: {lane: py-static}
+  python/all/pyrighter: {lane: py-static}
   python/all/ruff-check: {lane: py-static}
   python/all/ruff-format: {lane: py-static}
   general/all/release-readiness: {lane: release-readiness}
 jobs:
   setup-soldr-contract.yml:js-static: [general/all/lint, general/all/typecheck, general/all/build, general/all/static]
-  setup-soldr-contract.yml:python-static: [python/all/basedpyright, python/all/ruff-check, python/all/ruff-format]
+  setup-soldr-contract.yml:python-static: [python/all/pyrighter, python/all/ruff-check, python/all/ruff-format]
   setup-soldr-contract.yml:release-readiness: [general/all/release-readiness]
