@@ -871,6 +871,7 @@ export async function run(): Promise<void> {
   const verdict = await verdictPreflight({
     mode: parseVerdictsInput(inputs.verdicts),
     enabled: result.enabled && cacheEnabled,
+    soldrEnabled: result.enabled,
     shimsEnabled: result.shimsEnabled,
     workspace: result.workspace,
     soldrPath: result.soldrPath,

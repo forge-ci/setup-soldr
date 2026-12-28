@@ -27,10 +27,58 @@ import * as path from "node:path";
 
 export const VERDICT_PREFIX = "soldr-verdict-v1-";
 export const MANIFEST_PREFIX = "soldr-verdict-manifest-v1-";
+/** soldr's verdict store override env var (soldr#3894). */
+export const VERDICT_DIR_ENV = "SOLDR_VERDICT_DIR";
 /** Verdicts kept repository-wide by the post-step janitor. */
 export const MAX_VERDICT_ENTRIES = 256;
 /** Manifests kept per job scope. */
 export const MAX_MANIFESTS_PER_SCOPE = 2;
+
+/**
+ * Per-job verdict store under `runnerTemp` (setup-soldr#847).
+ *
+ * On a persistent self-hosted root (or a host-shared `SOLDR_CACHE_DIR` such as
+ * `/opt/forge-cache/soldr`), soldr's default `<soldr root>/verdicts` outlives
+ * the job and may be shared across concurrent slots on the same host:
+ *
+ * - An earlier pull-request or merge-queue job leaves records on disk that a
+ *   subsequent default-branch job would replay (both leaking untrusted results
+ *   and starving Actions-cache publishing because replayed checks are not
+ *   spooled).
+ * - Concurrent slots sharing one `SOLDR_CACHE_DIR` race on `seen.jsonl` and
+ *   `spool/`, letting a sibling job wipe or contaminate a trusted run's
+ *   published manifest and verdicts.
+ * - A later step that moves `SOLDR_CACHE_DIR` (such as a node-cache domain
+ *   selector) would move soldr away from the store setup-soldr populated.
+ *
+ * Pointing `SOLDR_VERDICT_DIR` at a fresh directory inside `runnerTemp` gives
+ * every job an empty store populated only from trusted Actions-cache restores
+ * and the job's own checks.
+ */
+export function jobVerdictDir(runnerTemp: string): string {
+  return path.join(runnerTemp, "setup-soldr-verdicts");
+}
+
+/**
+ * Prepare a fresh per-job verdict directory under `runnerTemp` unless the
+ * caller already set `SOLDR_VERDICT_DIR`. Returns `{ dir, isolated: true }`
+ * when setup-soldr created and owns the fresh directory, `{ dir, isolated: false }`
+ * when preserving an explicit caller override, or `null` when `runnerTemp` is
+ * empty.
+ */
+export function prepareJobVerdictDir(
+  runnerTemp: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { dir: string; isolated: boolean } | null {
+  const existing = (env[VERDICT_DIR_ENV] ?? "").trim();
+  if (existing) return { dir: existing, isolated: false };
+  const base = runnerTemp.trim();
+  if (!base) return null;
+  const dir = jobVerdictDir(base);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  return { dir, isolated: true };
+}
 
 export interface VerdictPaths {
   root: string;
