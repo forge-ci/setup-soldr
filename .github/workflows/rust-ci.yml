@@ -621,7 +621,7 @@ jobs:
           if [ -n "$target" ]; then
             args+=(--target "$target")
           fi
-          soldr cargo test "${args[@]}"
+          soldr cargo test "${args[@]}" -- --quiet
 
   dylint:
     name: dylint

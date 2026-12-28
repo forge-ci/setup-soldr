@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,13 +20,36 @@ run("node", ["scripts/lint-vendor-prose.mjs"]);
 // Rebuild the bundles in a throwaway copy so the check cannot change HEAD's
 // worktree, including webpack side chunks whose bytes may vary per filesystem.
 const build = mkdtempSync(join(tmpdir(), "setup-soldr-bundles-"));
+const prevBuildTargets = process.env.SETUP_SOLDR_BUILD_TARGETS;
 try {
   const archive = join(build, "source.tar");
   run("git", ["archive", "--output", archive, "HEAD"]);
   run("tar", ["-xf", archive, "-C", build]);
-  run(npm, ["ci"], build);
+
+  // Reuse an already-installed root node_modules (as a real directory copy so
+  // webpack module resolution stays identical to a fresh install) when
+  // package-lock.json matches HEAD, avoiding a redundant cold `npm ci`.
+  const rootNodeModules = join(root, "node_modules");
+  const rootLock = join(root, "package-lock.json");
+  const buildLock = join(build, "package-lock.json");
+  if (
+    existsSync(rootNodeModules) &&
+    existsSync(rootLock) &&
+    existsSync(buildLock) &&
+    readFileSync(rootLock).equals(readFileSync(buildLock))
+  ) {
+    cpSync(rootNodeModules, join(build, "node_modules"), {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+  } else {
+    run(npm, ["ci", "--prefer-offline", "--no-audit", "--no-fund"], build);
+  }
+
   run(npm, ["run", "lint"], build);
   run(npm, ["run", "typecheck"], build);
+  // Only build the three entrypoints verified below (skips unused cook bundles).
+  process.env.SETUP_SOLDR_BUILD_TARGETS = "main,post,cleanup";
   run(npm, ["run", "build"], build);
   // Side chunks can vary across filesystems. Compare the normalized
   // entrypoints and verify the committed chunks they actually load.
@@ -44,5 +67,10 @@ try {
     }
   }
 } finally {
+  if (prevBuildTargets === undefined) {
+    delete process.env.SETUP_SOLDR_BUILD_TARGETS;
+  } else {
+    process.env.SETUP_SOLDR_BUILD_TARGETS = prevBuildTargets;
+  }
   rmSync(build, { recursive: true, force: true });
 }

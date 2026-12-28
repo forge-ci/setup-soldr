@@ -11,7 +11,7 @@
     "build:cleanup": "ncc build src/cleanup.ts -o dist-cleanup --license licenses.txt --no-source-map-register && node scripts/bundle-entrypoint.mjs cleanup",
     "build:cook": "ncc build src/cook.ts -o dist-cook --license licenses.txt --no-source-map-register && node scripts/bundle-entrypoint.mjs cook",
     "build:cook-post": "ncc build src/cook-post.ts -o dist-cook-post --license licenses.txt --no-source-map-register && node scripts/bundle-entrypoint.mjs cook-post",
-    "build": "npm run build:main && npm run build:post && npm run build:cleanup && npm run build:cook && npm run build:cook-post",
+    "build": "node scripts/build-bundles.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings src scripts ci __tests__",
     "gate": "node ci/local_gate.mjs run",
