@@ -71,10 +71,9 @@ jobs:
   # never pairs a PR's rebuilt queue run with the one main's movement replaced;
   # this cancels the older one. No `needs:`; only `CI summary` depends on it.
   cancel-superseded:
-    needs: pool-status
     name: Cancel superseded queue runs
     if: ${{ github.event.action != 'closed' && (!cancelled() && github.event_name == 'merge_group') }}
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -92,8 +91,7 @@ jobs:
 
   ci-mode:
     name: CI mode
-    needs: pool-status
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -138,10 +136,10 @@ jobs:
           fi
 
   js-static:
-    needs: [pool-status, ci-mode]
+    needs: [ci-mode]
     if: ${{ needs.ci-mode.outputs.skip_js-static != 'true' }}
     name: JS Static Checks
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -161,9 +159,9 @@ jobs:
 
   python-static:
     name: Python Static Checks
-    needs: [pool-status, ci-mode]
+    needs: [ci-mode]
     if: ${{ needs.ci-mode.outputs.skip_python-static != 'true' }}
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -182,9 +180,9 @@ jobs:
         run: soldr lint --check
 
   js-build:
-    needs: [pool-status, ci-mode]
+    needs: [ci-mode]
     name: JS Build and Tests
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -246,9 +244,9 @@ jobs:
           fi
 
   contract-tests:
-    needs: [pool-status, ci-mode]
+    needs: [ci-mode]
     name: Contract Tests
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -285,10 +283,10 @@ jobs:
             tests/test_ingest_orphan_branch.py
 
   release-readiness:
-    needs: [pool-status, ci-mode]
+    needs: [ci-mode]
     if: ${{ needs.ci-mode.outputs.skip_release-readiness != 'true' }}
     name: Default Release Readiness
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -400,7 +398,7 @@ jobs:
     # has nobody to report to, and its summary would still queue for a Dell
     # runner and pin the PR's concurrency group (gh-runner#1674).
     if: ${{ !cancelled() && github.event.action != 'closed' }}
-    runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
