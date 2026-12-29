@@ -67,7 +67,7 @@ jobs:
         with:
           # This dated nightly has published Dylint drivers for both matrix
           # hosts, keeping the smoke focused on verified map resolution.
-          toolchain: nightly-2026-08-15
+          toolchain: nightly-2026-11-13
           cache: false
           dylint: true
           prebuild-deps: none
