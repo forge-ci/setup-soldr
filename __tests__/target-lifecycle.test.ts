@@ -126,7 +126,7 @@ test("reusable target workflow has no legacy implementation selector", () => {
   assert.match(workflow, /target-capabilities-json/);
   assert.match(workflow, /does not support requested operation/);
   assert.match(workflow, /soldr build --target/);
-  assert.match(workflow, /soldr cargo clippy --target/);
+  assert.match(workflow, /soldr lint rust --check --only clippy --target/);
   assert.match(workflow, /soldr cargo test --no-run --target/);
   assert.match(workflow, /python -m build --wheel/);
   assert.match(workflow, /python -m build --sdist/);

@@ -192,14 +192,13 @@ jobs:
             done < "$manifest"
           done < "$sysroot/lib/rustlib/components"
 
-      - name: soldr cargo clippy and fmt use the carried components
+      - name: soldr lint uses the carried clippy and rustfmt components
         shell: bash
         working-directory: probe
         run: |
           set -euo pipefail
-          soldr cargo clippy -- -D warnings 2>&1 | tee "$RUNNER_TEMP/clippy.log"
-          soldr cargo fmt --check 2>&1 | tee "$RUNNER_TEMP/fmt.log"
-          if grep -q "first-use bootstrap" "$RUNNER_TEMP/clippy.log" "$RUNNER_TEMP/fmt.log"; then
+          soldr lint rust --check --host-only 2>&1 | tee "$RUNNER_TEMP/lint.log"
+          if grep -q "first-use bootstrap" "$RUNNER_TEMP/lint.log"; then
             echo "::error::soldr had to install a component the runner toolchain already had"
             exit 1
           fi
