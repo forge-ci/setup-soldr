@@ -464,6 +464,7 @@ jobs:
           path: benchmark-summary/native-sqlite-${{ matrix.target }}.json
           if-no-files-found: error
 
+  # ci-plan: ci/comparison_cluster_plan.py::ComparisonDeployPlan
   benchmark:
     name: Config-driven benchmark
     needs:
@@ -476,6 +477,8 @@ jobs:
       pages: write
       pull-requests: write
       id-token: write
+    outputs:
+      plan: ${{ steps.deploy-plan.outputs.plan }}
 
     steps:
       - name: Checkout setup-soldr (config + scripts + composite action)
@@ -1143,18 +1146,26 @@ jobs:
           path: benchmark-summary/site
           if-no-files-found: error
 
+      - name: Compute deploy plan
+        id: deploy-plan
+        shell: bash
+        env:
+          GITHUB_REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -m ci.comparison_cluster_plan
+
       - name: Configure GitHub Pages
-        if: ${{ success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ success() && fromJSON(steps.deploy-plan.outputs.plan || '{}').deploy_pages }}
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload GitHub Pages artifact
-        if: ${{ success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ success() && fromJSON(steps.deploy-plan.outputs.plan || '{}').deploy_pages }}
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: benchmark-summary/site
 
       - name: Publish benchmark stats branch
-        if: ${{ success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ success() && fromJSON(steps.deploy-plan.outputs.plan || '{}').deploy_pages }}
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -1176,7 +1187,7 @@ jobs:
             "HEAD:${STATS_BRANCH}"
 
   deploy-pages:
-    if: ${{ always() && needs.benchmark.result == 'success' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    if: ${{ always() && !cancelled() && needs.benchmark.result == 'success' && fromJSON(needs.benchmark.outputs.plan).deploy_pages }}
     name: Deploy benchmark site
     needs:
       - benchmark

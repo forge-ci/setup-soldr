@@ -41,7 +41,7 @@ jobs:
     permissions: {}
     outputs:
       pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
-      priority: ${{ steps.priority.outputs.pool == 'true' && steps.priority.outputs.runs-on || '' }}
+      priority: ${{ steps.resolve-priority.outputs.priority }}
     steps:
       - name: Check Signal
         id: signal
@@ -59,12 +59,24 @@ jobs:
       - name: Select the merge-queue priority lane
         id: priority
         if: vars.FORGE_POOL_MODE != 'hosted'
-        uses: forge-ci/ci.yml/actions/pool-select@9b4a79f6e37f49f4ac8e4df126127e19fcaeb848
+        uses: forge-ci/ci.yml/actions/pool-select@788865a5f41a6394bf3923ed4e38e2444c9b5be3
         with:
           labels: ${{ vars.FORGE_POOL_LABELS }}
           onboarded-labels: ${{ vars.FORGE_POOL_LABELS }}
           source: merge-queue
           fallback: ubuntu-24.04
+      - name: Resolve priority lane
+        id: resolve-priority
+        shell: bash
+        env:
+          POOL: ${{ steps.priority.outputs.pool }}
+          RUNS_ON: ${{ steps.priority.outputs.runs-on }}
+        run: |
+          if [ "$POOL" = "true" ]; then
+            echo "priority=$RUNS_ON" >> "$GITHUB_OUTPUT"
+          else
+            echo "priority=" >> "$GITHUB_OUTPUT"
+          fi
 
   # GEN-022 / forge-ci/ci.yml#409: a queue ref carries the base commit
   # (gh-readonly-queue/main/pr-<N>-<sha>), so the workflow concurrency group
@@ -72,7 +84,7 @@ jobs:
   # this cancels the older one. No `needs:`; only `CI summary` depends on it.
   cancel-superseded:
     name: Cancel superseded queue runs
-    if: ${{ github.event.action != 'closed' && (!cancelled() && github.event_name == 'merge_group') }}
+    if: ${{ !cancelled() && github.event_name == 'merge_group' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -92,6 +104,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 ci/cancel_superseded.py
 
+  # ci-plan: ci/contract_plan.py::ContractPlan
   ci-mode:
     name: CI mode
     runs-on: ubuntu-24.04
@@ -103,7 +116,7 @@ jobs:
       skip_js-static: ${{ steps.gate.outputs['skip_js-static'] }}
       skip_python-static: ${{ steps.gate.outputs['skip_python-static'] }}
       skip_release-readiness: ${{ steps.gate.outputs['skip_release-readiness'] }}
-      public-install-smoke: ${{ steps.install-smoke.outputs.run }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -114,7 +127,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: forge-ci/ci.yml
-          ref: 9b4a79f6e37f49f4ac8e4df126127e19fcaeb848
+          ref: 788865a5f41a6394bf3923ed4e38e2444c9b5be3
           path: .ci-lint
           sparse-checkout: ci_lint
           persist-credentials: false
@@ -124,19 +137,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: PYTHONPATH=.ci-lint python3 -m ci_lint local-gate verify --repo . --trust --github-output
 
-      - name: Select public install parity smoke
-        id: install-smoke
-        if: github.event_name == 'pull_request'
+      - name: Compute contract workflow plan
+        id: plan
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if ! git diff --quiet "$BASE_SHA"...HEAD -- action.yml \
-            src/lib/ensure-soldr.ts src/lib/bootstrap-soldr.ts src/lib/download-mirror.ts \
-            src/lib/optional-attempt.ts src/lib/patched-soldr.ts src/lib/soldr-override.ts \
-            .github/workflows/setup-soldr-contract.yml; then
-            echo 'run=true' >> "$GITHUB_OUTPUT"
-          fi
+          CONTRACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CONTRACT_PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: python3 -m ci.contract_plan
 
   js-static:
     needs: [ci-mode]
@@ -210,7 +217,8 @@ jobs:
       - name: Select test suites
         id: select
         env:
-          EVENT_NAME: ${{ github.event_name }}
+          SELECT_AFFECTED: ${{ fromJSON(needs.ci-mode.outputs.plan).select_affected_tests }}
+          EVENT_NAME: ${{ fromJSON(needs.ci-mode.outputs.plan).event_name }}
         # TEST-004: a pull_request runs only the suites ci/test-selection.json
         # selects for HEAD^1...HEAD (the merge commit's base side vs the PR).
         # Every other event -- push to main, merge queue, nightly schedule,
@@ -218,7 +226,7 @@ jobs:
         # unresolvable path selects everything, and a map the import graph
         # contradicts fails this step (exit 3).
         run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ "$SELECT_AFFECTED" = "true" ]; then
             node ci/select-tests.mjs plan --base HEAD^1 --head HEAD --github-output --summary
           else
             node ci/select-tests.mjs plan --all --github-output
@@ -238,9 +246,9 @@ jobs:
           SETUP_SOLDR_PERSISTENT_CHECKPOINT: ""
           SETUP_SOLDR_PERSISTENT_DESCRIPTOR: ""
           SETUP_SOLDR_PUBLIC_RUSTUP_READ_ONLY: ""
-          EVENT_NAME: ${{ github.event_name }}
+          SELECT_AFFECTED: ${{ fromJSON(needs.ci-mode.outputs.plan).select_affected_tests }}
         run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ "$SELECT_AFFECTED" = "true" ]; then
             node ci/select-tests.mjs run --base HEAD^1 --head HEAD
           else
             npm test
@@ -283,7 +291,8 @@ jobs:
             tests/test_v0_promotion_evidence.py \
             tests/test_release_lane_workflow.py \
             tests/test_ci_summary.py \
-            tests/test_ingest_orphan_branch.py
+            tests/test_ingest_orphan_branch.py \
+            tests/test_workflow_plans.py
 
   release-readiness:
     needs: [ci-mode]
@@ -322,7 +331,7 @@ jobs:
         # nightly, on dispatch and on `ci-full` PRs, never on ordinary PRs,
         # merge-queue entries or main pushes.
         exclude:
-          - runner: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) && 'none' || 'macos-15-intel' }}
+          - runner: ${{ fromJSON(needs.ci-mode.outputs.plan).wheel_smoke_exclude_runner }}
     runs-on: ${{ (matrix.runner == 'ubuntu-24.04' || matrix.runner == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS) || matrix.runner }}
     timeout-minutes: 30
 
@@ -365,7 +374,7 @@ jobs:
 
   obs-public-install-smoke:
     needs: ci-mode
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.ci-mode.outputs.public-install-smoke == 'true' }}
+    if: ${{ fromJSON(needs.ci-mode.outputs.plan).run_obs_public_install_smoke }}
     name: OBS pinned public install (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -374,10 +383,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
-      # The action and Soldr version used by obs-rust/obs-studio's Fast Gate.
-      # These hosted runners exercise the public release without a Dell override.
+      # Exercise installing OBS Fast Gate's pinned Soldr release through the
+      # uniform floating `v0` action tag on hosted runners without a Dell override.
       - name: Install OBS Fast Gate's exact Soldr release
-        uses: zackees/setup-soldr@4e3a44497eb88880af87296957204db23452c2fe
+        uses: zackees/setup-soldr@v0
         with:
           version: 0.9.65
           cache: false

@@ -184,12 +184,16 @@ def test_ancestor_pilot_is_explicit_scoped_and_readonly_for_comparisons() -> Non
     job = workflow["jobs"]["ancestor-pilot"]
     assert job["permissions"] == {"contents": "read", "actions": "read"}
     assert job["timeout-minutes"] == 15
-    assert "workflow_dispatch" in job["if"] and "!= 'off'" in job["if"]
-    assert "ancestor-pilot" in workflow["jobs"]["warm"]["if"]
-    setup = _step_named(job, "Setup pilot cache")
     assert (
-        setup["uses"] == "zackees/setup-soldr@f737b734d69e7f009f1c611320a053447943616e"
+        job["if"]
+        == "${{ fromJSON(needs.pool-status.outputs.plan).run_ancestor_pilot }}"
     )
+    assert (
+        workflow["jobs"]["warm"]["if"]
+        == "${{ fromJSON(needs.pool-status.outputs.plan).run_warm }}"
+    )
+    setup = _step_named(job, "Setup pilot cache")
+    assert setup["uses"] == "zackees/setup-soldr@v0"
     assert setup["with"]["save-cache"] == "${{ steps.pilot.outputs.save }}"
     assert setup["with"]["cache-payload-max-bytes"] == "209715200"
     assert setup["with"]["cache-payload-oversize-action"] == "skip"

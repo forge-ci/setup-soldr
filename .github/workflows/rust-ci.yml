@@ -211,6 +211,7 @@ on:
         default: ""
 
 jobs:
+  # ci-plan: ci/rust_ci_plan.py::RustCiPlan
   pool-status:
     name: Check Dell dispatcher availability
     # The probe must run even when the Dell pool is unavailable.
@@ -219,6 +220,7 @@ jobs:
     permissions: {}
     outputs:
       pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Check Signal
         id: signal
@@ -233,10 +235,32 @@ jobs:
             https://raw.githubusercontent.com/forge-ci/soldr/ba0886d12539ce9f98cd41cbe4c9ed86366a187c/.github/scripts/fleet_route.py \
             && python3 "$RUNNER_TEMP/fleet_route.py" \
             || echo '::warning::Dell dispatcher status unknown; queueing on forge-pool'
+      - name: Compute rust-ci execution plan
+        id: plan
+        shell: bash
+        env:
+          PILOT_MODE: ${{ inputs.ancestor-pilot }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip()
+          pilot = os.environ.get("PILOT_MODE", "").strip()
+          run_pilot = event_name == "workflow_dispatch" and bool(pilot) and pilot != "off"
+          plan = json.dumps(
+              {"run_ancestor_pilot": run_pilot, "run_warm": not run_pilot},
+              separators=(",", ":"),
+              sort_keys=True,
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"plan={plan}\n")
+          print(f"rust-ci-plan={plan}")
+          PY
 
   warm:
     needs: pool-status
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.ancestor-pilot || inputs.ancestor-pilot == 'off' }}
+    if: ${{ fromJSON(needs.pool-status.outputs.plan).run_warm }}
     name: warm (build)
     runs-on: ${{ (inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || inputs.os }}
     outputs:
@@ -650,7 +674,7 @@ jobs:
   ancestor-pilot:
     needs: pool-status
     name: ancestor mechanics (native Linux)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ancestor-pilot && inputs.ancestor-pilot != 'off' }}
+    if: ${{ fromJSON(needs.pool-status.outputs.plan).run_ancestor_pilot }}
     runs-on: ${{ vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
@@ -675,7 +699,7 @@ jobs:
         run: python3 scripts/ancestor_cache_pilot.py validate
       - name: Setup pilot cache
         id: cache
-        uses: zackees/setup-soldr@f737b734d69e7f009f1c611320a053447943616e
+        uses: zackees/setup-soldr@v0
         with:
           version: "0.9.28"
           toolchain: "1.98.1"
