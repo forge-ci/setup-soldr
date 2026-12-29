@@ -52,7 +52,7 @@ test("mergeTargetEnvironment preserves caller flags while adding Soldr target fl
 test("buildTargetHooks use the Soldr front door for every target operation", () => {
   const hooks = buildTargetHooks("x86_64-pc-windows-msvc");
   assert.equal(hooks.build, "soldr build --target x86_64-pc-windows-msvc");
-  assert.equal(hooks.clippy, "soldr cargo clippy --target x86_64-pc-windows-msvc");
+  assert.equal(hooks.clippy, "soldr lint rust --check --only clippy --target x86_64-pc-windows-msvc");
   assert.equal(hooks.testNoRun, "soldr cargo test --no-run --target x86_64-pc-windows-msvc");
   assert.equal(hooks.pep517Wheel, "python -m build --wheel");
   assert.equal(hooks.pep517Sdist, "python -m build --sdist");
@@ -126,7 +126,7 @@ test("reusable target workflow has no legacy implementation selector", () => {
   assert.match(workflow, /target-capabilities-json/);
   assert.match(workflow, /does not support requested operation/);
   assert.match(workflow, /soldr build --target/);
-  assert.match(workflow, /soldr cargo clippy --target/);
+  assert.match(workflow, /soldr lint rust --check --only clippy --target/);
   assert.match(workflow, /soldr cargo test --no-run --target/);
   assert.match(workflow, /python -m build --wheel/);
   assert.match(workflow, /python -m build --sdist/);

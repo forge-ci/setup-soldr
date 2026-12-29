@@ -85,7 +85,7 @@ def test_jobs_pass_generated_toolchain_file_to_setup_soldr() -> None:
     for job_name, step_name in (
         ("warm", "Warm build (workspace, all-targets)"),
         ("lint", "cargo check"),
-        ("clippy", "cargo clippy"),
+        ("clippy", "Soldr lint (Clippy)"),
         ("test", "cargo test"),
     ):
         job = workflow["jobs"][job_name]

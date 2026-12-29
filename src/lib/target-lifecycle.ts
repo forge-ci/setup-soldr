@@ -144,7 +144,7 @@ export function buildTargetHooks(target: string): TargetHooks {
   const canonical = target.trim();
   return {
     build: `soldr build --target ${canonical}`,
-    clippy: `soldr cargo clippy --target ${canonical}`,
+    clippy: `soldr lint rust --check --only clippy --target ${canonical}`,
     testNoRun: `soldr cargo test --no-run --target ${canonical}`,
     pep517Wheel: "python -m build --wheel",
     pep517Sdist: "python -m build --sdist",

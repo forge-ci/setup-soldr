@@ -117,7 +117,7 @@ jobs:
               soldr build --target "$TARGET" --profile "$PROFILE" "${cargo_args[@]}"
               ;;
             clippy)
-              soldr cargo clippy --target "$TARGET" "${cargo_args[@]}"
+              soldr lint rust --check --only clippy --target "$TARGET" "${cargo_args[@]}"
               ;;
             test-no-run)
               soldr cargo test --no-run --target "$TARGET" "${cargo_args[@]}"
