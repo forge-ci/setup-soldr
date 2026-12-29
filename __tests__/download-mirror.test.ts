@@ -275,7 +275,10 @@ test("an optional mirror download receives a deadline and falls back on a stalle
 });
 
 
-test("mirror attempts skip the backend after the shared deadline expires", async () => {
+test("mirror attempts skip the backend after the shared deadline expires", async (t) => {
+  // AbortSignal timers can fire just before the monotonic clock reaches the deadline.
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
   const budget = new OptionalAttemptBudget(200, 200);
   const attempted: boolean[] = [];
   const attempt = (url: string, viaMirror: boolean, signal?: AbortSignal): Promise<string> => {
@@ -292,6 +295,7 @@ test("mirror attempts skip the backend after the shared deadline expires", async
   };
   const env = { SOLDR_DOWNLOAD_MIRROR: MIRROR };
   assert.equal(await withMirror(RELEASE, env, attempt, () => {}, budget), RELEASE);
+  now = 200;
   assert.equal(await withMirror(RELEASE, env, attempt, () => {}, budget), RELEASE);
   assert.deepEqual(attempted, [true, false, false]);
 });
