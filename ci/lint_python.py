@@ -36,7 +36,7 @@ EXCLUDES = [
     "node_modules",
     "target",
 ]
-EXTENSIONS = ["py", "pyi", "toml", "json"]
+EXTENSIONS = ["py", "pyi", "rs", "toml", "json"]
 
 
 def _fp_cmd(*args: str) -> list[str]:

@@ -22,4 +22,5 @@ extra = [
     "--baselinemode",
     "lock",
   ],
+  ["python3", "ci/check_no_std_pathbuf.py"],
 ]
