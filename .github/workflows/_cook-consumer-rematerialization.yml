@@ -36,8 +36,6 @@ jobs:
   seed:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    outputs:
-      pool-unavailable: ${{ steps.signal.outputs.pool-unavailable }}
     steps:
       - name: Check Signal
         id: signal
@@ -259,7 +257,7 @@ jobs:
   cleanup:
     name: Delete run-scoped cache keys
     needs: [seed, warm]
-    if: ${{ always() }}
+    if: ${{ always() }} # ci-lint: allow GEN-043 run-scoped cache finalizer must run on failure and cancellation (#513)
     # Never the Dell pool (#811): a cancelled run keeps its concurrency group
     # until this finalizer ends. forge-quick limits: 120 s, 256 MiB.
     runs-on: ${{ vars.FORGE_QUICK_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && fromJSON(vars.FORGE_QUICK_LABELS) || 'ubuntu-24.04' }}
