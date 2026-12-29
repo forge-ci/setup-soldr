@@ -82,6 +82,8 @@ def run(
         check=False,
         capture_output=capture,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=timeout,
     )
     if check and result.returncode != 0:

@@ -67,6 +67,8 @@ def test_cache_consumers_check_the_producer_attempt_before_checkout() -> None:
                 },
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 check=False,
             )
             assert result.returncode == expected_code, result.stderr

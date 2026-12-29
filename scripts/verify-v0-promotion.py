@@ -238,7 +238,9 @@ def _validate_target_and_repo(target: str, canary_id: str) -> int:
     if not canary_id.isdecimal() or int(canary_id) <= 0:
         raise ValueError("canary_run_id must be a positive run ID")
     if (
-        subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True, encoding="utf-8", errors="replace"
+        ).strip()
         != target
     ):
         raise ValueError("checked-out action is not the candidate SHA")

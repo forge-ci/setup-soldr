@@ -157,6 +157,8 @@ def test_sparse_checkout_scripts_run_in_isolation(tmp_path: Path) -> None:
             cwd=sandbox,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         assert res.returncode == 0, (

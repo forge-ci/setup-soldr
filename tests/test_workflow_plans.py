@@ -109,6 +109,8 @@ def test_contract_plan_cli_writes_github_output(tmp_path: Path) -> None:
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert res.returncode == 0, res.stderr
@@ -181,6 +183,8 @@ def test_rust_ci_plan_matches_workflow_inline_step(
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert res.returncode == 0, res.stderr
@@ -218,6 +222,8 @@ def test_comparison_deploy_plan(
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert res.returncode == 0, res.stderr

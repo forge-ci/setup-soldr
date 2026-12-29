@@ -29,6 +29,7 @@ import argparse
 import hashlib
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -61,7 +62,7 @@ def sha256(path: Path) -> str:
 
 
 def run(*cmd: str, **kw) -> subprocess.CompletedProcess:
-    print("+", " ".join(cmd), flush=True)
+    print("+", shlex.join(cmd), flush=True)
     return subprocess.run(cmd, check=True, **kw)
 
 
