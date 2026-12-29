@@ -76,6 +76,8 @@ def test_reports_registry_reverse_dependents_of_path_packages_separately(
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
     assert completed.returncode == 0, completed.stderr
@@ -106,6 +108,8 @@ def test_remains_strict_without_metadata(tmp_path: Path) -> None:
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
     assert completed.returncode != 0
@@ -162,6 +166,8 @@ def test_does_not_exempt_dirty_registry_package_when_path_dependency_is_fresh(
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
     assert completed.returncode != 0

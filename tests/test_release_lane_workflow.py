@@ -335,6 +335,8 @@ def test_artifact_resolver_uses_actual_windows_path_and_rejects_output_injection
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     assert rejected.returncode != 0
     assert output.read_text(encoding="utf-8") == ""
