@@ -495,16 +495,117 @@ test("a stalled S3 download is cancelled before the L2 fallback is installed", a
   try {
     const restored = await restoreFamily(c, {
       family: "build", key: "k", restoreKeys: [], archivePath, l2Root,
-      budget: new OptionalAttemptBudget(200, 150), log: () => {},
+      budget: new OptionalAttemptBudget(200, 150), downloadTimeoutMs: 150, log: () => {},
     });
     assert.equal(restored.source, "l2");
     assert.equal(restored.state.hit, false);
     assert.equal(restored.state.wipeDetected, false);
     assert.equal(signals.length, 2);
-    assert.equal(signals[0], signals[1]);
-    assert.ok(signals[0]?.aborted);
+    assert.notEqual(signals[0], signals[1]);
+    assert.ok(signals[1]?.aborted);
     assert.equal(fs.readFileSync(archivePath, "utf8"), "local archive");
     assert.deepEqual(fs.readdirSync(dir).sort(), ["archive", "l2"]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("#867 healthy archive download exceeding the metadata OptionalAttemptBudget succeeds", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-s3-download-budget-"));
+  const archivePath = path.join(dir, "archive");
+  const l2Root = path.join(dir, "l2");
+  const cap = capture();
+  const signals: AbortSignal[] = [];
+  const c = new S3Client({
+    bucket: "cache", endpoint: "cache.test", region: "us-east-1", accessKey: "fixture", secretKey: "fixture",
+    transport: async (req) => {
+      const signal = req.signal;
+      assert.ok(signal);
+      signals.push(signal);
+      if (new URL(req.url).searchParams.has("list-type")) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        signal.throwIfAborted();
+        return {
+          status: 200,
+          body: Buffer.from(
+            "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>build/k.tar.zst</Key>" +
+            `<Size>12</Size><LastModified>${NOW.toISOString()}</LastModified></Contents></ListBucketResult>`,
+          ),
+        };
+      }
+      // Simulate a healthy archive download slower than the 60ms metadata budget.
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          fs.writeFileSync(req.responseFile!, "full-archive");
+          resolve();
+        }, 180);
+        signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(signal.reason);
+        }, { once: true });
+      });
+      return { status: 200, body: Buffer.alloc(0) };
+    },
+  });
+  try {
+    const restored = await restoreFamily(c, {
+      family: "build", key: "k", restoreKeys: [], archivePath, l2Root,
+      budget: new OptionalAttemptBudget(120, 60), log: cap.log,
+    });
+    assert.equal(restored.source, "s3", `expected s3 restore, got logs:\n${cap.out()}`);
+    assert.equal(restored.matchedKey, "k");
+    assert.equal(restored.state.hit, true);
+    assert.equal(restored.state.exact, true);
+    assert.equal(fs.readFileSync(archivePath, "utf8"), "full-archive");
+    assert.equal(signals.length, 2);
+    assert.notEqual(signals[0], signals[1]);
+    // The 60ms metadata timeout expired while the 180ms download was still
+    // running, proving the download is decoupled from the metadata budget.
+    assert.equal(signals[0]?.aborted, true);
+    assert.equal(signals[1]?.aborted, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("#867 hanging metadata lookup still times out at the short OptionalAttemptBudget timeout", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-s3-meta-timeout-"));
+  const archivePath = path.join(dir, "archive");
+  const l2Root = path.join(dir, "l2");
+  fs.mkdirSync(path.join(l2Root, "build"), { recursive: true });
+  fs.writeFileSync(path.join(l2Root, objectName("build", "k")), "local archive");
+  const cap = capture();
+  const signals: AbortSignal[] = [];
+  const c = new S3Client({
+    bucket: "cache", endpoint: "cache.test", region: "us-east-1", accessKey: "fixture", secretKey: "fixture",
+    transport: async (req) => {
+      const signal = req.signal;
+      assert.ok(signal);
+      signals.push(signal);
+      return new Promise<TransportResponse>((_, reject) => {
+        const guard = setTimeout(() => reject(new Error("test guard reached")), 2000);
+        signal.addEventListener("abort", () => {
+          clearTimeout(guard);
+          reject(signal.reason);
+        }, { once: true });
+      });
+    },
+  });
+  try {
+    const t0 = performance.now();
+    const restored = await restoreFamily(c, {
+      family: "build", key: "k", restoreKeys: [], archivePath, l2Root,
+      budget: new OptionalAttemptBudget(200, 60), log: cap.log,
+    });
+    const elapsedMs = performance.now() - t0;
+    assert.equal(restored.source, "l2");
+    assert.equal(restored.state.hit, false);
+    assert.equal(restored.state.wipeDetected, false);
+    assert.equal(signals.length, 1);
+    assert.ok(signals[0]?.aborted);
+    assert.ok(elapsedMs < 1000, `expected fast metadata timeout, took ${elapsedMs}ms`);
+    assert.match(cap.out(), /optional backend timed out after 60ms/);
+    assert.equal(fs.readFileSync(archivePath, "utf8"), "local archive");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

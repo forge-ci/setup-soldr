@@ -62333,7 +62333,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.S3Client = exports.S3Error = exports.fetchTransport = exports.SINGLETON_EVENT = exports.FAMILIES = exports.MIN_EVICT_AGE_MS = exports.DEFAULT_LIMIT = exports.SECRET_KEY_ENV = exports.ACCESS_KEY_ENV = void 0;
+exports.S3Client = exports.S3Error = exports.fetchTransport = exports.SINGLETON_EVENT = exports.FAMILIES = exports.DOWNLOAD_TIMEOUT_MS = exports.MIN_EVICT_AGE_MS = exports.DEFAULT_LIMIT = exports.SECRET_KEY_ENV = exports.ACCESS_KEY_ENV = void 0;
 exports.parseSize = parseSize;
 exports.resolveLimit = resolveLimit;
 exports.canonicalQuery = canonicalQuery;
@@ -62413,6 +62413,7 @@ exports.ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 exports.SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
 exports.DEFAULT_LIMIT = "50G";
 exports.MIN_EVICT_AGE_MS = 30 * 60 * 1000;
+exports.DOWNLOAD_TIMEOUT_MS = 120_000;
 exports.FAMILIES = ["setup", "build", "catalogue"];
 exports.SINGLETON_EVENT = "merge_group";
 const UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD";
@@ -62990,30 +62991,36 @@ function l2Lookup(l2Root, family, key, prefixes) {
 async function restoreFamily(client, opts) {
     const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
     const budget = opts.budget ?? new optional_attempt_js_1.OptionalAttemptBudget();
+    const downloadTimeoutMs = opts.downloadTimeoutMs ?? exports.DOWNLOAD_TIMEOUT_MS;
     let staging;
     let state = { hit: false, wipeDetected: false, exact: false, name: "" };
     try {
-        const remote = await budget.run(async (signal) => {
-            const found = await restoreState(client, family, key, restoreKeys, signal, opts.lane);
-            if (!found.hit)
-                return found;
+        // #867: keep the short OptionalAttemptBudget strictly on metadata lookup so
+        // an unreachable endpoint fails open quickly without aborting large archive
+        // downloads that legitimately take longer than 4s.
+        const lookup = await budget.run((signal) => restoreState(client, family, key, restoreKeys, signal, opts.lane));
+        if (lookup.kind !== "completed")
+            throw lookup.error;
+        const found = lookup.value;
+        if (found.hit) {
             const parent = path.dirname(archivePath);
             fs.mkdirSync(parent, { recursive: true });
             staging = fs.mkdtempSync(path.join(parent, ".s3-restore-"));
             const stagedArchive = path.join(staging, "archive");
-            if (!await client.download(found.name, stagedArchive, signal)) {
-                return { ...found, hit: false, exact: false, name: "" };
+            const downloadBudget = new optional_attempt_js_1.OptionalAttemptBudget(downloadTimeoutMs, downloadTimeoutMs);
+            const downloaded = await downloadBudget.run((signal) => client.download(found.name, stagedArchive, signal));
+            if (downloaded.kind !== "completed")
+                throw downloaded.error;
+            if (downloaded.value) {
+                fs.renameSync(stagedArchive, archivePath);
+                log(`s3-cache: restored ${family} from s3://${client.bucket}/${found.name}`);
+                return { state: found, matchedKey: keyOfObject(family, found.name), source: "s3" };
             }
-            return found;
-        });
-        if (remote.kind !== "completed")
-            throw remote.error;
-        if (remote.value.hit && staging) {
-            fs.renameSync(path.join(staging, "archive"), archivePath);
-            log(`s3-cache: restored ${family} from s3://${client.bucket}/${remote.value.name}`);
-            return { state: remote.value, matchedKey: keyOfObject(family, remote.value.name), source: "s3" };
+            state = { ...found, hit: false, exact: false, name: "" };
         }
-        state = remote.value;
+        else {
+            state = found;
+        }
     }
     catch (err) {
         (0, cold_path_js_1.coldPath)("s3-cache", `restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`, { log });

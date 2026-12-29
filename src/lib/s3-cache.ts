@@ -54,6 +54,7 @@ export const ACCESS_KEY_ENV = "SOLDR_S3_CACHE_ACCESS_KEY";
 export const SECRET_KEY_ENV = "SOLDR_S3_CACHE_SECRET_KEY";
 export const DEFAULT_LIMIT = "50G";
 export const MIN_EVICT_AGE_MS = 30 * 60 * 1000;
+export const DOWNLOAD_TIMEOUT_MS = 120_000;
 export const FAMILIES = ["setup", "build", "catalogue"] as const;
 export const SINGLETON_EVENT = "merge_group";
 const UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD";
@@ -753,33 +754,44 @@ export interface FamilyRestore {
 export async function restoreFamily(client: S3Client, opts: {
   family: string; key: string; restoreKeys: string[]; archivePath: string; l2Root: string; log: Log;
   budget?: OptionalAttemptBudget;
+  /** Timeout for streaming the archive body after metadata lookup succeeds (#867). */
+  downloadTimeoutMs?: number;
   /** This job's `laneHash` (#825); its generations are preferred. */
   lane?: string;
 }): Promise<FamilyRestore> {
   const { family, key, restoreKeys, archivePath, l2Root, log } = opts;
   const budget = opts.budget ?? new OptionalAttemptBudget();
+  const downloadTimeoutMs = opts.downloadTimeoutMs ?? DOWNLOAD_TIMEOUT_MS;
   let staging: string | undefined;
   let state: S3RestoreState = { hit: false, wipeDetected: false, exact: false, name: "" };
   try {
-    const remote = await budget.run(async (signal) => {
-      const found = await restoreState(client, family, key, restoreKeys, signal, opts.lane);
-      if (!found.hit) return found;
+    // #867: keep the short OptionalAttemptBudget strictly on metadata lookup so
+    // an unreachable endpoint fails open quickly without aborting large archive
+    // downloads that legitimately take longer than 4s.
+    const lookup = await budget.run((signal) =>
+      restoreState(client, family, key, restoreKeys, signal, opts.lane),
+    );
+    if (lookup.kind !== "completed") throw lookup.error;
+    const found = lookup.value;
+    if (found.hit) {
       const parent = path.dirname(archivePath);
       fs.mkdirSync(parent, { recursive: true });
       staging = fs.mkdtempSync(path.join(parent, ".s3-restore-"));
       const stagedArchive = path.join(staging, "archive");
-      if (!await client.download(found.name, stagedArchive, signal)) {
-        return { ...found, hit: false, exact: false, name: "" };
+      const downloadBudget = new OptionalAttemptBudget(downloadTimeoutMs, downloadTimeoutMs);
+      const downloaded = await downloadBudget.run((signal) =>
+        client.download(found.name, stagedArchive, signal),
+      );
+      if (downloaded.kind !== "completed") throw downloaded.error;
+      if (downloaded.value) {
+        fs.renameSync(stagedArchive, archivePath);
+        log(`s3-cache: restored ${family} from s3://${client.bucket}/${found.name}`);
+        return { state: found, matchedKey: keyOfObject(family, found.name), source: "s3" };
       }
-      return found;
-    });
-    if (remote.kind !== "completed") throw remote.error;
-    if (remote.value.hit && staging) {
-      fs.renameSync(path.join(staging, "archive"), archivePath);
-      log(`s3-cache: restored ${family} from s3://${client.bucket}/${remote.value.name}`);
-      return { state: remote.value, matchedKey: keyOfObject(family, remote.value.name), source: "s3" };
+      state = { ...found, hit: false, exact: false, name: "" };
+    } else {
+      state = found;
     }
-    state = remote.value;
   } catch (err) {
     coldPath("s3-cache", `restore ${family} failed: ${err instanceof Error ? err.message : String(err)}`, { log });
   } finally {
