@@ -238,10 +238,10 @@ release lane below when a job needs a strict build-and-upload contract.
 | `cargo-args` | string | `""` | Free-form extra args appended to the warm build. |
 | `cache` | boolean | `true` | Forwarded to `setup-soldr`'s umbrella cache switch. |
 | `lint` | boolean | `true` | `soldr cargo check --workspace --all-targets`. |
-| `fmt` | boolean | `true` | `soldr cargo fmt --all -- --check`. |
-| `clippy` | boolean | `true` | `soldr cargo clippy --workspace --all-targets -- -D warnings`. |
+| `fmt` | boolean | `true` | `soldr lint rust --check --only fmt --host-only`. |
+| `clippy` | boolean | `true` | `soldr lint rust --check --only clippy`. |
 | `test` | boolean | `true` | `soldr cargo test --workspace`. |
-| `dylint` | boolean | `false` | `soldr cargo dylint --all --workspace`. setup-soldr first runs `soldr dylint prepare`, which materializes the pinned prebuilt tools, nightly components, and driver. Opt-in: needs a consumer-provided `dylint.toml`. |
+| `dylint` | boolean | `false` | `soldr lint rust --check --only dylint --host-only`. setup-soldr first runs `soldr dylint prepare`, which materializes the pinned prebuilt tools, nightly components, and driver. Opt-in: needs a consumer-provided `dylint.toml`. |
 | `cargo-dylint-version` | string | `""` | Exact catalogued `cargo-dylint` version required from Soldr. Empty uses the release the installed soldr ships (6.6.0 for soldr 0.9.68+, 6.2.0 before). |
 | `dylint-link-version` | string | `""` | Exact catalogued `dylint-link` version required from Soldr. Empty uses the release the installed soldr ships (6.6.0 for soldr 0.9.68+, 6.2.0 before). |
 
