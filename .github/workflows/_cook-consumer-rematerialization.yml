@@ -23,10 +23,6 @@ permissions:
   contents: read
 
 env:
-  # Release cooks in these workspaces contain large single-process LLVM and
-  # C-amalgamation peaks. A second compiler can exceed hosted-runner memory.
-  CARGO_BUILD_JOBS: "1"
-  SOLDR_JOBS: "1"
   CACHE_GENERATION: consumer-${{ inputs.cache_key }}-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
@@ -208,9 +204,14 @@ jobs:
         working-directory: consumer
         env:
           BUILD_ARGS: ${{ inputs.build_args }}
+          SOLDR_BUILD_CACHE_MODE: full
           MIN_EXTERNAL: ${{ inputs.min_external }}
         run: |
           set -euo pipefail
+          # Transport only the dependency closure. Give the local compiler
+          # cache a fresh root so it cannot inherit objects from setup.
+          SOLDR_CACHE_DIR="$(mktemp -d "$RUNNER_TEMP/cook-build.XXXXXXXX")"
+          export SOLDR_CACHE_DIR ZCCACHE_CACHE_DIR="$SOLDR_CACHE_DIR/cache/zccache"
           # A warm closure can hydrate every workspace artifact. Refresh only
           # first-party Rust mtimes so this proof still observes a workspace
           # build without changing the dependency graph it keeps fresh.

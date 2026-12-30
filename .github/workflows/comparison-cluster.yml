@@ -523,12 +523,12 @@ jobs:
           prebuild-deps: none
           cache: false
 
-      # No build cache here: CACHE-025 bans Swatinem/rust-cache with no
-      # exceptions (zackees/ci.yml, maintainer decision 2026-10-02), and this
-      # dispatch-only job builds the soldr under test from source.
       - name: Build soldr
         shell: bash
         working-directory: soldr
+        # Keep setup archives out of the comparison, but cache the driver build.
+        env:
+          SOLDR_BUILD_CACHE_MODE: full
         run: soldr cargo build --package soldr-cli --release --locked --target "${{ steps.config.outputs.target }}"
 
       - name: Add built soldr to PATH

@@ -555,8 +555,8 @@ chmod +x "$CARGO_TARGET_DIR/$last/debug/soldr"
     await assert.rejects(() => ensureSoldr({ resolveResult: result, githubToken: "" }), /verified Soldr bootstrap required/);
     await ensureSoldr({ resolveResult: result, githubToken: "", bootstrapSoldr: fake });
     const observed = fs.readFileSync(marker, "utf8").trim();
-    assert.match(observed, /^--no-cache cargo build --locked --bin soldr --target \S+\|/);
-    assert.ok(observed.endsWith(`|${source}|1|none|0`));
+    assert.match(observed, /^cargo build --locked --bin soldr --target \S+\|/);
+    assert.ok(observed.endsWith(`|${source}|1|existing-wrapper|0`));
     assert.ok(fs.existsSync(path.join(install, "soldr")));
   } finally {
     if (old === undefined) delete process.env.SOURCE_BUILD_MARKER;

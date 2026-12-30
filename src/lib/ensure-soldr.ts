@@ -936,7 +936,6 @@ async function buildFromSource(opts: {
     buildEnv["CARGO_TERM_COLOR"] = buildEnv["CARGO_TERM_COLOR"] ?? "always";
     // The intermediate compiler must not start a persistent broker that a
     // different requested Soldr image inherits later in this action.
-    buildEnv["SOLDR_RUSTC_WRAPPER"] = "none";
     buildEnv["SOLDR_BROKER_AUTOSPAWN"] = "0";
     buildEnv["SOLDR_NO_GLOBAL_DELEGATION"] = "1";
     buildEnv["SOLDR_AS"] = "";
@@ -945,7 +944,7 @@ async function buildFromSource(opts: {
     // forensic log shows where the soldr build wall-clock went.
     await streamExec(
       bootstrapSoldr,
-      ["--no-cache", "cargo", "build", "--locked", "--bin", "soldr", "--target", target],
+      ["cargo", "build", "--locked", "--bin", "soldr", "--target", target],
       { cwd: repoRoot, env: buildEnv },
     );
     const builtBinary = path.join(repoRoot, "target", target, "debug", binaryName);
@@ -1043,7 +1042,6 @@ async function buildFromLocalSource(opts: {
   }
   buildEnv["CARGO_TERM_COLOR"] = buildEnv["CARGO_TERM_COLOR"] ?? "always";
   // Keep the bootstrap's broker out of the requested source version's run.
-  buildEnv["SOLDR_RUSTC_WRAPPER"] = "none";
   buildEnv["SOLDR_BROKER_AUTOSPAWN"] = "0";
   buildEnv["SOLDR_NO_GLOBAL_DELEGATION"] = "1";
   buildEnv["SOLDR_AS"] = "";
@@ -1054,7 +1052,7 @@ async function buildFromLocalSource(opts: {
   log(`Building soldr from local source ${sourcePath} (${sourceIdentity})`);
   await streamExec(
     bootstrapSoldr,
-    ["--no-cache", "cargo", "build", "--locked", "--bin", "soldr", "--target", target],
+    ["cargo", "build", "--locked", "--bin", "soldr", "--target", target],
     { cwd: sourcePath, env: buildEnv },
   );
   const builtBinary = path.join(cargoTargetDir, target, "debug", binaryName);

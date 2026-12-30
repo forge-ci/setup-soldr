@@ -20,6 +20,7 @@ rm -rf "$workspace"
 wipe_all_caches
 mkdir -p "$workspace" "$CARGO_HOME" "$ZCCACHE_CACHE_DIR"
 cp -a "$fixture/." "$workspace/"
+python3 /repo/scripts/repair-yanked-chacha20-lock.py "$workspace/Cargo.lock"
 cd "$workspace"
 
 # Prove the wipe actually happened before restoring over it. Without this the

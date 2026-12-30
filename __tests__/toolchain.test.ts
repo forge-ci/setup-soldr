@@ -488,7 +488,7 @@ test("system Rust release probe uses the selected Soldr and Rust homes", async (
     deps: { which: async () => "/fake/rustup" },
   });
   assert.equal(ok, true);
-  assert.equal(fs.readFileSync(marker, "utf8").trim(), `--no-cache rustc --version|stable|${cargoHome}|${rustupHome}||0`);
+  assert.equal(fs.readFileSync(marker, "utf8").trim(), `rustc --version|stable|${cargoHome}|${rustupHome}||0`);
 });
 
 test("carriedRunnerComponents keeps tool components and drops profile basics and rust-docs", async () => {

@@ -139,10 +139,10 @@ def test_seed_and_warm_use_pinned_source_and_only_dependency_closure_caches() ->
         assert inputs["lockfile"].endswith("/Cargo.lock")
 
 
-def test_cold_cook_is_serialized_to_fit_hosted_runner_memory() -> None:
+def test_cold_cook_uses_soldr_scheduling() -> None:
     workflow = _load()
-    assert workflow["env"]["CARGO_BUILD_JOBS"] == "1"
-    assert workflow["env"]["SOLDR_JOBS"] == "1"
+    assert "CARGO_BUILD_JOBS" not in workflow["env"]
+    assert "SOLDR_JOBS" not in workflow["env"]
 
 
 def test_warm_gate_requires_usable_transports_and_zero_external_work() -> None:
@@ -164,11 +164,15 @@ def test_warm_gate_requires_usable_transports_and_zero_external_work() -> None:
     assert 'test "$REGISTRY_HIT" = false' in seed["run"]
 
     build = _step(warm, "Prove only workspace code rebuilds")
+    assert build["env"]["SOLDR_BUILD_CACHE_MODE"] == "full"
+    assert "mktemp -d" in build["run"]
     script = build["run"]
     assert "soldr cargo build" in script
     assert "ZCCACHE_DISABLE" not in script
     baseline = _step(workflow["jobs"]["baseline"], "Measure clean dependency build")
     assert "soldr cargo build" in baseline["run"]
+    assert baseline["env"]["SOLDR_BUILD_CACHE_MODE"] == "full"
+    assert "mktemp -d" in baseline["run"]
     assert "ZCCACHE_DISABLE" not in baseline["run"]
     assert "--message-format=json-render-diagnostics" in script
     assert "assert_warm.py" in script

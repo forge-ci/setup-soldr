@@ -33,11 +33,5 @@ RUN python3 -m venv /opt/soldr \
 # passes a `test -s` check -- the CARGO_HOME defect this file already fixed.
 ENV ZCCACHE_CACHE_DIR=/root/.soldr/cache/zccache \
     CARGO_HOME=/root/.cargo \
-    PATH="/opt/soldr/bin:${PATH}" \
-    CARGO_BUILD_JOBS=1 \
-    SOLDR_JOBS=1
-# Serial builds. This host gives Docker 7.8 GiB shared with whatever else is
-# running, and at 2 jobs the cc-rs compile of sqlite3.c was OOM-killed mid-seed
-# -- soldr named the remedy itself (soldr#2453). A cache proof that dies under
-# memory pressure is measuring the host, not the cache.
+    PATH="/opt/soldr/bin:${PATH}"
 WORKDIR /workspace

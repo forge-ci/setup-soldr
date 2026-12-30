@@ -29,10 +29,10 @@ def test_cook_is_on_by_default_in_the_action() -> None:
     assert action["inputs"]["prebuild-deps-delta-cache"]["default"] == "true"
 
 
-def test_cold_cook_is_serialized_to_fit_hosted_runner_memory() -> None:
+def test_cold_cook_uses_soldr_scheduling() -> None:
     workflow = _workflow()
-    assert workflow["env"]["CARGO_BUILD_JOBS"] == "1"
-    assert workflow["env"]["SOLDR_JOBS"] == "1"
+    assert "CARGO_BUILD_JOBS" not in workflow["env"]
+    assert "SOLDR_JOBS" not in workflow["env"]
 
 
 def test_selftest_repairs_the_yanked_soldr_lock_before_setup() -> None:
