@@ -6,6 +6,7 @@
 # /artifact, then builds with the cache ENABLED and asserts that no
 # third-party crate compiles with a MISS.
 set -euo pipefail
+# shellcheck source=tests/cook-rematerialization/wipe_caches.sh
 . /repo/tests/cook-rematerialization/wipe_caches.sh
 
 fixture=/repo/_vender/soldr/tests/fixtures/cook-rematerialization

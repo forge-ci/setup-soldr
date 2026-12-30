@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from enum import Enum
 from pathlib import Path
 
@@ -70,9 +70,22 @@ class EnvKey(Enum):
     WORKING_DIRECTORY = "WORKING_DIRECTORY"
 
 
-def env_mapping() -> Mapping[str, str]:
+class ProcessEnvironment(Mapping[str, str]):
+    """Read-only live view for callers passing the environment to child processes."""
+
+    def __getitem__(self, key: str) -> str:
+        return os.environ[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(os.environ)
+
+    def __len__(self) -> int:
+        return len(os.environ)
+
+
+def env_mapping() -> ProcessEnvironment:
     """Return the live process environment mapping."""
-    return os.environ
+    return ProcessEnvironment()
 
 
 def get_env(

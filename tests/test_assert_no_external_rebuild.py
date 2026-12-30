@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
+
+from ci.test_command import run_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ASSERTION = REPO_ROOT / "tests/cook-rematerialization/assert_no_external_rebuild.py"
@@ -64,7 +65,7 @@ def test_reports_registry_reverse_dependents_of_path_packages_separately(
     )
     report = tmp_path / "report.json"
 
-    completed = subprocess.run(
+    completed = run_fixture(
         [
             sys.executable,
             str(ASSERTION),
@@ -73,11 +74,6 @@ def test_reports_registry_reverse_dependents_of_path_packages_separately(
             "1",
             str(metadata),
         ],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     )
 
     assert completed.returncode == 0, completed.stderr
@@ -103,13 +99,8 @@ def test_remains_strict_without_metadata(tmp_path: Path) -> None:
     )
     report = tmp_path / "report.json"
 
-    completed = subprocess.run(
+    completed = run_fixture(
         [sys.executable, str(ASSERTION), str(messages), str(report), "1"],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     )
 
     assert completed.returncode != 0
@@ -154,7 +145,7 @@ def test_does_not_exempt_dirty_registry_package_when_path_dependency_is_fresh(
     )
     report = tmp_path / "report.json"
 
-    completed = subprocess.run(
+    completed = run_fixture(
         [
             sys.executable,
             str(ASSERTION),
@@ -163,11 +154,6 @@ def test_does_not_exempt_dirty_registry_package_when_path_dependency_is_fresh(
             "1",
             str(metadata),
         ],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     )
 
     assert completed.returncode != 0

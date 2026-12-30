@@ -23,9 +23,9 @@ group = "js"
 run = ["node", "ci/js-static.mjs"]
 
 [gate.lanes.py-static]
-tools = ["soldr", "uv", "python3"]
+tools = ["node", "soldr", "uv"]
 group = "python"
-run = ["python3", "ci/lint_python.py"]
+run = ["node", "ci/js-static.mjs", "--python"]
 
 [gate.lanes.release-readiness]
 tools = ["node"]

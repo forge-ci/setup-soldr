@@ -7,15 +7,15 @@ import os  # Kept for test harnesses patching process env via promotion.os.
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 import zipfile
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal, overload
+from typing import Any, Literal, Required, TypedDict, overload
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
@@ -70,6 +70,33 @@ class WorkflowEvent(Enum):
         return cls.OTHER
 
 
+class RepositoryPayload(TypedDict, total=False):
+    id: int
+    full_name: str
+
+
+class WorkflowRunPayload(TypedDict, total=False):
+    id: Required[int]
+    head_sha: str
+    head_branch: str
+    name: str
+    workflow_id: int
+    run_number: int
+    run_attempt: int
+    repository: RepositoryPayload | None
+    status: str
+    conclusion: str | None
+    event: str
+    path: str
+    html_url: str
+
+
+class WorkflowJobPayload(TypedDict, total=False):
+    name: Required[str]
+    status: str
+    conclusion: str | None
+
+
 @dataclass(frozen=True)
 class WorkflowRun:
     id: int
@@ -86,11 +113,11 @@ class WorkflowRun:
     event: WorkflowEvent
     path: str
     html_url: str
-    raw: dict[str, Any]
+    raw: WorkflowRunPayload
 
     @classmethod
-    def from_api(cls, payload: Mapping[str, Any]) -> "WorkflowRun":
-        repo = payload.get("repository") or {}
+    def from_api(cls, payload: WorkflowRunPayload) -> "WorkflowRun":
+        repo: RepositoryPayload = payload.get("repository") or {}
         repo_id = repo.get("id")
         return cls(
             id=int(payload["id"]),
@@ -107,7 +134,7 @@ class WorkflowRun:
             event=WorkflowEvent.parse(payload.get("event")),
             path=str(payload.get("path", "")),
             html_url=str(payload.get("html_url", "")),
-            raw=dict(payload),
+            raw=payload.copy(),
         )
 
 
@@ -118,7 +145,7 @@ class WorkflowJob:
     conclusion: RunConclusion
 
     @classmethod
-    def from_api(cls, payload: Mapping[str, Any]) -> "WorkflowJob":
+    def from_api(cls, payload: WorkflowJobPayload) -> "WorkflowJob":
         return cls(
             name=str(payload["name"]),
             status=RunStatus.parse(payload.get("status")),
@@ -227,9 +254,18 @@ def select_canary_run(seed: WorkflowRun) -> WorkflowRun:
     return seed if latest.id == seed.id else latest
 
 
-def select_canary(seed: Mapping[str, Any]) -> dict[str, Any]:
+def select_canary(seed: WorkflowRunPayload) -> WorkflowRunPayload:
     """Boundary adapter preserving dict return for callers and unit tests."""
     return select_canary_run(WorkflowRun.from_api(seed)).raw
+
+
+def checked_out_sha() -> str:
+    with tempfile.TemporaryFile(
+        mode="w+", encoding="utf-8", errors="replace"
+    ) as output:
+        subprocess.run(["git", "rev-parse", "HEAD"], stdout=output, check=True)
+        output.seek(0)
+        return output.read().strip()
 
 
 def _validate_target_and_repo(target: str, canary_id: str) -> int:
@@ -237,12 +273,7 @@ def _validate_target_and_repo(target: str, canary_id: str) -> int:
         raise ValueError("target_sha must be a full lowercase 40-character commit SHA")
     if not canary_id.isdecimal() or int(canary_id) <= 0:
         raise ValueError("canary_run_id must be a positive run ID")
-    if (
-        subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True, encoding="utf-8", errors="replace"
-        ).strip()
-        != target
-    ):
+    if checked_out_sha() != target:
         raise ValueError("checked-out action is not the candidate SHA")
     workflow_repository_id = get_env_nonempty(EnvKey.GITHUB_REPOSITORY_ID)
     if not workflow_repository_id.isascii() or not workflow_repository_id.isdecimal():

@@ -57,7 +57,7 @@ PY
 node -e '
   const payload = JSON.parse(process.argv[1]);
   if (payload.soldr_version !== process.argv[2]) {
-    throw new Error(`unexpected local source version: ${payload.soldr_version}`);
+    throw new Error("unexpected local source version: " + payload.soldr_version);
   }
 ' "$version_json" "$expected_version"
 

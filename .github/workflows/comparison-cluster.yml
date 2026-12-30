@@ -12,7 +12,7 @@ name: Comparison cluster
 #     (`.github/actions/comparison-zccache/`), renderer
 #     (`.github/scripts/comparison_report.py`)
 #   - `soldr/` subdir: `zackees/soldr` checked out by `actions/checkout`
-#     so the `cargo build --package soldr-cli` step and the
+#     so the `soldr cargo build --package soldr-cli` step and the
 #     `crates/soldr-cli/*` mutation paths from `comparison.toml`
 #     resolve correctly.
 #
@@ -515,11 +515,13 @@ jobs:
               fh.write(f"threshold_ratio={threshold}\n")
           PY
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+      - name: Bootstrap the build with the pinned Soldr release
+        uses: ./
         with:
-          toolchain: 1.94.1
-          targets: ${{ steps.config.outputs.target }}
+          toolchain-file: soldr/rust-toolchain.toml
+          target-dir: soldr/target
+          prebuild-deps: none
+          cache: false
 
       # No build cache here: CACHE-025 bans Swatinem/rust-cache with no
       # exceptions (zackees/ci.yml, maintainer decision 2026-10-02), and this
@@ -527,7 +529,7 @@ jobs:
       - name: Build soldr
         shell: bash
         working-directory: soldr
-        run: cargo build --package soldr-cli --release --locked --target "${{ steps.config.outputs.target }}"
+        run: soldr cargo build --package soldr-cli --release --locked --target "${{ steps.config.outputs.target }}"
 
       - name: Add built soldr to PATH
         shell: bash

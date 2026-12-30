@@ -7,6 +7,7 @@
 # SOLDR_NO_CACHE_STATES must stay unset too or soldr suppresses the very
 # HIT/MISS lines this test reads.
 set -euo pipefail
+# shellcheck source=tests/cook-rematerialization/wipe_caches.sh
 . /repo/tests/cook-rematerialization/wipe_caches.sh
 
 fixture=/repo/_vender/soldr/tests/fixtures/cook-rematerialization
