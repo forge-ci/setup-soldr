@@ -220,9 +220,13 @@ test("a dev release requires its exact target archive and verifies the published
       soldrVersionRequested: tag, soldrVersionResolved: tag,
     } as Parameters<typeof ensureSoldr>[0]["resolveResult"],
   });
-  await assert.rejects(install(), /missing or inconsistent SHA-256 sidecar/);
+  await assert.rejects(install(), /sidecar HTTP 404/);
   assert.equal(archiveRequests, 0);
   hasChecksum = true;
+  Object.assign(release.assets[1]!, { digest: `sha256:${"b".repeat(64)}` });
+  await assert.rejects(install(), /inconsistent SHA-256 sidecar/);
+  assert.equal(archiveRequests, 0);
+  release.assets[1] = { name, browser_download_url: url };
   await assert.rejects(install(), /SHA-256 mismatch/);
   assert.equal(archiveRequests, 1);
   assert.equal(fs.existsSync(soldrPath), false);
@@ -1486,4 +1490,79 @@ test("private download network errors suppress fetch details and remain retryabl
     assert.doesNotMatch(error.message, /private|secret/);
     return true;
   });
+});
+
+const devTag = `dev-${"b".repeat(40)}`;
+const devName = "soldr-x86_64-unknown-linux-gnu.tar.zst";
+const devBody = `${"c".repeat(64)}  ${devName}\n`;
+const devApi = "https://api.github.com/repos/forge-ci/soldr/releases/assets/9004";
+const devWeb = `https://github.com/forge-ci/soldr/releases/download/${devTag}/${devName}.sha256`;
+const devAsset = {
+  name: `${devName}.sha256`, id: 9004, url: "https://untrusted.example/asset",
+  digest: `sha256:${createHash("sha256").update(devBody).digest("hex")}`,
+};
+
+function devChecksum(token = "test-token", assets: object[] = [devAsset]): Promise<string> {
+  return _internal.devReleaseChecksum("forge-ci/soldr", devTag, devName, { assets }, token, noSleep);
+}
+
+test("dev sidecar uses the API id and drops credentials permanently after leaving the API origin", async (t) => {
+  const requests: [string, string | null, string | undefined][] = [];
+  const urls = ["/repositories/1/releases/assets/9004", "https://asset.example/file", devApi];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    requests.push([url, new Headers(init.headers).get("Authorization"), init.redirect]);
+    const location = urls.shift();
+    return location ? new Response(null, { status: 302, headers: { location } }) : new Response(devBody);
+  });
+  assert.equal(await devChecksum(), "c".repeat(64));
+  assert.deepEqual(requests, [
+    [devApi, "Bearer test-token", "manual"],
+    ["https://api.github.com/repositories/1/releases/assets/9004", "Bearer test-token", "manual"],
+    ["https://asset.example/file", null, "manual"],
+    [devApi, null, "manual"],
+  ]);
+});
+
+test("dev sidecar retries network and transient HTTP failures with anonymous browser fallback", async (t) => {
+  const requests: [string, string | null][] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    requests.push([url, new Headers(init.headers).get("Authorization")]);
+    if (requests.length === 1) throw new DOMException("private signed URL", "TimeoutError");
+    if (requests.length === 2) return new Response(null, { status: 503 });
+    return new Response(devBody);
+  });
+  assert.equal(await devChecksum(), "c".repeat(64));
+  assert.deepEqual(requests, [[devApi, "Bearer test-token"], [devWeb, null], [devApi, "Bearer test-token"]]);
+});
+
+test("dev sidecar caps anonymous attempts, even with no asset id, and redacts network details", async (t) => {
+  const requests: [string, string | null][] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    requests.push([url, new Headers(init.headers).get("Authorization")]);
+    throw new Error("private signed URL");
+  });
+  await assert.rejects(devChecksum("test-token", []), (error: Error) => {
+    assert.match(error.message, /sidecar network failure/);
+    assert.doesNotMatch(error.message, /private signed URL/);
+    return true;
+  });
+  assert.deepEqual(requests, [[devWeb, null], [devWeb, null], [devWeb, null]]);
+});
+
+test("dev sidecar never retries a permanent failure, unsafe redirect, malformed body or digest mismatch", async (t) => {
+  let requests = 0;
+  let reply: Response;
+  t.mock.method(globalThis, "fetch", async () => {
+    requests++;
+    return reply;
+  });
+  reply = new Response(null, { status: 404 });
+  await assert.rejects(devChecksum(), /sidecar HTTP 404/);
+  reply = new Response(null, { status: 302, headers: { location: "http://untrusted.example/" } });
+  await assert.rejects(devChecksum(), /unsafe sidecar redirect/);
+  reply = new Response(devBody.replace(devName, "wrong-name"));
+  await assert.rejects(devChecksum("", []), /no matching archive/);
+  reply = new Response(devBody.replaceAll("c", "b"));
+  await assert.rejects(devChecksum(), /sidecar content does not match/);
+  assert.equal(requests, 4);
 });

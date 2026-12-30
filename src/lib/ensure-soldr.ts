@@ -1303,8 +1303,71 @@ function pinnedReleaseAsset(root: string, repo: string, tag: string, target: str
   return null;
 }
 
+// The release API can redirect through a repository rename and then to a
+// signed asset URL. Never forward the token across origins or restore it
+// later in the redirect chain. Keep signed URLs out of retry diagnostics.
+async function fetchDevSidecar(url: string, token: string, signal: AbortSignal): Promise<Buffer> {
+  let current = new URL(url);
+  for (let redirects = 0; redirects <= 5; redirects++) {
+    let response: Response;
+    try {
+      response = await fetch(current.href, {
+        headers: requestHeaders(token, RELEASE_ASSET_ACCEPT), signal, redirect: "manual",
+      });
+    } catch (error) {
+      throw new TypeError(signal.aborted ? "sidecar request timed out" : "sidecar network failure", { cause: error });
+    }
+    if (response.status === 200) {
+      try {
+        return Buffer.from(await response.arrayBuffer());
+      } catch (error) {
+        throw new TypeError("sidecar response interrupted", { cause: error });
+      }
+    }
+    await response.body?.cancel().catch(() => {});
+    const location = response.headers.get("location");
+    if (![301, 302, 303, 307, 308].includes(response.status) || !location) {
+      throw httpError(`sidecar HTTP ${response.status}`, response, Date.now());
+    }
+    const next = URL.parse(location, current.href);
+    if (!next || next.username || next.password || (next.origin !== current.origin && next.protocol !== "https:")) {
+      throw new Error("unsafe sidecar redirect");
+    }
+    if (next.origin !== current.origin) token = "";
+    current = next;
+  }
+  throw new Error("too many sidecar redirects");
+}
+
+async function devReleaseChecksum(
+  repo: string, tag: string, filename: string, release: Record<string, unknown>, token: string,
+  retry: RetryOptions = {},
+): Promise<string> {
+  const name = `${filename}.sha256`;
+  const assets = release["assets"];
+  const entry = Array.isArray(assets) ? assets.find(asset => asset?.name === name) : undefined;
+  // Construct both destinations ourselves, never from payload-provided URLs.
+  const api = token.trim() ? releaseAssetApiUrl(repo, entry?.id) : undefined;
+  const browser = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`;
+  let attempt = 0;
+  const content = await retryMetadataRequest(timeoutMs => {
+    const signal = AbortSignal.timeout(timeoutMs);
+    if (api && ++attempt % 2 === 1) return fetchDevSidecar(api, token, signal);
+    return fetchDevSidecar(browser, "", signal);
+  }, { attempts: 3, delayMs: 500, attemptTimeoutMs: 15_000, totalMs: 45_000, ...retry });
+  // Verification is outside the retry boundary. A bad response must not be
+  // replaced by another source even if the alternate has a valid checksum.
+  const digest = parseAssetDigest(entry?.digest);
+  if (digest && createHash("sha256").update(content).digest("hex") !== digest) {
+    throw new Error("sidecar content does not match its published SHA-256 digest");
+  }
+  const checksum = parseSha256Sidecar(content.toString("utf8"), filename);
+  if (!checksum) throw new Error("missing or inconsistent SHA-256 sidecar (no matching archive)");
+  return checksum;
+}
+
 async function releaseChecksum(repo: string, tag: string, filename: string): Promise<string | undefined> {
-  const manifest = isDevReleaseTag(tag) ? `${filename}.sha256` : `soldr-${tag}-SHA256SUMS.txt`;
+  const manifest = `soldr-${tag}-SHA256SUMS.txt`;
   const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${manifest}`;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
@@ -1639,7 +1702,9 @@ export async function ensureSoldr(opts: {
       throw new Error(`Soldr prerelease ${tagName} does not contain soldr-${target}.tar.zst`);
     }
     if (releaseAsset && tagName && (devRelease || (preferDigest && !releaseAsset.expectedSha256))) {
-      const checksum = await releaseChecksum(repo, tagName, releaseAsset.name);
+      const checksum = devRelease
+        ? await devReleaseChecksum(repo, tagName, releaseAsset.name, release, githubToken)
+        : await releaseChecksum(repo, tagName, releaseAsset.name);
       if (devRelease && (!checksum || (releaseAsset.expectedSha256 && releaseAsset.expectedSha256 !== checksum))) {
         throw new Error(`missing or inconsistent SHA-256 sidecar for ${releaseAsset.name} in ${tagName}`);
       }
@@ -1848,6 +1913,7 @@ export async function installSoldrOverride(opts: {
 }
 
 export const _internal = {
+  devReleaseChecksum,
   detectTarget,
   fetchRelease,
   installCargoChefSupport,
