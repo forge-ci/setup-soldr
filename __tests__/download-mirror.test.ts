@@ -247,18 +247,14 @@ test("an optional mirror download receives a deadline and falls back on a stalle
   t.mock.method(globalThis, "fetch", async (url: string, options?: RequestInit) => {
     calls.push(url);
     if (!url.startsWith(MIRROR)) return new Response("public archive");
-    return {
-      ok: true,
-      body: true,
-      arrayBuffer: () => new Promise<ArrayBuffer>((_, reject) => {
-        const guard = setTimeout(() => reject(new Error("test guard reached before mirror was cancelled")), 6000);
+    return new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(Buffer.from("partial"));
         options?.signal?.addEventListener("abort", () => {
-          clearTimeout(guard);
           mirrorAborted = true;
-          reject(options.signal?.reason);
         }, { once: true });
-      }),
-    };
+      },
+    }));
   });
   const asset = {
     name: "soldr.tar.zst", url: RELEASE, archiveExt: "tar.zst" as const,
@@ -298,4 +294,47 @@ test("mirror attempts skip the backend after the shared deadline expires", async
   now = 200;
   assert.equal(await withMirror(RELEASE, env, attempt, () => {}, budget), RELEASE);
   assert.deepEqual(attempted, [true, false, false]);
+});
+
+test("a progressing release mirror download can outlast the metadata deadline", async (t) => {
+  const calls: string[] = [];
+  const payload = "archive";
+  t.mock.method(globalThis, "fetch", async (url: string, options?: RequestInit) => {
+    calls.push(url);
+    if (!url.startsWith(MIRROR)) return new Response(payload);
+    assert.equal(new Headers(options?.headers).has("Authorization"), false);
+    let offset = 0;
+    return new Response(new ReadableStream({
+      async pull(controller) {
+        await new Promise(resolve => setTimeout(resolve, 650));
+        options?.signal?.throwIfAborted();
+        controller.enqueue(Buffer.from(payload[offset++]!));
+        if (offset === payload.length) controller.close();
+      },
+    }));
+  });
+  const asset = {
+    name: "soldr.tar.zst", url: RELEASE, archiveExt: "tar.zst" as const,
+    source: "github-release" as const,
+    expectedSha256: createHash("sha256").update(payload).digest("hex"),
+  };
+  const result = await downloadReleaseAsset({
+    asset, version: "1.2.3", target: "x86_64-unknown-linux-gnu", repo: "forge-ci/soldr",
+    directory: mkTmp(), githubToken: "private", env: { SOLDR_DOWNLOAD_MIRROR: MIRROR }, log: () => {},
+  });
+  assert.equal(fs.readFileSync(result.archivePath, "utf8"), payload);
+  assert.deepEqual(calls, [mirrorUrl(RELEASE, MIRROR)]);
+});
+
+test("a progressing optional transfer still has a total deadline", async () => {
+  const budget = new OptionalAttemptBudget(500, 500);
+  const result = await budget.run(async (signal, _, progress) => {
+    assert.ok(progress);
+    progress();
+    await new Promise<void>(resolve => {
+      signal.addEventListener("abort", () => resolve(), { once: true });
+    });
+  }, undefined, 50);
+  assert.equal(result.kind, "timed-out");
+  if (result.kind === "timed-out") assert.match(result.error.message, /transfer timed out after 50ms/);
 });

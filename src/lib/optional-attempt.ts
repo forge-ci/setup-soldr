@@ -22,8 +22,9 @@ export class OptionalAttemptBudget {
    * before falling back. This keeps a timed-out writer from racing the fallback.
    */
   async run<T>(
-    operation: (signal: AbortSignal, timeoutMs: number) => Promise<T>,
+    operation: (signal: AbortSignal, timeoutMs: number, progress?: () => void) => Promise<T>,
     maxMs = this.attemptMs,
+    transferMaxMs?: number,
   ): Promise<OptionalAttemptResult<T>> {
     const now = performance.now();
     this.deadline ??= now + this.totalMs;
@@ -31,15 +32,27 @@ export class OptionalAttemptBudget {
     if (timeoutMs <= 0) {
       return { kind: "timed-out", error: new Error("optional backend time budget exhausted") };
     }
-    const signal = AbortSignal.timeout(timeoutMs);
+    // A release archive must start inside the shared metadata budget. Once
+    // bytes arrive, use an inactivity limit and a non-renewable total cap.
+    const idle = new AbortController();
+    const timer = transferMaxMs === undefined ? undefined
+      : setTimeout(() => idle.abort(), timeoutMs);
+    const signal = transferMaxMs !== undefined
+      ? AbortSignal.any([idle.signal, AbortSignal.timeout(transferMaxMs)])
+      : AbortSignal.timeout(timeoutMs);
     const timeout = (): OptionalAttemptResult<T> => ({
-      kind: "timed-out", error: new Error(`optional backend timed out after ${timeoutMs}ms`),
+      kind: "timed-out",
+      error: new Error(timer && !idle.signal.aborted
+        ? `optional transfer timed out after ${transferMaxMs}ms`
+        : `optional backend timed out after ${timeoutMs}ms`),
     });
     try {
-      const value = await operation(signal, timeoutMs);
+      const value = await operation(signal, timeoutMs, timer ? () => timer.refresh() : undefined);
       return signal.aborted ? timeout() : { kind: "completed", value };
     } catch (error) {
       return signal.aborted ? timeout() : { kind: "failed", error };
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
