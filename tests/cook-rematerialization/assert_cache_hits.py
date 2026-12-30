@@ -1,19 +1,7 @@
-"""Assert a restored closure produces compile-cache hits, never third-party misses.
+"""Verify external compiler reuse or, separately, cooked-target freshness.
 
-The sibling `assert_warm.py` restores only the registry and cooked target.
-This proof also restores the compile cache and checks its use.
-
-Two independent sources are read, because either alone can lie:
-
-* Cargo's `--message-format=json` stream says which units it considered fresh.
-  A unit Cargo never rebuilds emits no rustc invocation at all, so it can never
-  appear as a cache miss -- "no miss" from the cache log alone would be
-  satisfied by a build that did nothing.
-* soldr's own `soldr[cache] <crate> [HIT!]` / `[MISS]` lines say what happened
-  to the units that *did* invoke rustc.
-
-The contract: every third-party package is either fresh (never compiled) or a
-cache HIT. The only permitted MISS is the workspace crate under test.
+The empty-target build must show a hit for a dependency Cargo actually built.
+The --closure build must instead keep every external artifact fresh.
 """
 
 from __future__ import annotations
@@ -50,6 +38,9 @@ def package_name(package_id: str) -> str:
 def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
     messages_path, stderr_path, report_path = (Path(a) for a in sys.argv[1:4])
 
+    closure = sys.argv[4:] == ["--closure"]
+    compiled_external: set[str] = set()
+    workspace_targets: set[str] = set()
     workspace_pkgs: set[str] = set()
     external_pkgs: set[str] = set()
     external_dirty: list[str] = []
@@ -69,6 +60,11 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         name = normalize(package_name(pkg_id))
         is_workspace = pkg_id.startswith("path+")
         (workspace_pkgs if is_workspace else external_pkgs).add(name)
+        target = normalize(msg.get("target", {}).get("name", name))
+        if is_workspace:
+            workspace_targets.add(target)
+        elif msg.get("fresh") is False:
+            compiled_external.add(target)
         if not msg.get("fresh", False):
             (workspace_dirty if is_workspace else external_dirty).append(name)
 
@@ -123,9 +119,16 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         else []
     )
 
+    # Exclude ambiguous build scripts, unknown names and first-party targets.
+    external_hits = sorted(
+        (compiled_external & set(hits)) - workspace_targets - {"build_script_build"}
+    )
+    reuse = bool(summary and summary["hits"] and external_hits)
     report = {
         "schema_version": 1,
-        "cache_enabled": True,
+        "proof": "closure" if closure else "compiler",
+        "external_cache_reuse": reuse,
+        "external_cache_hits": external_hits,
         "summary": summary,
         "cache_hits": sorted(set(hits)),
         "cache_misses": sorted(set(misses)),
@@ -155,6 +158,17 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
             "no per-unit `soldr[cache]` lines in the build log; nothing to verify"
         )
 
+    if not workspace_dirty:
+        raise SystemExit("the workspace must actually compile")
+    if not closure:
+        if not reuse:
+            raise SystemExit(
+                "expected an external compiler-cache hit and positive summary"
+            )
+        return 0
+
+    if not external_pkgs:
+        raise SystemExit("no external artifacts to check for freshness")
     if external_dirty:
         raise SystemExit(
             f"third-party packages were rebuilt, not reused: {external_dirty}"
@@ -166,11 +180,6 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
             "a third-party build script recompiled with a cache MISS; the "
             f"cooked closure should have carried its executable. Owners: "
             f"{external_build_script_owners}"
-        )
-    if not workspace_dirty:
-        raise SystemExit(
-            "the workspace crate was fresh -- this build verified nothing, the "
-            "project source must actually compile"
         )
     return 0
 
