@@ -1,3 +1,4 @@
+export function readActionDefaultVersion(actionPath: string): string;
 export interface ParsedReadinessArgs {
   channel: "stable" | "dev";
   allowDev: boolean;

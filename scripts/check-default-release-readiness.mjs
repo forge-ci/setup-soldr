@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchToolchainJson } from "../src/lib/soldr-toolchain-origins.cjs";
 import { resolvePinnedSoldrRelease } from "../src/lib/pinned-soldr-release.cjs";
@@ -93,13 +94,17 @@ export function parseReadinessArgs(argv) {
   return { channel, allowDev, version, repo, actionPath };
 }
 
-function readActionDefaultVersion(actionPath) {
+export function readActionDefaultVersion(actionPath) {
   const action = readFileSync(actionPath, "utf8");
   const requestedVersion = action
     .match(/^  version:\r?\n[\s\S]*?^    default:\s*["']?([^"'\r\n]+)["']?\s*$/m)?.[1]
     ?.trim();
   if (!requestedVersion) throw new Error("could not read inputs.version default from action.yml");
-  return requestedVersion;
+  if (requestedVersion !== "default") return requestedVersion;
+  const pins = readFileSync(join(dirname(actionPath), "src/lib/default-soldr-version.ts"), "utf8");
+  const generated = pins.match(/export const DEFAULT_SOLDR_VERSION = "([^"]+)";/)?.[1];
+  if (!generated || !isDevTag(generated)) throw new Error("expected an exact generated dev pin for default");
+  return generated;
 }
 
 async function verifyDevRelease({

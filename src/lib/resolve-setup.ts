@@ -62,6 +62,7 @@ import {
 } from "./input-parsers.js";
 import {
   resolveSoldrReleaseVersion,
+  resolveDevDefault,
   type ResolveSetupDeps,
 } from "./fetch-release.js";
 import { cargoRegistryArchiveFormat, planCargoRegistryArchive } from "./cargo-registry-archive.js";
@@ -902,7 +903,10 @@ export async function resolveSetup(
       `setup-soldr: SOLDR OVERRIDE replaces version=${inputs.version.trim()} with ${soldrOverride.version}`,
     );
   }
-  const soldrVersionRequested = soldrSourcePath ? "" : soldrOverride?.version ?? inputs.version.trim();
+  let soldrVersionRequested = soldrSourcePath ? "" : soldrOverride?.version ?? inputs.version.trim();
+  if (!soldrRef && !soldrOverride && (!soldrVersionRequested || soldrVersionRequested.toLowerCase() === "default")) {
+    soldrVersionRequested = resolveDevDefault(deps, log) ?? soldrVersionRequested;
+  }
   const soldrVersionResolved = soldrSourcePath
     ? soldrSourceVersion
     : soldrOverride

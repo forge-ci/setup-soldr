@@ -142,13 +142,23 @@ export async function bumpDefaultSoldr(
     throw new Error(`refusing to move default ${current} -> ${next} (older); set ALLOW_DOWNGRADE=1`);
   }
   await assertDylintPin(next, fetchKnownTools);
-  writeFileSync(srcPath, src.replace(constRe, `export const DEFAULT_SOLDR_VERSION = "${next}";`));
+  const stableRe = /export const STABLE_SOLDR_VERSION = "([^"]+)";/;
+  const stable = src.match(stableRe)?.[1];
+  if (!stable || !SEMVER_RE.test(stable) || (!isDevTag(current) && current !== stable)) {
+    throw new Error("missing or inconsistent STABLE_SOLDR_VERSION");
+  }
+  // A literal dev tag in action.yml would make an omitted input and an
+  // explicit request indistinguishable to the action.
+  const inputDefault = isDevTag(next) ? "default" : next;
+  writeFileSync(srcPath, src
+    .replace(constRe, `export const DEFAULT_SOLDR_VERSION = "${next}";`)
+    .replace(stableRe, `export const STABLE_SOLDR_VERSION = "${isDevTag(next) ? stable : next}";`));
 
   const actionPath = join(root, "action.yml");
   const action = readFileSync(actionPath, "utf8");
   const defaultRe = /(^  version:\r?\n[\s\S]*?^    default:\s*)["']?[^"'\r\n]+["']?([ \t]*)$/m;
   if (!defaultRe.test(action)) throw new Error("inputs.version.default not found in action.yml");
-  writeFileSync(actionPath, action.replace(defaultRe, `$1"${next}"$2`));
+  writeFileSync(actionPath, action.replace(defaultRe, `$1"${inputDefault}"$2`));
   const replaceIn = (file, re, replacement) => {
     const path = join(root, file);
     const text = readFileSync(path, "utf8");
@@ -159,7 +169,7 @@ export async function bumpDefaultSoldr(
   replaceIn(
     "tests/test_action_target_cache_wiring.py",
     /EXPECTED_SOLDR_DEFAULT_VERSION = "[^"]+"/,
-    `EXPECTED_SOLDR_DEFAULT_VERSION = "${next}"`,
+    `EXPECTED_SOLDR_DEFAULT_VERSION = "${inputDefault}"`,
   );
   return `bumped ${current} -> ${next}`;
 }

@@ -7,7 +7,7 @@ import type { SystemRustupProbeDeps } from "./toolchain.js";
 import type { LoadedToolchainChannels } from "./toolchain-channels.js";
 import type { ToolchainSpec } from "./types.js";
 import type { DylintNightlyIdentity } from "./dylint-nightly.js";
-import { DEFAULT_SOLDR_VERSION } from "./default-soldr-version.js";
+import { DEFAULT_SOLDR_VERSION, STABLE_SOLDR_VERSION } from "./default-soldr-version.js";
 import { githubApiUrl } from "./github-api.js";
 import { isDevReleaseTag, normalizeDevReleaseTag } from "./release-readiness.js";
 
@@ -16,6 +16,7 @@ import { isDevReleaseTag, normalizeDevReleaseTag } from "./release-readiness.js"
  */
 export interface ResolveSetupDeps {
   defaultVersion?: string;
+  releaseHost?: () => { target: string; libc: string };
   fetchReleaseTag?: (repo: string, version: string, env: Record<string, string | undefined>) => Promise<string>;
   systemRustup?: SystemRustupProbeDeps;
   systemRustupOverride?: (
@@ -37,6 +38,19 @@ export interface ResolveSetupDeps {
   ) => Promise<DylintNightlyIdentity>;
   fetch?: typeof fetch;
   fetchToolchainChannels?: () => Promise<LoadedToolchainChannels>;
+}
+
+/** Select once before cache keys are built. Never retry failed dev verification as stable. */
+export function resolveDevDefault(deps: ResolveSetupDeps | undefined, log: (message: string) => void): string | undefined {
+  const snapshot = deps?.defaultVersion ?? DEFAULT_SOLDR_VERSION;
+  if (!isDevReleaseTag(snapshot)) return undefined;
+  if (!deps?.releaseHost) throw new Error("A development default requires the runner host target");
+  const { target, libc } = deps.releaseHost();
+  const supported = libc === "glibc" &&
+    (target === "x86_64-unknown-linux-gnu" || target === "aarch64-unknown-linux-gnu");
+  const version = supported ? snapshot : STABLE_SOLDR_VERSION;
+  log(`soldr @dev default target=${target} libc=${libc} channel=${supported ? "dev" : "stable"} version=${version}`);
+  return version;
 }
 
 /**

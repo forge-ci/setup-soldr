@@ -25,7 +25,9 @@ inputs:
       setup-soldr build is vendor-locked to (resolved with no network lookup;
       bumped on every soldr release). Pass `latest` to resolve the newest
       stable release at run time. Pass `dev-<40-hex commit>` to opt into an
-      exact development prerelease with a SHA-256 sidecar.
+      exact development prerelease with a SHA-256 sidecar. On @dev, omitted
+      or default selects the verified development commit on Linux GNU x64 and
+      arm64, and the snapshot’s stable release on other hosts.
     required: false
     default: "0.9.70"
   repo:

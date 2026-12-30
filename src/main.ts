@@ -615,7 +615,9 @@ export async function run(): Promise<void> {
     const exported = Object.entries(lean.exports).map(([k, v]) => `${k}=${v}`);
     logger.log(`ci-debuginfo: ${[...lean.notes, ...(exported.length ? [`exported ${exported.join(" ")}`] : [])].join("; ")}`);
   }
-  const result = await resolveSetup(ctx, inputs);
+  const result = await resolveSetup(ctx, inputs, {
+    releaseHost: () => ({ target: detectTarget().target, libc: detectLibc() }),
+  });
   await applyResolveResult(result);
   await finishPhase("resolve");
 

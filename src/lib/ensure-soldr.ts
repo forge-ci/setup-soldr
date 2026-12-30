@@ -1614,9 +1614,6 @@ export async function ensureSoldr(opts: {
   }
 
   log(`Resolving soldr release ${resolvedVersion || "(latest)"} from ${repo}`);
-  if (devRelease) {
-    log(`setup-soldr: dev prerelease channel active (${resolvedVersion} from ${repo}, SHA-256 sidecar verified)`);
-  }
   const treeRoot = extractCacheRoot();
   // Cache tag-to-digest pins only for exact official releases.
   const pinRoot = treeRoot && !devRelease && /^(?:forge-ci|zackees)\/soldr$/i.test(repo) ? treeRoot : undefined;
@@ -1743,6 +1740,9 @@ export async function ensureSoldr(opts: {
     target,
     asset_name: asset.name,
   });
+  if (devRelease) {
+    log(`setup-soldr: verified dev release ${tagName} from ${repo} for ${target} (SHA-256 sidecar and build commit)`);
+  }
   log(`Installed soldr ${tagName} at ${binaryPath}`);
   core.setOutput("installed_version", tagName);
 }
