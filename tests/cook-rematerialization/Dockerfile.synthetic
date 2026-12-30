@@ -27,10 +27,8 @@ RUN python3 -m venv /opt/soldr \
 # would silently re-download every crate -- an offline rematerialization proof
 # passing for the wrong reason. Toolchain binaries stay on PATH; RUSTUP_HOME
 # is untouched.
-# ZCCACHE_CACHE_DIR is pinned rather than left to soldr's default so the
-# seed archives exactly the directory the warm run restores. Deriving it
-# would be a guess, and a wrong guess archives an empty tree that still
-# passes a `test -s` check -- the CARGO_HOME defect this file already fixed.
+# Soldr transports the compiler snapshot at the cache directory level.
+# Both halves derive that directory from this fixed zccache child path.
 ENV ZCCACHE_CACHE_DIR=/root/.soldr/cache/zccache \
     CARGO_HOME=/root/.cargo \
     PATH="/opt/soldr/bin:${PATH}"

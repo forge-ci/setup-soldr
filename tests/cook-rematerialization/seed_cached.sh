@@ -40,7 +40,7 @@ soldr save --cache-dir target --workspace "$workspace" \
   --out "$artifact/cook.tar.zst" --zstd-level 1 --json | tee "$artifact/save-cook.json"
 soldr save --cache-dir "$CARGO_HOME/registry" \
   --out "$artifact/registry.tar.zst" --zstd-level 1 --json | tee "$artifact/save-registry.json"
-soldr save --cache-dir "$ZCCACHE_CACHE_DIR" \
+soldr save --cache-dir "${ZCCACHE_CACHE_DIR%/zccache}" \
   --out "$artifact/zccache.tar.zst" --zstd-level 1 --json | tee "$artifact/save-zccache.json"
 
 python3 /repo/tests/cook-rematerialization/assert_seed_cached.py "$artifact"

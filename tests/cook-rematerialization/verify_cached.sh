@@ -29,7 +29,7 @@ cd "$workspace"
 assert_caches_empty || { echo "refusing to verify against a surviving cache" >&2; exit 1; }
 
 soldr hydrate --archive "$artifact/registry.tar.zst" --cache-dir "$CARGO_HOME/registry" --json
-soldr hydrate --archive "$artifact/zccache.tar.zst" --cache-dir "$ZCCACHE_CACHE_DIR" --json
+soldr hydrate --archive "$artifact/zccache.tar.zst" --cache-dir "${ZCCACHE_CACHE_DIR%/zccache}" --json
 soldr hydrate --archive "$artifact/cook.tar.zst" --cache-dir target --workspace "$workspace" --json
 
 test -n "$(find target/release/build -type f -name 'build-script-build*' -print -quit)"
