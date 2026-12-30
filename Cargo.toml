@@ -6,10 +6,8 @@ exclude = ["scripts/bench-workloads/demo-small", "tests/fixtures/release-lane"]
 resolver = "3"
 
 [workspace.metadata.soldr.lint]
-steps = []
+steps = ["python", "shell"]
 extra = [
-  ["uvx", "ruff==0.12.12", "format", "--check", "."],
-  ["uvx", "ruff==0.12.12", "check", "."],
   [
     "uvx",
     "--with",
@@ -23,3 +21,8 @@ extra = [
     "lock",
   ],
 ]
+
+# The 0.9.70 release runs its legacy checker even when the locked Pyrighter
+# command above is configured. Use the same Pyrighter gate on both releases.
+[workspace.metadata.soldr.lint.python.basedpyright]
+mode = "off"

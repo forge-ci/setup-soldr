@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
 import yaml
+
+from ci.test_command import run_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = REPO_ROOT / ".github/workflows/cook-rematerialization.yml"
@@ -57,7 +58,7 @@ def test_cache_consumers_check_the_producer_attempt_before_checkout() -> None:
         )
 
         for producer_attempt, expected_code in (("2", 0), ("1", 1), ("", 1)):
-            result = subprocess.run(
+            result = run_fixture(
                 [bash, "-euo", "pipefail", "-c", guard["run"]],
                 env={
                     **os.environ,
@@ -65,11 +66,6 @@ def test_cache_consumers_check_the_producer_attempt_before_checkout() -> None:
                     "CACHE_GENERATION": "cook-remat-123-2",
                     "PRODUCER_ATTEMPT": producer_attempt,
                 },
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
             )
             assert result.returncode == expected_code, result.stderr
             if expected_code:

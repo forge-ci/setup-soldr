@@ -34,7 +34,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parent.parent
 TS = ROOT / "src/lib/patched-soldr.ts"
@@ -73,9 +75,15 @@ def default_base() -> str:
     return m.group(1)
 
 
+@dataclass(frozen=True, order=True)
+class ReleaseAsset:
+    name: str
+    sha256: str
+
+
 def repack(
     target: str, built: Path, base: str, version: str, commit: str, out: Path
-) -> tuple[str, str]:
+) -> ReleaseAsset:
     exe = ".exe" if "windows" in target else ""
     version_core = version.split("+", 1)[0]
     name = f"soldr-v{version_core}-patch.{commit[:12]}-{target}.tar.zst"
@@ -116,15 +124,15 @@ def repack(
         archive = out / name
         members = sorted(p.name for p in tree.iterdir())
         run("tar", "--zstd", "-cf", str(archive), "-C", str(tree), *members)
-    return name, sha256(archive)
+    return ReleaseAsset(name, sha256(archive))
 
 
 def render_ts(
-    base: str, version: str, tag: str, assets: dict[str, tuple[str, str]]
+    base: str, version: str, tag: str, assets: dict[str, ReleaseAsset]
 ) -> str:
     rows = "".join(
-        f'    "{t}": {{ name: "{n}", sha256: "{s}" }},\n'
-        for t, (n, s) in sorted(assets.items())
+        f'    "{t}": {{ name: "{asset.name}", sha256: "{asset.sha256}" }},\n'
+        for t, asset in sorted(assets.items())
     )
     return (
         "export const PATCHED_SOLDR: PatchedSoldr | null = {\n"
@@ -134,6 +142,12 @@ def render_ts(
         f'  tag: "{tag}",\n'
         "  assets: {\n" + rows + "  },\n};\n"
     )
+
+
+class PatchSummary(TypedDict):
+    version: str
+    tag: str
+    assets: dict[str, list[str]]
 
 
 def main() -> int:
@@ -170,7 +184,7 @@ def main() -> int:
     tag = f"v{version}"
     args.out.mkdir(parents=True, exist_ok=True)
 
-    assets: dict[str, tuple[str, str]] = {}
+    assets: dict[str, ReleaseAsset] = {}
     for target in TARGETS:
         exe = ".exe" if "windows" in target else ""
         built = args.built / target / f"soldr{exe}"
@@ -179,10 +193,12 @@ def main() -> int:
     if not assets:
         raise SystemExit(f"no built soldr found under {args.built}/<target>/")
     sums = args.out / f"soldr-{tag.replace('+', '-')}-SHA256SUMS.txt"
-    sums.write_text("".join(f"{s}  {n}\n" for n, s in sorted(assets.values())))
+    sums.write_text(
+        "".join(f"{asset.sha256}  {asset.name}\n" for asset in sorted(assets.values()))
+    )
 
     if args.publish:
-        files = [str(args.out / n) for n, _ in assets.values()] + [str(sums)]
+        files = [str(args.out / asset.name) for asset in assets.values()] + [str(sums)]
         notes = args.notes or (
             f"Patched soldr main {args.commit}. Reports `{version}`; installed by "
             "setup-soldr's built-in pin (setup-soldr#773). Not a release: never latest, no PyPI or npm."
@@ -213,7 +229,9 @@ def main() -> int:
         flags=re.S,
     )
     TS.write_text(body)
-    print(json.dumps({"version": version, "tag": tag, "assets": assets}, indent=2))
+    # Preserve the existing target -> [name, digest] JSON contract.
+    wire = {target: [asset.name, asset.sha256] for target, asset in assets.items()}
+    print(json.dumps(PatchSummary(version=version, tag=tag, assets=wire), indent=2))
     return 0
 
 

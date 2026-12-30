@@ -24,7 +24,16 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Artifact:
+    package_id: str
+    name: str
+    is_workspace: bool
+    fresh: bool
 
 
 def package_name(package_id: str) -> str:
@@ -62,7 +71,7 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
     min_external = int(sys.argv[3]) if len(sys.argv) > 3 else 50
     metadata_path = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 
-    artifacts: list[tuple[str, str, bool, bool]] = []
+    artifacts: list[Artifact] = []
     for raw in messages_path.read_text(encoding="utf-8", errors="replace").splitlines():
         raw = raw.strip()
         if not raw.startswith("{"):
@@ -75,7 +84,7 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
             continue
         pkg_id = msg.get("package_id", "")
         artifacts.append(
-            (
+            Artifact(
                 pkg_id,
                 package_name(pkg_id),
                 pkg_id.startswith("path+"),
@@ -84,9 +93,7 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
         )
 
     dirty_path_ids = {
-        pkg_id
-        for pkg_id, _, is_workspace, fresh in artifacts
-        if is_workspace and not fresh
+        item.package_id for item in artifacts if item.is_workspace and not item.fresh
     }
     path_dependent_ids = path_dependent_external_ids(metadata_path, dirty_path_ids)
 
@@ -96,13 +103,13 @@ def main() -> int:  # noqa: C901 - measured baseline, zackees/ci.yml#229
     workspace_dirty: set[str] = set()
     workspace_fresh: set[str] = set()
 
-    for pkg_id, name, is_workspace, fresh in artifacts:
-        if is_workspace:
-            (workspace_fresh if fresh else workspace_dirty).add(name)
-        elif not fresh and pkg_id in path_dependent_ids:
-            path_dependent_dirty.add(name)
+    for item in artifacts:
+        if item.is_workspace:
+            (workspace_fresh if item.fresh else workspace_dirty).add(item.name)
+        elif not item.fresh and item.package_id in path_dependent_ids:
+            path_dependent_dirty.add(item.name)
         else:
-            (external_fresh if fresh else external_dirty).add(name)
+            (external_fresh if item.fresh else external_dirty).add(item.name)
 
     report = {
         "schema_version": 2,

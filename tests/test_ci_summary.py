@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+from ci.test_command import run_fixture
+
 spec = importlib.util.spec_from_file_location(
     "ci_summary", Path(__file__).parents[1] / "ci" / "ci_summary.py"
 )
@@ -121,7 +123,6 @@ def test_workflow_triggers_are_unfiltered():
 def test_sparse_checkout_scripts_run_in_isolation(tmp_path: Path) -> None:
     """Sparse-checkout jobs must check out all local modules their scripts import."""
     import shutil
-    import subprocess
     import sys
 
     import yaml
@@ -152,14 +153,9 @@ def test_sparse_checkout_scripts_run_in_isolation(tmp_path: Path) -> None:
             "m = importlib.util.module_from_spec(s); "
             "s.loader.exec_module(m)"
         )
-        res = subprocess.run(
+        res = run_fixture(
             [sys.executable, "-c", probe],
             cwd=sandbox,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
         )
         assert res.returncode == 0, (
             f"{job_id} sparse-checkout {paths!r} cannot import {script_rel}: "

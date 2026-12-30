@@ -55,10 +55,12 @@ import json
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 
 def log(msg: str) -> None:
@@ -76,16 +78,32 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     """Run a command. Always uses text mode + explicit timeout."""
     log(f"$ {shlex.join(cmd)}  (cwd={cwd})")
-    result = subprocess.run(
-        cmd,
-        cwd=str(cwd),
-        check=False,
-        capture_output=capture,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-    )
+    # Files cannot block the parent waiting for an inherited pipe to close.
+    with ExitStack() as stack:
+        stdout = stderr = None
+        if capture:
+            stdout = stack.enter_context(
+                tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+            )
+            stderr = stack.enter_context(
+                tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+            )
+        result = subprocess.run(
+            cmd,
+            cwd=str(cwd),
+            check=False,
+            stdout=stdout,
+            stderr=stderr,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+        if stdout is not None and stderr is not None:
+            stdout.seek(0)
+            stderr.seek(0)
+            result.stdout = stdout.read()
+            result.stderr = stderr.read()
     if check and result.returncode != 0:
         sys.stderr.write(result.stdout or "")
         sys.stderr.write(result.stderr or "")
@@ -314,11 +332,16 @@ def create_pr(args: CascadeArgs) -> int:
     return pr_num
 
 
+class MergeResult(NamedTuple):
+    merged: bool
+    detail: str
+
+
 def enable_auto_merge_and_poll(
     args: CascadeArgs,
     pr_number: int,
     max_wait_s: float = 300.0,
-) -> tuple[bool, str]:
+) -> MergeResult:
     """Enable auto-merge, poll until merged or timeout. Returns (merged, state)."""
     cwd = args.local_checkout
     # Try to enable auto-merge first. May fail if disabled on repo.
@@ -363,16 +386,16 @@ def enable_auto_merge_and_poll(
         )
         if view.returncode != 0:
             log(f"pr view failed: {view.stderr.strip()}")
-            return False, "view-failed"
+            return MergeResult(False, "view-failed")
         data = json.loads(view.stdout)
         state = data.get("state")
         merged_at = data.get("mergedAt")
         if state == "MERGED" or merged_at:
             log(f"PR #{pr_number} MERGED at {merged_at}")
-            return True, "merged"
+            return MergeResult(True, "merged")
         if state == "CLOSED":
             log(f"PR #{pr_number} CLOSED without merge")
-            return False, "closed"
+            return MergeResult(False, "closed")
         log(
             f"PR #{pr_number} state={state} mergeStateStatus={data.get('mergeStateStatus')} "
             f"-- sleeping {wait:.0f}s (elapsed {elapsed:.0f}s/{deadline:.0f}s)"
@@ -382,7 +405,7 @@ def enable_auto_merge_and_poll(
         wait = min(wait * 2, 60.0)
 
     log(f"PR #{pr_number} not merged within {deadline}s -- exiting with status 1")
-    return False, "timeout"
+    return MergeResult(False, "timeout")
 
 
 def main(argv: list[str]) -> int:

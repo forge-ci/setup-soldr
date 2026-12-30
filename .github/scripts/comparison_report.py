@@ -8,14 +8,15 @@ import json
 import math
 import sys
 import tomllib
-from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from html import escape
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
+
+import comparison_wire as wire
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -31,6 +32,22 @@ from ci._env import (
 
 DEFAULT_CONFIG_PATH = REPO_ROOT / "benchmark.toml"
 DEFAULT_TARGET = "x86_64-unknown-linux-gnu"
+
+
+class NativeSqliteInput(TypedDict, total=False):
+    target: str
+    runner: str
+    os: str
+    arch: str
+    policy: str
+    command: str
+    result: str
+    cold_seconds: float
+    seed_seconds: float
+    warm_seconds: float
+    speedup_ratio: float
+    cache_hit_detail: str
+    zccache_stats: wire.CacheStats
 
 
 class ReportMode(Enum):
@@ -77,9 +94,9 @@ class CompetitorSpec:
     label: str
     backend: str
     show: bool
-    raw: dict[str, Any]
+    raw: wire.CompetitorFields
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> wire.Competitor:
         return {"id": self.id, **self.raw}
 
 
@@ -95,10 +112,10 @@ class MutationSpec:
     id: str
     label: str
     path: str
-    raw: dict[str, Any]
+    raw: wire.Mutation
 
-    def to_dict(self) -> dict[str, Any]:
-        return dict(self.raw)
+    def to_dict(self) -> wire.Mutation:
+        return self.raw.copy()
 
 
 @dataclass(frozen=True)
@@ -116,8 +133,8 @@ class NativeSqliteConfig:
     mode: str = "report-only"
     fixture_manifest: str | None = None
     command: str | None = None
-    policies: dict[str, Any] = field(default_factory=dict)
-    targets: list[Any] = field(default_factory=list)
+    policies: wire.Policies = field(default_factory=wire.Policies)
+    targets: list[wire.Target] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -168,7 +185,7 @@ class BenchmarkResult:
     cross_pr_build_seconds: float | None
     threshold_failed: bool
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> wire.Measurement:
         return {
             "competitor": self.competitor,
             "competitor_label": self.competitor_label,
@@ -211,9 +228,9 @@ class NativeSqliteResult:
     warm_seconds: float | None
     speedup_ratio: float | None
     cache_hit_detail: str | None
-    zccache_stats: dict[str, Any]
+    zccache_stats: wire.CacheStats
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> wire.NativeMeasurement:
         return {
             "target": self.target,
             "runner": self.runner,
@@ -227,7 +244,7 @@ class NativeSqliteResult:
             "warm_seconds": self.warm_seconds,
             "speedup_ratio": self.speedup_ratio,
             "cache_hit_detail": self.cache_hit_detail,
-            "zccache_stats": dict(self.zccache_stats),
+            "zccache_stats": self.zccache_stats.copy(),
         }
 
 
@@ -240,26 +257,32 @@ class CrossPrSpeedup:
 
 
 @dataclass(frozen=True)
+class CompetitorMeasurement:
+    result: BenchmarkResult | None
+
+
+@dataclass(frozen=True)
 class ComparisonRow:
     profile: str
     profile_label: str
     mutation: str
     mutation_label: str
-    competitors: dict[str, BenchmarkResult | None]
+    competitors: dict[str, CompetitorMeasurement]
     soldr_vs_base_warm_percent: float | None
 
     def competitor(self, competitor_id: str) -> BenchmarkResult | None:
-        return self.competitors.get(competitor_id)
+        measurement = self.competitors.get(competitor_id)
+        return measurement.result if measurement else None
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> wire.Comparison:
         return {
             "profile": self.profile,
             "profile_label": self.profile_label,
             "mutation": self.mutation,
             "mutation_label": self.mutation_label,
             "competitors": {
-                comp_id: (res.to_dict() if res is not None else None)
-                for comp_id, res in self.competitors.items()
+                comp_id: (item.result.to_dict() if item.result else None)
+                for comp_id, item in self.competitors.items()
             },
             "soldr_vs_base_warm_percent": self.soldr_vs_base_warm_percent,
         }
@@ -271,7 +294,7 @@ class ProfileCommand:
     label: str
     command: str
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> wire.Profile:
         return {"id": self.id, "label": self.label, "command": self.command}
 
 
@@ -285,7 +308,7 @@ class ReportMetadata:
     runner_arch: str
     target: str
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> wire.Metadata:
         return {
             "generated_at_utc": self.generated_at_utc,
             "last_executed_at_human": self.last_executed_at_human,
@@ -303,7 +326,7 @@ class ReportSiteSummary:
     soldr_note: str | None
     base_competitor: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> wire.Site:
         return {
             "title": self.title,
             "soldr_note": self.soldr_note,
@@ -318,18 +341,18 @@ class NativeSqliteReportSection:
     mode: str
     fixture_manifest: str | None
     command: str | None
-    policies: dict[str, Any]
-    targets: list[Any]
+    policies: wire.Policies
+    targets: list[wire.Target]
     results: tuple[NativeSqliteResult, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> wire.NativeSection:
         return {
             "issue": self.issue,
             "label": self.label,
             "mode": self.mode,
             "fixture_manifest": self.fixture_manifest,
             "command": self.command,
-            "policies": dict(self.policies),
+            "policies": self.policies.copy(),
             "targets": list(self.targets),
             "results": [item.to_dict() for item in self.results],
         }
@@ -351,8 +374,8 @@ class BenchmarkReport:
     results: tuple[BenchmarkResult, ...]
     native_sqlite: NativeSqliteReportSection | None = None
 
-    def to_dict(self) -> dict[str, Any]:
-        payload: dict[str, Any] = {
+    def to_dict(self) -> wire.Report:
+        payload: wire.Report = {
             "workflow": self.workflow,
             "config_path": self.config_path,
             "requested_scenario": self.requested_scenario,
@@ -544,7 +567,9 @@ def _human_datetime_utc(value: str) -> str:
     return f"{parsed.strftime('%B')} {parsed.day}, {parsed.year} at {hour}:{parsed:%M} {parsed:%p} UTC"
 
 
-def _parse_config(raw: Mapping[str, Any], config_path: Path) -> BenchmarkConfig:
+def _parse_config(raw: object, config_path: Path) -> BenchmarkConfig:
+    if not isinstance(raw, Mapping):
+        raise ValueError("benchmark configuration must be a table")
     raw_site = raw["site"]
     site = SiteConfig(
         title=str(raw_site["title"]),
@@ -558,7 +583,7 @@ def _parse_config(raw: Mapping[str, Any], config_path: Path) -> BenchmarkConfig:
             label=str(comp["label"]),
             backend=str(comp["backend"]),
             show=bool(comp.get("show", True)),
-            raw=dict(comp),
+            raw=wire.CompetitorFields(**comp),
         )
         for comp_id, comp in raw["competitors"].items()
         if comp.get("show", True)
@@ -576,7 +601,7 @@ def _parse_config(raw: Mapping[str, Any], config_path: Path) -> BenchmarkConfig:
             id=str(mutation["id"]),
             label=str(mutation["label"]),
             path=str(mutation["path"]),
-            raw=dict(mutation),
+            raw=wire.Mutation(**mutation),
         )
         for mutation in raw.get("mutations", [])
     )
@@ -587,7 +612,7 @@ def _parse_config(raw: Mapping[str, Any], config_path: Path) -> BenchmarkConfig:
         mode=str(raw_native.get("mode", "report-only")),
         fixture_manifest=raw_native.get("fixture_manifest"),
         command=raw_native.get("command"),
-        policies=dict(raw_native.get("policies", {})),
+        policies=wire.Policies(**raw_native.get("policies", {})),
         targets=list(raw_native.get("targets", [])),
     )
     raw_phase1 = raw.get("phase1")
@@ -636,8 +661,7 @@ def _resolve_target(config: BenchmarkConfig) -> str:
     )
 
 
-def _raw_native_sqlite_rows(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
-    rows = payload.get("native_sqlite", [])
+def _raw_native_sqlite_rows(rows: object) -> list[NativeSqliteInput]:
     if isinstance(rows, dict):
         rows = rows.get("results", [rows])
     if not isinstance(rows, list):
@@ -648,11 +672,11 @@ def _raw_native_sqlite_rows(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def _load_native_sqlite_results(
-    config: BenchmarkConfig, payload: Mapping[str, Any]
+    config: BenchmarkConfig, rows: object
 ) -> tuple[NativeSqliteResult, ...]:
     command_template = config.native_sqlite.command
     results: list[NativeSqliteResult] = []
-    for raw_result in _raw_native_sqlite_rows(payload):
+    for raw_result in _raw_native_sqlite_rows(rows):
         target = str(raw_result.get("target") or "unknown")
         command = raw_result.get("command")
         if not command and command_template:
@@ -673,20 +697,24 @@ def _load_native_sqlite_results(
                     _read_float(raw_result.get("speedup_ratio"))
                 ),
                 cache_hit_detail=raw_result.get("cache_hit_detail") or None,
-                zccache_stats=dict(raw_result.get("zccache_stats") or {}),
+                zccache_stats=raw_result.get("zccache_stats") or wire.CacheStats(),
             )
         )
     return tuple(results)
 
 
-def _load_results(
-    config: BenchmarkConfig,
-) -> tuple[tuple[BenchmarkResult, ...], tuple[NativeSqliteResult, ...]]:
+@dataclass(frozen=True)
+class BenchmarkResults:
+    measurements: tuple[BenchmarkResult, ...]
+    native_sqlite: tuple[NativeSqliteResult, ...]
+
+
+def _parse_results(config: BenchmarkConfig) -> BenchmarkResults:
     input_path = require_env_path(EnvKey.BENCHMARK_INPUT_JSON)
     payload = json.loads(input_path.read_text(encoding="utf-8"))
     raw_results = payload["results"] if isinstance(payload, dict) else payload
     native_sqlite_results = (
-        _load_native_sqlite_results(config, payload)
+        _load_native_sqlite_results(config, payload.get("native_sqlite", []))
         if isinstance(payload, dict)
         else ()
     )
@@ -742,7 +770,7 @@ def _load_results(
             )
         )
 
-    return tuple(results), native_sqlite_results
+    return BenchmarkResults(tuple(results), native_sqlite_results)
 
 
 def _build_comparison_rows(
@@ -751,22 +779,23 @@ def _build_comparison_rows(
     visible_mutations: tuple[MutationSpec, ...],
 ) -> tuple[ComparisonRow, ...]:
     base_competitor_id = config.site.base_competitor
-    results_by_key: dict[tuple[str, str], dict[str, BenchmarkResult]] = defaultdict(
-        dict
-    )
-    for result in results:
-        results_by_key[(result.profile, result.mutation)][result.competitor] = result
-
+    results_by_key = {
+        (result.profile, result.mutation, result.competitor): result
+        for result in results
+    }
     rows: list[ComparisonRow] = []
     for profile in config.profiles:
         for mutation in visible_mutations:
-            competitor_results = results_by_key.get((profile.id, mutation.id), {})
-            visible_results: dict[str, BenchmarkResult | None] = {
-                competitor.id: competitor_results.get(competitor.id)
+            visible_results = {
+                competitor.id: CompetitorMeasurement(
+                    results_by_key.get((profile.id, mutation.id, competitor.id))
+                )
                 for competitor in config.competitors
             }
-            soldr_result = visible_results.get("soldr")
-            base_result = visible_results.get(base_competitor_id)
+            soldr_result = results_by_key.get((profile.id, mutation.id, "soldr"))
+            base_result = results_by_key.get(
+                (profile.id, mutation.id, base_competitor_id)
+            )
             soldr_vs_base: float | None = None
             if (
                 soldr_result is not None
@@ -971,17 +1000,24 @@ def _has_restore_metrics(result: BenchmarkResult | None) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class MetricComparison:
+    row: ComparisonRow
+    soldr: BenchmarkResult | None
+    base: BenchmarkResult | None
+
+
 def _restore_phase_rows(
     report: BenchmarkReport,
-) -> list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]]:
+) -> list[MetricComparison]:
     """Yield (row, soldr_result, baseline_result) when restore-phase data exists (Issue #639)."""
     base_competitor_id = report.site.base_competitor
-    out: list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]] = []
+    out: list[MetricComparison] = []
     for row in report.comparisons:
         soldr = row.competitor("soldr")
         base = row.competitor(base_competitor_id)
         if _has_restore_metrics(soldr) or _has_restore_metrics(base):
-            out.append((row, soldr, base))
+            out.append(MetricComparison(row, soldr, base))
     return out
 
 
@@ -990,7 +1026,8 @@ def _build_restore_phase_section(report: BenchmarkReport) -> str:
     if not rows_with_data:
         return ""
     table_rows: list[str] = []
-    for row, soldr, base in rows_with_data:
+    for pair in rows_with_data:
+        row, soldr, base = pair.row, pair.soldr, pair.base
         table_rows.append(
             "<tr>"
             f"<td>{escape(row.profile_label)}</td>"
@@ -1052,15 +1089,15 @@ def _has_cross_pr_metrics(result: BenchmarkResult | None) -> bool:
 
 def _cross_pr_rows(
     report: BenchmarkReport,
-) -> list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]]:
+) -> list[MetricComparison]:
     """Yield (row, soldr_result, baseline_result) when cross-PR data exists (Issue #650)."""
     base_competitor_id = report.site.base_competitor
-    out: list[tuple[ComparisonRow, BenchmarkResult | None, BenchmarkResult | None]] = []
+    out: list[MetricComparison] = []
     for row in report.comparisons:
         soldr = row.competitor("soldr")
         base = row.competitor(base_competitor_id)
         if _has_cross_pr_metrics(soldr) or _has_cross_pr_metrics(base):
-            out.append((row, soldr, base))
+            out.append(MetricComparison(row, soldr, base))
     return out
 
 
@@ -1069,7 +1106,8 @@ def _build_cross_pr_section(report: BenchmarkReport) -> str:
     if not rows:
         return ""
     table_rows: list[str] = []
-    for row, soldr, base in rows:
+    for pair in rows:
+        row, soldr, base = pair.row, pair.soldr, pair.base
         s_seed = soldr.cross_pr_seed_seconds if soldr else None
         s_build = soldr.cross_pr_build_seconds if soldr else None
         b_seed = base.cross_pr_seed_seconds if base else None
@@ -1629,9 +1667,9 @@ def _phase1_issue_target(phase1: Phase1Config) -> str:
     )
 
 
-def _parse_phase1_payload(
-    phase1: Phase1Config, raw: Mapping[str, Any]
-) -> Phase1Payload:
+def _parse_phase1_payload(phase1: Phase1Config, raw: object) -> Phase1Payload:
+    if not isinstance(raw, Mapping):
+        raise ValueError("phase 1 input must be a JSON object")
     rows: list[Phase1ResultRow] = []
     for item in raw["results"]:
         status_text = str(item.get("result", JobResultStatus.SUCCESS.value))
@@ -1800,8 +1838,8 @@ def main() -> None:
     if mode is ReportMode.PHASE1_SUMMARY:
         _append_phase1_step_summary(config)
         return
-    results, native_sqlite_results = _load_results(config)
-    report = _build_report(config, results, native_sqlite_results)
+    results = _parse_results(config)
+    report = _build_report(config, results.measurements, results.native_sqlite)
     _write_json_report(report)
     _write_www_bundle(report)
     _append_step_summary(report)

@@ -18,7 +18,9 @@ from __future__ import annotations
 import json
 import sys
 import time
+from http.client import HTTPResponse
 from pathlib import Path
+from typing import NamedTuple, NotRequired, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -36,7 +38,30 @@ BLOCKING = frozenset(
 ATTEMPTS = 6
 
 
-def get(url: str) -> tuple[dict, str]:
+class Job(TypedDict):
+    name: str
+    conclusion: NotRequired[str | None]
+    status: NotRequired[str]
+
+
+class JobPage(NamedTuple):
+    jobs: list[Job]
+    link: str
+
+
+class Blocker(NamedTuple):
+    name: str
+    reason: str
+
+
+def parse_jobs_response(response: HTTPResponse) -> JobPage:
+    data = json.load(response)
+    if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
+        raise ValueError("invalid job list response")
+    return JobPage(data["jobs"], response.headers.get("Link", ""))
+
+
+def get(url: str) -> JobPage:
     """GET with retries on rate limits, 5xx and network errors."""
     request = Request(
         url,
@@ -49,7 +74,7 @@ def get(url: str) -> tuple[dict, str]:
     for attempt in range(1, ATTEMPTS + 1):
         try:
             with urlopen(request, timeout=30) as response:
-                return json.load(response), response.headers.get("Link", "")
+                return parse_jobs_response(response)
         except HTTPError as error:
             if (
                 error.code not in (403, 429) and error.code < 500
@@ -76,7 +101,7 @@ def next_link(link: str) -> str | None:
     return None
 
 
-def jobs() -> list[dict]:
+def jobs() -> list[Job]:
     repo = require_env(EnvKey.GITHUB_REPOSITORY)
     run_id = require_env(EnvKey.GITHUB_RUN_ID)
     attempt = get_env_nonempty(EnvKey.GITHUB_RUN_ATTEMPT, "1")
@@ -84,15 +109,15 @@ def jobs() -> list[dict]:
         f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
         f"/attempts/{attempt}/jobs?per_page=100"
     )
-    found: list[dict] = []
+    found: list[Job] = []
     while url:
-        page, link = get(url)
-        found.extend(page["jobs"])
-        url = next_link(link)
+        page = get(url)
+        found.extend(page.jobs)
+        url = next_link(page.link)
     return found
 
 
-def blockers(job_list: list[dict]) -> list[tuple[str, str]]:
+def blockers(job_list: list[Job]) -> list[Blocker]:
     """(name, reason) for every non-exempt job that blocks the gate."""
     blocked = []
     for job in job_list:
@@ -100,10 +125,10 @@ def blockers(job_list: list[dict]) -> list[tuple[str, str]]:
         if name in EXEMPT:
             continue
         conclusion = job.get("conclusion")
-        if conclusion in BLOCKING:
-            blocked.append((name, conclusion))
+        if conclusion is not None and conclusion in BLOCKING:
+            blocked.append(Blocker(name, conclusion))
         elif conclusion is None:
-            blocked.append((name, f"not finished ({job.get('status')})"))
+            blocked.append(Blocker(name, f"not finished ({job.get('status')})"))
     return blocked
 
 

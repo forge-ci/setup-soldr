@@ -117,7 +117,7 @@ def test_bad_evidence_fails_closed(api, error):
     with tempfile.TemporaryDirectory() as runner_temp:
         with (
             patch.object(promotion, "api", api),
-            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.object(promotion, "checked_out_sha", return_value=SHA),
             patch.dict(
                 promotion.os.environ,
                 {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
@@ -131,7 +131,7 @@ def test_bad_evidence_fails_closed(api, error):
 def test_invalid_workflow_repository_identity_fails_closed(repository_id):
     with (
         patch.object(promotion, "api", evidence()),
-        patch.object(promotion.subprocess, "check_output", return_value=SHA),
+        patch.object(promotion, "checked_out_sha", return_value=SHA),
         patch.dict(promotion.os.environ, {"GITHUB_REPOSITORY_ID": repository_id}),
     ):
         with pytest.raises(ValueError, match="repository"):
@@ -142,7 +142,7 @@ def test_exact_sha_success_returns_contract_run():
     with tempfile.TemporaryDirectory() as runner_temp:
         with (
             patch.object(promotion, "api", evidence()),
-            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.object(promotion, "checked_out_sha", return_value=SHA),
             patch.dict(
                 promotion.os.environ,
                 {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
@@ -175,7 +175,7 @@ def test_rerun_canary_reads_every_attempts_logs():
     with tempfile.TemporaryDirectory() as runner_temp:
         with (
             patch.object(promotion, "api", fake_api),
-            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.object(promotion, "checked_out_sha", return_value=SHA),
             patch.dict(
                 promotion.os.environ,
                 {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},
@@ -391,7 +391,7 @@ def test_resolved_canary_jobs_and_logs_use_successful_replacement():
     with tempfile.TemporaryDirectory() as runner_temp:
         with (
             patch.object(promotion, "api", fake_api),
-            patch.object(promotion.subprocess, "check_output", return_value=SHA),
+            patch.object(promotion, "checked_out_sha", return_value=SHA),
             patch.dict(
                 promotion.os.environ,
                 {"RUNNER_TEMP": runner_temp, "GITHUB_REPOSITORY_ID": "101"},

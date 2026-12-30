@@ -9,6 +9,8 @@ from pathlib import Path
 
 import yaml
 
+from ci.test_command import run_fixture
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release-lane.yml"
 SMOKE_PATH = REPO_ROOT / ".github" / "workflows" / "release-lane-smoke.yml"
@@ -329,14 +331,9 @@ def test_artifact_resolver_uses_actual_windows_path_and_rejects_output_injection
 
     output.write_text("", encoding="utf-8")
     env["ARTIFACT_PREFIX"] = "release\ninjected=true"
-    rejected = subprocess.run(
+    rejected = run_fixture(
         ["python", str(RESOLVER_PATH)],
-        check=False,
         env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     )
     assert rejected.returncode != 0
     assert output.read_text(encoding="utf-8") == ""

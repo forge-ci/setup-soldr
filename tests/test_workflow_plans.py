@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from ci.contract_plan import (
     parse_pr_labels_json,
 )
 from ci.rust_ci_plan import RustCiPlan, compute_rust_ci_plan
+from ci.test_command import run_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -103,15 +103,10 @@ def test_contract_plan_cli_writes_github_output(tmp_path: Path) -> None:
         "CONTRACT_PR_LABELS_JSON": "null",
         "GITHUB_OUTPUT": str(out),
     }
-    res = subprocess.run(
+    res = run_fixture(
         [sys.executable, "-m", "ci.contract_plan"],
         cwd=REPO_ROOT,
         env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
     )
     assert res.returncode == 0, res.stderr
     lines = out.read_text(encoding="utf-8").splitlines()
@@ -178,14 +173,9 @@ def test_rust_ci_plan_matches_workflow_inline_step(
         "PILOT_MODE": pilot,
         "GITHUB_OUTPUT": str(out),
     }
-    res = subprocess.run(
+    res = run_fixture(
         ["bash", "-euo", "pipefail", "-c", step["run"]],
         env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
     )
     assert res.returncode == 0, res.stderr
     written = out.read_text(encoding="utf-8").strip()
@@ -216,15 +206,10 @@ def test_comparison_deploy_plan(
         "DEFAULT_BRANCH": default_branch,
         "GITHUB_OUTPUT": str(out),
     }
-    res = subprocess.run(
+    res = run_fixture(
         [sys.executable, "-m", "ci.comparison_cluster_plan"],
         cwd=REPO_ROOT,
         env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
     )
     assert res.returncode == 0, res.stderr
     assert out.read_text(encoding="utf-8").strip() == f"plan={plan.to_json()}"

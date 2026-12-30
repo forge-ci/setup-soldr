@@ -9,6 +9,13 @@ const run = (command, args, cwd = root) => {
   execFileSync(command, args, { cwd, stdio: "inherit" });
 };
 
+// Match the hosted Python job. This lane does not invoke the local gate
+// again and covers shell scripts and CI policy changes as well as Python.
+if (process.argv[2] === "--python") {
+  run("soldr", ["lint", "--check"]);
+  process.exit(0);
+}
+
 if (process.argv[2] === "--release-readiness") {
   run("node", ["scripts/check-default-release-readiness.mjs"]);
   process.exit(0);

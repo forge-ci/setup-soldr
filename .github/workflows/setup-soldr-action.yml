@@ -180,10 +180,10 @@ jobs:
           case "$RUSTUP_HOME" in
             "$HOME/.rustup") echo "::error::expected the macOS managed RUSTUP_HOME (#105)"; exit 1 ;;
           esac
-          rustup which cargo-clippy
-          rustup which rustfmt
+          soldr rustup which cargo-clippy
+          soldr rustup which rustfmt
           # Every component rustup registered must have its files on disk.
-          sysroot="$(dirname "$(dirname "$(rustup which rustc)")")"
+          sysroot="$(dirname "$(dirname "$(soldr rustup which rustc)")")"
           while read -r component; do
             manifest="$sysroot/lib/rustlib/manifest-$component"
             test -f "$manifest" || { echo "::error::$component registered without $manifest"; exit 1; }

@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yaml
 
+from ci.test_command import run_fixture
+
 WORKFLOW = (
     Path(__file__).resolve().parents[1] / ".github/workflows/ingest-soldr-release.yml"
 )
@@ -30,13 +32,9 @@ def _script() -> str:
 
 
 def _git(cwd: Path, *args: str) -> str:
-    return subprocess.run(
+    return run_fixture(
         ["git", "-C", str(cwd), *args],
         check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     ).stdout.strip()
 
 
@@ -108,14 +106,10 @@ class Repo:
         }
         # A developer's BASH_ENV can put another `gh` ahead of the stub.
         env.pop("BASH_ENV", None)
-        return subprocess.run(
+        return run_fixture(
             ["bash", "-c", _script()],
             cwd=self.work,
             env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
         )
 
     def gh_calls(self) -> list[str]:

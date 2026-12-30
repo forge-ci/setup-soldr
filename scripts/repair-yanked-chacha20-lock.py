@@ -5,9 +5,17 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
-REPAIRS: tuple[tuple[str, str, str], ...] = (
-    (
+
+class Repair(NamedTuple):
+    error_prefix: str
+    old: str
+    new: str
+
+
+REPAIRS: tuple[Repair, ...] = (
+    Repair(
         "expected at most one chacha20 0.10.1 or 0.10.2 lock entry",
         '''name = "chacha20"
 version = "0.10.1"
@@ -18,7 +26,7 @@ version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"''',
     ),
-    (
+    Repair(
         "expected at most one pin-project-lite 0.2.17 or 0.2.19 lock entry",
         '''name = "pin-project-lite"
 version = "0.2.17"
@@ -29,7 +37,7 @@ version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"''',
     ),
-    (
+    Repair(
         "expected at most one serde 1.0.229 or 1.0.230 lock entry",
         '''name = "serde"
 version = "1.0.229"
@@ -40,7 +48,7 @@ version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"''',
     ),
-    (
+    Repair(
         "expected at most one serde_core 1.0.229 or 1.0.230 lock entry",
         '''name = "serde_core"
 version = "1.0.229"
@@ -51,7 +59,7 @@ version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"''',
     ),
-    (
+    Repair(
         "expected at most one serde_derive 1.0.229 or 1.0.230 lock entry",
         '''name = "serde_derive"
 version = "1.0.229"
