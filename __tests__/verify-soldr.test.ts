@@ -122,7 +122,7 @@ esac
   const previous = process.env.SETUP_SOLDR_TEST_LOG;
   process.env.SETUP_SOLDR_TEST_LOG = log;
   try {
-    const result = await verifySoldr({ soldrPath: fake, buildCacheMode: "", requireRustPlan: false });
+    const result = await verifySoldr({ soldrPath: fake, buildCacheMode: "", requireRustPlan: false, minimumVersion: "0.8.43" });
     assert.equal(result.soldrVersion, "0.9.41");
     assert.equal(result.buildCommit, "abcdef0123456789abcdef0123456789abcdef01");
     assert.deepEqual(fs.readFileSync(log, "utf8").trim().split(/\r?\n/), ["cargo --version", "rustc --version"]);
@@ -135,10 +135,20 @@ esac
         process.env[key] = file;
       }
       const lazy = await finishLazySetup({
-        result: { soldrPath: fake, shimsEnabled: false, buildCache: { mode: "thin" } } as ResolveResult,
+        result: {
+          soldrPath: fake, shimsEnabled: false, buildCache: { mode: "thin" },
+          soldrVersionResolved: `dev-${result.buildCommit}`,
+          blessedPrepareCache: { target: "aarch64-unknown-linux-gnu" },
+        } as ResolveResult,
         logger: { log: () => {} },
       });
       assert.deepEqual(lazy, result);
+      for (const version of ["0.8.42", "1.2", "dev-" + result.buildCommit]) {
+        fs.writeFileSync(fake, script.replace("0.9.41", version));
+        await assert.rejects(verifySoldr({
+          soldrPath: fake, buildCacheMode: "", requireRustPlan: false, minimumVersion: "0.8.43",
+        }), /cross-targets requires soldr 0.8.43/);
+      }
     } finally {
       for (const key of ["GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_ENV", "SOLDR_BINARY"]) {
         if (saved[key] === undefined) delete process.env[key];

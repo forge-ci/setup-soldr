@@ -183,7 +183,7 @@ import {
 } from "./lib/snapshot-remote.js";
 import { diagnoseShimBypass } from "./lib/shim-bypass-check.js";
 import {
-  assertMinimumSoldrVersion,
+  MIN_CROSS_SOLDR_VERSION,
   decideBlessedPrepareCacheUse,
   executeBlessedPrepare,
   prepareTargetsFor,
@@ -2289,7 +2289,7 @@ export async function run(): Promise<void> {
       soldrPath: result.soldrPath,
       buildCacheMode: result.buildCache.mode,
       requireRustPlan: result.targetCache.enabled,
-      minimumVersion: result.blessedPrepareCache.target ? "0.8.43" : undefined,
+      minimumVersion: result.blessedPrepareCache.target ? MIN_CROSS_SOLDR_VERSION : undefined,
     });
     core.setOutput("soldr-version", verify.soldrVersion);
     core.setOutput("soldr_version", verify.soldrVersion);
@@ -2453,8 +2453,8 @@ export async function run(): Promise<void> {
   const preparePlan = result.blessedPrepareCache;
   if (preparePlan.target) {
     if (!result.enabled) throw new Error("cross-targets requires enable: true");
-    const installedVersion = result.soldrVersionResolved || result.soldrVersionRequested;
-    assertMinimumSoldrVersion(installedVersion);
+    // verifySoldr checked the runtime minimum. A resolved dev tag identifies
+    // a commit for caching and must never be compared as a release version.
     const exactHit = core.getState("blessedPrepareCacheExactHit") === "true";
     const matchedKey = core.getState("blessedPrepareCacheMatchedKey");
     const prepareTargets = prepareTargetsFor(preparePlan.target);

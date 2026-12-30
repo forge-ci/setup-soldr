@@ -209,13 +209,28 @@ export function validateBlessedPrepareRestore(input: {
   return { hit: input.hit, matchedKey: input.matchedKey, archiveBytes, archivesUsable };
 }
 
-export function assertMinimumSoldrVersion(version: string, minimum = "0.8.43"): void {
-  const parse = (v: string) => v.trim().replace(/^v/, "").split(".").slice(0, 3).map((n) => Number.parseInt(n.split("-")[0]!, 10));
-  const actual = parse(version);
-  const required = parse(minimum);
-  if (actual.some((n) => !Number.isFinite(n)) || actual[0]! < required[0]! || (actual[0] === required[0] && (actual[1]! < required[1]! || (actual[1] === required[1] && actual[2]! < required[2]!)))) {
-    throw new Error(`cross-targets requires soldr ${minimum} or newer; installed ${version}`);
+export const MIN_CROSS_SOLDR_VERSION = "0.8.43";
+
+function parseRuntimeVersion(version: string): number[] | undefined {
+  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(version.trim());
+  if (!match) return undefined;
+  const numbers = match.slice(1).map(Number);
+  return numbers.every(Number.isSafeInteger) ? numbers : undefined;
+}
+
+export function assertMinimumSoldrVersion(version: string, minimum = MIN_CROSS_SOLDR_VERSION): void {
+  const actual = parseRuntimeVersion(version);
+  const required = parseRuntimeVersion(minimum);
+  if (actual && required) {
+    for (const index of [0, 1, 2]) {
+      if (actual[index] !== required[index]) {
+        if (actual[index]! > required[index]!) return;
+        throw new Error(`cross-targets requires soldr ${minimum} or newer; installed ${version}`);
+      }
+    }
+    return;
   }
+  throw new Error(`cross-targets requires soldr ${minimum} or newer; invalid runtime version`);
 }
 
 /** soldr's own report that every toolchain it used came from outside its
