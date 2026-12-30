@@ -1,3 +1,5 @@
+import { finishLazySetup } from "../src/lib/verdict-setup.js";
+import type { ResolveResult } from "../src/lib/types.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -108,10 +110,10 @@ test("verification executes a Soldr path containing spaces without invoking PATH
   if (!win) fs.mkdirSync(executableDir);
   const fake = path.join(executableDir, win ? "soldr.cmd" : "soldr");
   const script = win
-    ? '@echo off\r\nif "%~1"=="version" (echo {"soldr_version":"0.9.41"}& exit /b 0)\r\nif "%~1"=="status" (echo {}& exit /b 0)\r\necho %*>>"%SETUP_SOLDR_TEST_LOG%"\r\nexit /b 17\r\n'
+    ? '@echo off\r\nif "%~1"=="version" (echo {"soldr_version":"0.9.41","build_commit":"abcdef0123456789abcdef0123456789abcdef01"}& exit /b 0)\r\nif "%~1"=="status" (echo {}& exit /b 0)\r\necho %*>>"%SETUP_SOLDR_TEST_LOG%"\r\nexit /b 17\r\n'
     : `#!/bin/sh
 case "$1" in
-  version) echo '{"soldr_version":"0.9.41"}' ;;
+  version) echo '{"soldr_version":"0.9.41","build_commit":"abcdef0123456789abcdef0123456789abcdef01"}' ;;
   status) echo '{}' ;;
   *) echo "$*" >> "$SETUP_SOLDR_TEST_LOG"; exit 17 ;;
 esac
@@ -122,7 +124,27 @@ esac
   try {
     const result = await verifySoldr({ soldrPath: fake, buildCacheMode: "", requireRustPlan: false });
     assert.equal(result.soldrVersion, "0.9.41");
+    assert.equal(result.buildCommit, "abcdef0123456789abcdef0123456789abcdef01");
     assert.deepEqual(fs.readFileSync(log, "utf8").trim().split(/\r?\n/), ["cargo --version", "rustc --version"]);
+    // A lazy hit must still return the binary identity for the installation summary.
+    const saved = { ...process.env };
+    try {
+      for (const key of ["GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_ENV"]) {
+        const file = path.join(dir, key);
+        fs.writeFileSync(file, "");
+        process.env[key] = file;
+      }
+      const lazy = await finishLazySetup({
+        result: { soldrPath: fake, shimsEnabled: false, buildCache: { mode: "thin" } } as ResolveResult,
+        logger: { log: () => {} },
+      });
+      assert.deepEqual(lazy, result);
+    } finally {
+      for (const key of ["GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_ENV", "SOLDR_BINARY"]) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
   } finally {
     if (previous === undefined) delete process.env.SETUP_SOLDR_TEST_LOG;
     else process.env.SETUP_SOLDR_TEST_LOG = previous;

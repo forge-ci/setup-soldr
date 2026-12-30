@@ -93,6 +93,7 @@ import {
   verdictAfterInstall,
   verdictPreflight,
 } from "./lib/verdict-setup.js";
+import { reportSoldrInstall } from "./lib/soldr-install-report.js";
 import { verifySoldr } from "./lib/verify-soldr.js";
 import { prepareDylint } from "./lib/prepare-dylint.js";
 import { installPassthrough } from "./lib/install-passthrough.js";
@@ -858,19 +859,6 @@ export async function run(): Promise<void> {
           "verbatim, and soldr-aware caching/observability is disabled.",
       );
     }
-    const source = !result.enabled ? "passthrough"
-      : result.soldrSourcePath || result.soldrRef ? "source build"
-      : result.soldrOverride ? result.soldrOverride.source ?? "operator override"
-      : "release";
-    const line = `Soldr install source: ${source}`;
-    logger.log(line);
-    if (process.env["GITHUB_STEP_SUMMARY"]) {
-      try {
-        await core.summary.addRaw(line, true).write();
-      } catch (error) {
-        logger.warning(`setup-soldr: could not write the install source to the job summary: ${String(error)}`);
-      }
-    }
   };
 
   // ---- verdict preflight (setup-soldr#593/#594, soldr#3894) ----
@@ -888,7 +876,8 @@ export async function run(): Promise<void> {
   });
   await finishPhase("verdict-preflight");
   if (verdict.lazy) {
-    await finishLazySetup({ result, logger });
+    const verified = await finishLazySetup({ result, logger });
+    reportSoldrInstall(result, inputs.version, verified, logger);
     core.saveState("persistentMainComplete", "true");
     await finishPhase("action");
     return;
@@ -2305,8 +2294,10 @@ export async function run(): Promise<void> {
     core.setOutput("soldr-version", verify.soldrVersion);
     core.setOutput("soldr_version", verify.soldrVersion);
     soldrRuntimeVersion = verify.soldrVersion;
+    reportSoldrInstall(result, inputs.version, verify, logger);
     core.saveState("soldrRuntimeVersion", verify.soldrVersion);
   } else {
+    reportSoldrInstall(result, inputs.version, undefined, logger);
     core.setOutput("soldr-version", "passthrough");
     core.setOutput("soldr_version", "passthrough");
   }

@@ -29,7 +29,7 @@ import {
 } from "./verdict-cache.js";
 import { allowVerdictSave, gatedVerdictSave } from "./save-policy.js";
 import { ensureShims } from "./ensure-shims.js";
-import { verifySoldr } from "./verify-soldr.js";
+import { verifySoldr, type VerifyResult } from "./verify-soldr.js";
 import { restoreCache } from "./symlinked-workspace.js";
 import type { ResolveResult } from "./types.js";
 
@@ -158,7 +158,7 @@ export async function verdictAfterInstall(
 export async function finishLazySetup(opts: {
   result: ResolveResult;
   logger: { log: (msg: string) => void };
-}): Promise<void> {
+}): Promise<VerifyResult> {
   const { result } = opts;
   core.exportVariable("SOLDR_BINARY", result.soldrPath);
   core.saveState("setupSoldrPassthrough", "false");
@@ -183,6 +183,7 @@ export async function finishLazySetup(opts: {
     "setup-soldr: lazy verdict mode — every check this job ran last time already passed with these inputs; " +
       "toolchain and build caches were not restored (soldr provisions on demand if a check misses).",
   );
+  return verify;
 }
 
 /** Post step: publish this run's verdicts and job manifest. */

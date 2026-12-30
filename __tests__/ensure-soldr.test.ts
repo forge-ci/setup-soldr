@@ -1180,7 +1180,7 @@ test("downloadReleaseAsset never sends Authorization header to non-GitHub object
 
 // gh-runner#930: job-env soldr override.
 import { installSoldrOverride } from "../src/lib/ensure-soldr.js";
-import { parseSoldrOverride, OVERRIDE_URL_ENV, OVERRIDE_SHA256_ENV, OVERRIDE_VERSION_ENV } from "../src/lib/soldr-override.js";
+import { overrideBanner, parseSoldrOverride, OVERRIDE_URL_ENV, OVERRIDE_SHA256_ENV, OVERRIDE_VERSION_ENV } from "../src/lib/soldr-override.js";
 
 const OVERRIDE_SHA = "a".repeat(64);
 
@@ -1250,6 +1250,7 @@ test("installSoldrOverride installs, verifies, reuses and refuses a wrong versio
     assert.equal(await run(env), version);
     assert.equal(outputs["installed_version"], version);
     assert.ok(notices.some((m) => m.includes("SOLDR OVERRIDE") && m.includes("installing soldr 0.9.67+dell.0a6491f5abcd")));
+    assert.ok(notices.every((line) => !line.includes(root)));
     const metadata = JSON.parse(fs.readFileSync(path.join(installDir, ".setup-soldr-install.json"), "utf8"));
     assert.equal(metadata.source, "override");
     assert.equal(metadata.sha256, sha256);
@@ -1258,6 +1259,8 @@ test("installSoldrOverride installs, verifies, reuses and refuses a wrong versio
     notices.length = 0;
     assert.equal(await run(env, async () => { throw new Error("must not download"); }), version);
     assert.ok(notices.some((m) => m.includes("reusing")));
+
+    assert.ok(notices.every((line) => !line.includes(root)));
 
     // A digest mismatch is fatal.
     await assert.rejects(run({ ...env, [OVERRIDE_SHA256_ENV]: "b".repeat(64) }), /SHA-256 mismatch/);
@@ -1395,5 +1398,92 @@ test("a run without a token keeps the anonymous release url and sends no authori
       [anonymousAssetUrl(FALLBACK_TARGET)],
     );
     assert.equal(calls[0]!.authorization, "");
+  });
+});
+
+import { reportSoldrInstall } from "../src/lib/soldr-install-report.js";
+import { DEFAULT_SOLDR_VERSION } from "../src/lib/default-soldr-version.js";
+
+test("fleet warnings and summary preserve the request and report the verified binary even for digest-only overrides", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-report-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const soldrOverride = parseSoldrOverride({
+    [OVERRIDE_URL_ENV]: "https://private:secret@internal/asset.tar.zst?token=secret",
+    [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA,
+  })!;
+  const verified = { soldrVersion: "0.9.69+dell.5824733c2976", buildCommit: "c".repeat(40) };
+  const result = { enabled: true, soldrSourcePath: "", soldrRef: "", soldrOverride };
+  for (const request of ["default", "", "0.9.71", "latest"]) {
+    const file = path.join(root, request || "blank");
+    const warnings: string[] = [];
+    const env = { GITHUB_STEP_SUMMARY: file, RUNNER_NAME: "dell-48z23l3-dyn-forge-ci-private" };
+    reportSoldrInstall(result, request, verified, { log: assert.fail, warning: (m) => warnings.push(m) }, env);
+    const summary = fs.readFileSync(file, "utf8");
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0]!, /SOLDR OVERRIDE active/);
+    assert.equal(summary.match(/### /g)?.length, 1);
+    for (const text of [summary, warnings[0]!]) {
+      for (const expected of [!request || request === "default" ? `default (${DEFAULT_SOLDR_VERSION})` : request,
+        verified.soldrVersion, verified.buildCommit, "operator override", "dell-48z23l3"]) {
+        assert.ok(text.includes(expected), text);
+      }
+      assert.doesNotMatch(text + overrideBanner(soldrOverride, "installing"), /https:|secret|internal|private|override-aaaa/);
+    }
+  }
+});
+
+test("non-operator sources have no fleet warning and never render untrusted fields", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-report-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const bad = "0.9.69\n::error::private|[link](https://secret)";
+  const patch = parseSoldrOverride({ [OVERRIDE_URL_ENV]: "/private/x.zip", [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA })!;
+  const result = { enabled: true, soldrSourcePath: "", soldrRef: "" };
+  for (const [source, install] of [
+    ["release", result],
+    ["source build", { ...result, soldrRef: bad }],
+    ["passthrough", { ...result, enabled: false }],
+    ["built-in patch", { ...result, soldrOverride: { ...patch, source: "built-in patch" } }],
+  ] as const) {
+    const file = path.join(root, source);
+    const env = { GITHUB_STEP_SUMMARY: file, RUNNER_NAME: bad, RUNNER_ENVIRONMENT: "self-hosted" };
+    const logger = { log: (line: string) => assert.doesNotMatch(line, /private|secret|error/), warning: assert.fail };
+    reportSoldrInstall(install, bad, install.enabled ? { soldrVersion: bad, buildCommit: bad } : undefined, logger, env);
+    const summary = fs.readFileSync(file, "utf8");
+    assert.doesNotMatch(summary, /private|secret|error|fleet override/);
+    assert.ok(summary.includes(source));
+    assert.ok(summary.includes(install.enabled ? "unrecognized" : "none"));
+    assert.ok(summary.includes("self-hosted"));
+  }
+});
+
+test("override download failures preserve HTTP status without logging private URLs", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-download-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
+  await assert.rejects(installSoldrOverride({
+    override: parseSoldrOverride({
+      [OVERRIDE_URL_ENV]: "https://internal.example/archive.zip?token=secret",
+      [OVERRIDE_SHA256_ENV]: OVERRIDE_SHA,
+    })!,
+    installDir: root, binaryName: "soldr", binaryPath: path.join(root, "soldr"),
+    target: "x86_64-unknown-linux-gnu", log: () => {}, notice: () => {}, setOutput: () => {},
+  }), (error: Error) => {
+    assert.match(error.message, /download failed for soldr override: HTTP 404/);
+    assert.doesNotMatch(error.message, /internal|secret|https:/);
+    return true;
+  });
+});
+
+test("private download network errors suppress fetch details and remain retryable", async (t) => {
+  const { downloadWithHeaders, isRetryableDownloadError } = await import("../src/lib/ensure-soldr.js");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "soldr-private-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.mock.method(globalThis, "fetch", async () => { throw new Error("secret token"); });
+  await assert.rejects(downloadWithHeaders("https://private", path.join(root, "asset.zip"), {}, {
+    privateSource: true, attempts: 1,
+  }), (error: Error) => {
+    assert.ok(isRetryableDownloadError(error));
+    assert.doesNotMatch(error.message, /private|secret/);
+    return true;
   });
 });

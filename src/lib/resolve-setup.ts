@@ -898,11 +898,6 @@ export async function resolveSetup(
         "this step builds soldr from an explicit ref/source-path",
     );
   }
-  if (soldrOverride?.source === "operator override" && inputs.version.trim()) {
-    core.notice(
-      `setup-soldr: SOLDR OVERRIDE replaces version=${inputs.version.trim()} with ${soldrOverride.version}`,
-    );
-  }
   let soldrVersionRequested = soldrSourcePath ? "" : soldrOverride?.version ?? inputs.version.trim();
   if (!soldrRef && !soldrOverride && (!soldrVersionRequested || soldrVersionRequested.toLowerCase() === "default")) {
     soldrVersionRequested = resolveDevDefault(deps, log) ?? soldrVersionRequested;

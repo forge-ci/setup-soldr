@@ -29,7 +29,7 @@ import { OptionalAttemptBudget } from "./optional-attempt.js";
 import { isGitHubAssetUrl, resolvePinnedSoldrRelease } from "./pinned-soldr-release.cjs";
 import { extractCacheRoot, parseAssetDigest, releaseDigest, rememberReleaseDigest, withExtractedTree } from "./extract-cache.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
-import { copyLocalOverride, overrideBanner, type SoldrOverride } from "./soldr-override.js";
+import { copyLocalOverride, displayVersion, overrideBanner, type SoldrOverride } from "./soldr-override.js";
 
 type ArchiveExt = "tar.zst" | "tar.gz" | "zip" | "whl";
 
@@ -1194,7 +1194,16 @@ export async function retryMetadataRequest<T>(
   }, message => core.info(`release lookup ${message}`));
 }
 
-async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal: AbortSignal, now: number): Promise<void> {
+// A fetch error can include a signed URL in its message or its cause.
+// Preserve the retry classification without exposing either on private downloads.
+function downloadNetworkError(source: string, privateSource: boolean, error: unknown): Error {
+  const prefix = `download failed for ${source}: network error: `;
+  if (privateSource) return new Error(prefix + "request failed");
+  return new Error(prefix + (error instanceof Error ? error.message : String(error)), { cause: error });
+}
+
+async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal: AbortSignal, now: number, privateSource = false): Promise<void> {
+  const source = privateSource ? "soldr override" : url;
   // Never leave (or reuse) a stale/partial file from a previous attempt.
   fs.rmSync(dest, { force: true });
   let buffer: Buffer;
@@ -1202,13 +1211,12 @@ async function downloadOnce(url: string, dest: string, headers: Record<string, s
     const response = await fetch(url, { headers, signal });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
-      throw httpError(`download failed for ${url}: HTTP ${response.status}`, response, now);
+      throw httpError(`download failed for ${source}: HTTP ${response.status}`, response, now);
     }
     buffer = Buffer.from(await response.arrayBuffer());
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("download failed for ")) throw error;
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`download failed for ${url}: network error: ${detail}`, { cause: error });
+    throw downloadNetworkError(source, privateSource, error);
   }
   signal.throwIfAborted();
   fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -1219,7 +1227,7 @@ export async function downloadWithHeaders(
   url: string,
   dest: string,
   headers: Record<string, string>,
-  retry: RetryOptions = {},
+  retry: RetryOptions & { privateSource?: boolean } = {},
   signal?: AbortSignal,
 ): Promise<void> {
   // Manual fetch (not tc.downloadTool) for header parity with the Python
@@ -1228,7 +1236,7 @@ export async function downloadWithHeaders(
   // against the final, fully re-downloaded file. A caller's signal means one
   // bounded optional attempt (a mirror), never a retry.
   await retryWithBackoff(
-    timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)()),
+    timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)(), retry.privateSource),
     isRetryableDownloadError,
     {
       delayMs: DOWNLOAD_RETRY_DELAY_MS,
@@ -1784,7 +1792,7 @@ export async function installSoldrOverride(opts: {
     const current = await installedVersion(binaryPath);
     if (current !== null && expectVersion(current)) {
       exportBundledCargoChefIfPresent(installDir, binaryName);
-      notice(`${overrideBanner(override, "reusing")} (reports ${current}) at ${binaryPath}`);
+      notice(`${overrideBanner(override, "reusing")} (reports ${displayVersion(current)})`);
       setOutput("installed_version", current);
       return current;
     }
@@ -1798,13 +1806,13 @@ export async function installSoldrOverride(opts: {
       copyLocalOverride(override, archivePath);
     } else {
       // No mirror: the override URL is already the fleet's local cache.
-      await (opts.download ?? downloadWithHeaders)(override.url, archivePath, { "User-Agent": "setup-soldr-action" });
+      await (opts.download ?? downloadWithHeaders)(override.url, archivePath, { "User-Agent": "setup-soldr-action" }, { privateSource: true });
     }
     verifyDownloadedAsset(archivePath, override.sha256);
     const tree = path.join(tmp, "extract");
     await extractBinary(archivePath, override.archiveExt, binaryName, tree);
     const sourceBinary = findFile(tree, binaryName);
-    if (!sourceBinary) throw new Error(`override archive ${override.name} did not contain ${binaryName}`);
+    if (!sourceBinary) throw new Error(`override archive did not contain ${binaryName}`);
     clearBundledReleasePayload(installDir, binaryName);
     fs.copyFileSync(sourceBinary, binaryPath);
     if (process.platform !== "win32") fs.chmodSync(binaryPath, 0o755);
@@ -1821,7 +1829,7 @@ export async function installSoldrOverride(opts: {
   const installed = await installedVersion(binaryPath);
   if (installed === null || !expectVersion(installed)) {
     throw new Error(
-      `SETUP_SOLDR_SOLDR_URL archive reports soldr ${installed ?? "(no valid version)"}, ` +
+      `SETUP_SOLDR_SOLDR_URL archive reports soldr ${installed ? displayVersion(installed) : "(no valid version)"}, ` +
         `expected ${override.version}`,
     );
   }
@@ -1834,7 +1842,7 @@ export async function installSoldrOverride(opts: {
     asset_name: override.name,
     sha256: override.sha256,
   });
-  notice(`setup-soldr: SOLDR OVERRIDE installed soldr ${installed} at ${binaryPath} (sha256=${override.sha256})`);
+  notice(`setup-soldr: installed soldr ${displayVersion(installed)} (sha256=${override.sha256})`);
   setOutput("installed_version", installed);
   return installed;
 }
