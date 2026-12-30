@@ -165,14 +165,14 @@ def test_warm_gate_requires_usable_transports_and_zero_external_work() -> None:
 
     build = _step(warm, "Prove only workspace code rebuilds")
     assert build["env"]["SOLDR_BUILD_CACHE_MODE"] == "full"
-    assert "mktemp -d" in build["run"]
+    assert 'ZCCACHE_CACHE_DIR="$(mktemp -d' in build["run"]
     script = build["run"]
     assert "soldr cargo build" in script
     assert "ZCCACHE_DISABLE" not in script
     baseline = _step(workflow["jobs"]["baseline"], "Measure clean dependency build")
     assert "soldr cargo build" in baseline["run"]
     assert baseline["env"]["SOLDR_BUILD_CACHE_MODE"] == "full"
-    assert "mktemp -d" in baseline["run"]
+    assert 'ZCCACHE_CACHE_DIR="$(mktemp -d' in baseline["run"]
     assert "ZCCACHE_DISABLE" not in baseline["run"]
     assert "--message-format=json-render-diagnostics" in script
     assert "assert_warm.py" in script

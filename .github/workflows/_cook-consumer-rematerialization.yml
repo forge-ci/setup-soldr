@@ -208,10 +208,9 @@ jobs:
           MIN_EXTERNAL: ${{ inputs.min_external }}
         run: |
           set -euo pipefail
-          # Transport only the dependency closure. Give the local compiler
-          # cache a fresh root so it cannot inherit objects from setup.
-          SOLDR_CACHE_DIR="$(mktemp -d "$RUNNER_TEMP/cook-build.XXXXXXXX")"
-          export SOLDR_CACHE_DIR ZCCACHE_CACHE_DIR="$SOLDR_CACHE_DIR/cache/zccache"
+          # Isolate compiler objects without moving Soldr's CC/CXX wrappers.
+          ZCCACHE_CACHE_DIR="$(mktemp -d "$RUNNER_TEMP/cook-build.XXXXXXXX")"
+          export ZCCACHE_CACHE_DIR
           # A warm closure can hydrate every workspace artifact. Refresh only
           # first-party Rust mtimes so this proof still observes a workspace
           # build without changing the dependency graph it keeps fresh.
