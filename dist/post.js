@@ -57004,6 +57004,27 @@ function copyBundledReleasePayload(extractDir, installDir, binaryName) {
     }
     return copied;
 }
+// Managed compiles need a broker. Its endpoint follows HOME, independently
+// of SOLDR_CACHE_DIR. Keep both the broker and its owned cache roots separate
+// from the Soldr image we are building, but reusable across source builds.
+function sourceBuildEnv() {
+    const env = {};
+    for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined)
+            env[key] = value;
+    }
+    const home = path.join(env["SOLDR_CACHE_DIR"] || path.join(os.homedir(), ".soldr"), "source-bootstrap");
+    fs.mkdirSync(home, { recursive: true });
+    env["HOME"] = home;
+    if (process.platform === "win32")
+        env["USERPROFILE"] = home;
+    env["SOLDR_CACHE_DIR"] = path.join(home, ".soldr");
+    env["ZCCACHE_CACHE_DIR"] = path.join(home, ".soldr", "cache", "zccache");
+    env["CARGO_TERM_COLOR"] ??= "always";
+    env["SOLDR_NO_GLOBAL_DELEGATION"] = "1";
+    env["SOLDR_AS"] = "";
+    return env;
+}
 async function buildFromSource(opts) {
     const { repo, ref, commitSha, installDir, target, binaryName, githubToken, bootstrapSoldr, log } = opts;
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "setup-soldr-source-"));
@@ -57020,17 +57041,7 @@ async function buildFromSource(opts) {
             throw new Error("source archive did not contain exactly one repository root");
         }
         const repoRoot = path.join(sourceRoot, dirs[0].name);
-        const buildEnv = {};
-        for (const [k, v] of Object.entries(process.env)) {
-            if (v !== undefined)
-                buildEnv[k] = v;
-        }
-        buildEnv["CARGO_TERM_COLOR"] = buildEnv["CARGO_TERM_COLOR"] ?? "always";
-        // The intermediate compiler must not start a persistent broker that a
-        // different requested Soldr image inherits later in this action.
-        buildEnv["SOLDR_BROKER_AUTOSPAWN"] = "0";
-        buildEnv["SOLDR_NO_GLOBAL_DELEGATION"] = "1";
-        buildEnv["SOLDR_AS"] = "";
+        const buildEnv = sourceBuildEnv();
         log(`Building soldr from source ref ${ref} (${commitSha})`);
         // #389: streamExec prefixes each `Compiling foo` line so the
         // forensic log shows where the soldr build wall-clock went.
@@ -57111,16 +57122,7 @@ async function provideCargoChefForSourceBuild(opts) {
 }
 async function buildFromLocalSource(opts) {
     const { sourcePath, sourceIdentity, installDir, target, binaryName, bootstrapSoldr, log } = opts;
-    const buildEnv = {};
-    for (const [key, value] of Object.entries(process.env)) {
-        if (value !== undefined)
-            buildEnv[key] = value;
-    }
-    buildEnv["CARGO_TERM_COLOR"] = buildEnv["CARGO_TERM_COLOR"] ?? "always";
-    // Keep the bootstrap's broker out of the requested source version's run.
-    buildEnv["SOLDR_BROKER_AUTOSPAWN"] = "0";
-    buildEnv["SOLDR_NO_GLOBAL_DELEGATION"] = "1";
-    buildEnv["SOLDR_AS"] = "";
+    const buildEnv = sourceBuildEnv();
     const cargoTargetDir = path.join(os.tmpdir(), "setup-soldr-source-build", sourceIdentity);
     fs.mkdirSync(cargoTargetDir, { recursive: true });
     buildEnv["CARGO_TARGET_DIR"] = cargoTargetDir;
