@@ -1160,7 +1160,7 @@ export async function run(): Promise<void> {
   }
   core.saveState("buildCacheRemoteTiers", buildTiers.fleet || buildTiers.s3 ? "true" : "false");
   const buildRestorePromise = (async (): Promise<void> => {
-    if (!buildTiers.store) return;
+    if (!buildTiers.store) return core.saveState("buildCacheBaselineMs", String(Date.now()));
     const buildCachePath = result.buildCache.path;
     const archivePath = result.buildCache.archivePath ?? `${buildCachePath}.tar.zst`;
     const restoreKeys: string[] = [];
