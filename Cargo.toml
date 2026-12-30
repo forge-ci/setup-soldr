@@ -21,3 +21,8 @@ extra = [
     "lock",
   ],
 ]
+
+# The 0.9.70 release runs its legacy checker even when the locked Pyrighter
+# command above is configured. Use the same Pyrighter gate on both releases.
+[workspace.metadata.soldr.lint.python.basedpyright]
+mode = "off"
