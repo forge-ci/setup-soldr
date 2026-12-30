@@ -612,7 +612,7 @@ test("dylint mode is false by default and performs no nightly lookup", async () 
   assert.equal(result.envExports["SOLDR_DYLINT_CONFIGURED_TOOLCHAIN"], undefined);
 });
 
-test("ci-tests bounds test threads only, not compiler admission", async () => {
+test("ci-tests leaves compiler and test concurrency to the tools (#881)", async () => {
   const { result, inputs } = await run(
     {},
     { "INPUT_CI-TESTS": "true", INPUT_TOOLCHAIN: "1.94.1" },
@@ -641,10 +641,7 @@ test("ci-tests bounds test threads only, not compiler admission", async () => {
     !("SOLDR_JOBS" in result.envExports),
     "ci-tests must not export a default SOLDR_JOBS",
   );
-  // Test-process concurrency is a different resource from compiler admission,
-  // and this half of soldr's ci-test contract is deliberate: "only
-  // NEXTEST_TEST_THREADS defaults to one".
-  assert.equal(result.envExports["NEXTEST_TEST_THREADS"], "1");
+  assert.ok(!("NEXTEST_TEST_THREADS" in result.envExports));
   assert.equal(result.envExports["SETUP_SOLDR_CI_TESTS"], "true");
 });
 

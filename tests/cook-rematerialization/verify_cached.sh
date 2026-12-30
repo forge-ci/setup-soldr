@@ -20,6 +20,7 @@ rm -rf "$workspace"
 wipe_all_caches
 mkdir -p "$workspace" "$CARGO_HOME" "$ZCCACHE_CACHE_DIR"
 cp -a "$fixture/." "$workspace/"
+python3 /repo/scripts/repair-yanked-chacha20-lock.py "$workspace/Cargo.lock"
 cd "$workspace"
 
 # Prove the wipe actually happened before restoring over it. Without this the
@@ -28,7 +29,7 @@ cd "$workspace"
 assert_caches_empty || { echo "refusing to verify against a surviving cache" >&2; exit 1; }
 
 soldr hydrate --archive "$artifact/registry.tar.zst" --cache-dir "$CARGO_HOME/registry" --json
-soldr hydrate --archive "$artifact/zccache.tar.zst" --cache-dir "$ZCCACHE_CACHE_DIR" --json
+soldr hydrate --archive "$artifact/zccache.tar.zst" --cache-dir "${ZCCACHE_CACHE_DIR%/zccache}" --json
 soldr hydrate --archive "$artifact/cook.tar.zst" --cache-dir target --workspace "$workspace" --json
 
 test -n "$(find target/release/build -type f -name 'build-script-build*' -print -quit)"

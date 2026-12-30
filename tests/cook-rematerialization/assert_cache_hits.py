@@ -1,9 +1,7 @@
 """Assert a restored closure produces compile-cache hits, never third-party misses.
 
-The sibling `assert_warm.py` runs with the compile cache DISABLED, so the only
-thing that can make its warm build fast is the rematerialized closure. This one
-is the opposite question: with the cache ENABLED, does the restored state
-actually get *used*?
+The sibling `assert_warm.py` restores only the registry and cooked target.
+This proof also restores the compile cache and checks its use.
 
 Two independent sources are read, because either alone can lie:
 

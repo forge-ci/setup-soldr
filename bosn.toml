@@ -51,7 +51,7 @@ cmd = "bash /repo/tests/cook-rematerialization/seed_release.sh"
 stack = "remat-warm"
 cmd = "bash /repo/tests/cook-rematerialization/verify_release_warm.sh"
 
-# Compile-cache rematerialization proof (cache ENABLED, unlike remat-*).
+# Compile-cache rematerialization proof (also transport compiler objects).
 # Separate stack volumes so the warm container cannot inherit the seed's
 # cargo-home or soldr-home; only the machine-scoped artifact volume crosses.
 [stack.cachehit-seed]

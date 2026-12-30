@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # Seed half of the compile-cache rematerialization proof.
 #
-# Unlike seed_release.sh this runs with the compile cache ENABLED. The point
-# is no longer "was the closure complete" but "does the restored closure
-# produce cache HITs" -- so ZCCACHE_DISABLE must stay unset, and
-# SOLDR_NO_CACHE_STATES must stay unset too or soldr suppresses the very
-# HIT/MISS lines this test reads.
+# This variant also archives the compile cache and measures restored hits.
 set -euo pipefail
 # shellcheck source=tests/cook-rematerialization/wipe_caches.sh
 . /repo/tests/cook-rematerialization/wipe_caches.sh
@@ -26,6 +22,7 @@ wipe_all_caches
 mkdir -p "$workspace" "$artifact" "$CARGO_HOME" "$ZCCACHE_CACHE_DIR"
 assert_caches_empty || { echo "seed refused to run against a warm cache" >&2; exit 1; }
 cp -a "$fixture/." "$workspace/"
+python3 /repo/scripts/repair-yanked-chacha20-lock.py "$workspace/Cargo.lock"
 cd "$workspace"
 
 started_ns="$(date +%s%N)"
@@ -43,7 +40,7 @@ soldr save --cache-dir target --workspace "$workspace" \
   --out "$artifact/cook.tar.zst" --zstd-level 1 --json | tee "$artifact/save-cook.json"
 soldr save --cache-dir "$CARGO_HOME/registry" \
   --out "$artifact/registry.tar.zst" --zstd-level 1 --json | tee "$artifact/save-registry.json"
-soldr save --cache-dir "$ZCCACHE_CACHE_DIR" \
+soldr save --cache-dir "${ZCCACHE_CACHE_DIR%/zccache}" \
   --out "$artifact/zccache.tar.zst" --zstd-level 1 --json | tee "$artifact/save-zccache.json"
 
 python3 /repo/tests/cook-rematerialization/assert_seed_cached.py "$artifact"

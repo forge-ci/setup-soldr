@@ -1095,7 +1095,6 @@ export async function verifyRestoredToolchain(opts: {
     const tool = managed ? opts.bootstrapSoldr! : rustupCommand;
     let toolArgs = managed ? args.slice(2) : args;
     if (managed && toolArgs[0] === "cargo-miri") toolArgs = ["cargo", "miri", ...toolArgs.slice(1)];
-    if (managed) toolArgs = ["--no-cache", ...toolArgs];
     const code = await new ToolRunner(tool, toolArgs, {
       env: verifyProbeEnv(process.env, managed ? channel : null),
       silent: true,

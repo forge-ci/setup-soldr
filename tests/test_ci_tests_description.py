@@ -14,4 +14,4 @@ def test_ci_tests_description_preserves_compiler_concurrency() -> None:
         "CARGO_BUILD_JOBS and SOLDR_JOBS remain unset unless the workflow sets them"
         in description
     )
-    assert "Only NEXTEST_TEST_THREADS defaults to one" in description
+    assert "NEXTEST_TEST_THREADS also remains unset" in description

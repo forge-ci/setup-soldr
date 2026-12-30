@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # Blow away every location a compile cache could survive in.
 #
-# Sourced, not executed. Relying on ZCCACHE_DISABLE alone to keep a build
-# uncached is a single point of failure: if the flag is ever renamed,
-# re-scoped, or silently ignored, a test that assumed it worked keeps passing
-# while measuring something else entirely. Removing the state too means the
-# flag and the wipe would both have to fail together.
+# Sourced inside the synthetic container before seeding or hydrating.
 wipe_all_caches() {
   local dir
   for dir in \

@@ -748,7 +748,7 @@ inputs:
     description: >
       Prepare the prescribed CI-test domain without running a hidden test
       command. CARGO_BUILD_JOBS and SOLDR_JOBS remain unset unless the workflow sets them.
-      Only NEXTEST_TEST_THREADS defaults to one unless the workflow sets it.
+      NEXTEST_TEST_THREADS also remains unset unless explicitly configured.
       Dylint remains an explicit separate-toolchain opt-in. Call the
       repository's explicit test command after this action.
 

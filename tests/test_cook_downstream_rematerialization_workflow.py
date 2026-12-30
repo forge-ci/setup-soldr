@@ -93,6 +93,8 @@ def test_reusable_workflow_proves_a_clean_job_loaded_the_cook_base() -> None:
 
     build = next(step for step in jobs["warm"]["steps"] if step.get("id") == "build")
     assert "soldr cargo build" in build["run"]
+    assert build["env"]["SOLDR_BUILD_CACHE_MODE"] == "full"
+    assert 'ZCCACHE_CACHE_DIR="$(mktemp -d' in build["run"]
     assert "ZCCACHE_DISABLE" not in build["run"]
     assert "soldr cargo metadata --locked --format-version=1" in build["run"]
     assert "find . -path ./target -prune" in build["run"]
@@ -117,10 +119,10 @@ def test_reusable_workflow_proves_a_clean_job_loaded_the_cook_base() -> None:
     assert "1.05" in inventory["run"]
 
 
-def test_reusable_workflow_serializes_cold_release_cooks() -> None:
+def test_cold_cook_uses_soldr_scheduling() -> None:
     workflow = _load(REUSABLE)
-    assert workflow["env"]["CARGO_BUILD_JOBS"] == "1"
-    assert workflow["env"]["SOLDR_JOBS"] == "1"
+    assert "CARGO_BUILD_JOBS" not in workflow["env"]
+    assert "SOLDR_JOBS" not in workflow["env"]
 
 
 def test_driver_also_observes_main_and_a_weekly_schedule() -> None:

@@ -35,13 +35,12 @@ commit=$(git -C "$checkout" rev-parse HEAD)
 export SOLDR_VERSION_SUFFIX="patch.${commit:0:12}"
 export SOLDR_BUILD_COMMIT="$commit"
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}" SOLDR_JOBS="${SOLDR_JOBS:-8}"
-unset SOLDR_RELEASE_CI RUSTC_WRAPPER
+unset SOLDR_RELEASE_CI
 case "$target" in
   *-apple-darwin) export CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO=packed ;;
 esac
 
-(cd "$checkout" && "$driver" --no-cache build --release --target "$target" \
+(cd "$checkout" && "$driver" build --release --target "$target" \
   --package soldr-cli --features tokio-console --bin soldr)
 
 exe=soldr
