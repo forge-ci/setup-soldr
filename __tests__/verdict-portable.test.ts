@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import githubUtils from "@actions/github/lib/utils.js";
 import * as cacheUtils from "@actions/cache/lib/internal/cacheUtils.js";
 import { CompressionMethod } from "@actions/cache/lib/internal/constants.js";
 import { createTar, extractTar } from "@actions/cache/lib/internal/tar.js";
@@ -100,7 +101,7 @@ function runner(name: string, depth: string, environment: string, sharedSoldrRoo
       GITHUB_RUN_ID: "7",
       GITHUB_RUN_ATTEMPT: "1",
     });
-    for (const n of ["ACT", "GITHUB_TOKEN", "INPUT_TOKEN", "INPUT_SAVE-CACHE", "INPUT_SAVE-CACHE-REMOTE", "SOLDR_VERDICT_DIR"]) {
+    for (const n of ["ACT", "GITHUB_TOKEN", "INPUT_TOKEN", "INPUT_SAVE-CACHE", "INPUT_SAVE-CACHE-REMOTE", "INPUT_JOB-STATUS", "INPUT_SAVE-ON-FAILURE", "SOLDR_VERDICT_DIR"]) {
       delete process.env[n];
     }
   };
@@ -472,4 +473,75 @@ test("#847 explicit caller SOLDR_VERDICT_DIR is preserved without wiping records
   });
   assert.equal(process.env[VERDICT_DIR_ENV], custom);
   assert.equal(fs.readFileSync(path.join(custom, "records", `${KEY}.json`), "utf8"), '{"v":1,"custom":true}');
+});
+
+for (const lazy of [false, true]) {
+  for (const status of ["failure", "cancelled", "success"]) {
+    test(`verdict post on ${status} (lazy=${lazy}) gates both writes and still closes the session`, posix, async (t) => {
+      const requests: string[] = [];
+      t.mock.method(githubUtils, "getOctokitOptions", () => ({
+        request: {
+          fetch: async (url: string) => {
+            requests.push(url);
+            return Response.json({ actions_caches: [] });
+          },
+        },
+      }));
+      process.env["SETUP_SOLDR_TEST_IMPORT"] = "1";
+      const { run } = await import("../src/post.js");
+      const { CLEAN_MARKER } = await import("../src/lib/persistent-root.js");
+      const job = runner("post", "slot", "self-hosted");
+      job.enter();
+      const root = path.join(job.temp, "persistent");
+      fs.mkdirSync(root);
+      const saved: string[] = [];
+      setSaveCacheBackendForTest(async (_paths, key) => { saved.push(key); return 1; });
+      fs.writeFileSync(path.join(job.paths.records, `${KEY}.json`), '{"v":1}');
+      fs.writeFileSync(path.join(job.paths.spool, `${KEY}.json`), '{"v":1}');
+      fs.writeFileSync(job.paths.seen, '{"tool":"clippy"}\n');
+      Object.assign(process.env, {
+        SOLDR_BINARY: job.soldr,
+        GITHUB_REPOSITORY: "example/fixture",
+        GITHUB_TOKEN: "fixture",
+        STATE_resolveResult: JSON.stringify({
+          enabled: true, cargoHome: job.temp, setupCache: { key: "s" },
+          cargoRegistryCache: { enabled: false, key: "r", path: job.temp },
+          buildCache: { key: "b", path: path.join(job.temp, "build") },
+          targetCache: { key: "t", targetPath: path.join(job.temp, "target") },
+          blessedPrepareCache: {},
+        }),
+        STATE_persistentRoot: root,
+        STATE_persistentMainComplete: "true",
+        STATE_verdictMode: "auto",
+        STATE_verdictPaths: JSON.stringify(job.paths),
+        STATE_verdictLazy: String(lazy),
+        "INPUT_JOB-STATUS": status,
+        "INPUT_SAVE-CACHE": "false",
+      });
+      await run();
+      assert.ok(fs.existsSync(path.join(root, CLEAN_MARKER)), "post cleanup ran");
+      if (status === "success") {
+        assert.equal(saved[0], KEY);
+        assert.match(saved[1]!, /manifest/);
+        assert.ok(requests.some((url) => url.includes("soldr-verdict-")), "janitor listed verdicts");
+      } else {
+        assert.deepEqual(saved, []);
+        assert.deepEqual(requests, [], "janitor skipped");
+      }
+    });
+  }
+}
+
+test("failure override still requires a trusted verdict publisher", () => {
+  for (const status of ["failure", "cancelled"]) {
+    const env = {
+      GITHUB_EVENT_NAME: "push", GITHUB_REF: "refs/heads/main",
+      "INPUT_JOB-STATUS": status, "INPUT_SAVE-ON-FAILURE": "true",
+    };
+    assert.equal(mayPublish(env), true);
+    assert.equal(mayPublish({ ...env, "INPUT_JOB-STATUS": "", "INPUT_SAVE-ON-FAILURE": "false" }), true);
+    assert.equal(mayPublish({ ...env, GITHUB_EVENT_NAME: "pull_request_target" }), false);
+    assert.equal(mayPublish({ ...env, "INPUT_SAVE-CACHE-REMOTE": "false" }), false);
+    assert.equal(mayPublish({ ...env, "INPUT_SAVE-ON-FAILURE": "invalid" }), false);
+  }
 });

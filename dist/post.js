@@ -63306,9 +63306,21 @@ const VERDICT_EVENTS = new Set(["push", "schedule", "workflow_dispatch", "reposi
  */
 function currentVerdictSaveDecision(env = process.env) {
     const base = currentSaveDecision(env, "auto");
-    if (!base.save || (0, local_profile_js_1.isLocalRunner)(env))
+    if (!base.save)
         return base;
     const refuse = (reason) => ({ save: false, mode: "auto", reason });
+    // Both lazy and normal post steps reach this gate before publishing or
+    // pruning. A failed job can leave a partial manifest even on a trusted ref.
+    try {
+        const job = (0, failed_job_save_js_1.readBuildOutputSaveGate)(env);
+        if (!job.save)
+            return refuse(job.reason);
+    }
+    catch (err) {
+        return refuse(err instanceof Error ? err.message : String(err));
+    }
+    if ((0, local_profile_js_1.isLocalRunner)(env))
+        return base;
     const event = (env["GITHUB_EVENT_NAME"] ?? "").trim();
     if (!VERDICT_EVENTS.has(event))
         return refuse(`${event || "unknown"} event may not publish verdicts`);
@@ -63326,7 +63338,7 @@ function currentVerdictSaveDecision(env = process.env) {
  * The verdict ledger's gate (setup-soldr#597). `save-cache` governs build
  * output layers; a lint-only job sets it to `false` precisely so it never
  * uploads a build cache, and those are the jobs the ledger exists for.
- * Verdicts (~230 B) therefore follow only the trust policy below.
+ * Verdicts still require an eligible job status and a trusted publisher.
  */
 function allowVerdictSave(log = console.log) {
     // Verdicts (~230 B) are proof of finished work, not files a persistent

@@ -362,7 +362,9 @@ inputs:
       is `failure` or `cancelled`, the post step saves no build outputs
       (build-cache, target-cache and the cook delta): a failed build's store
       may be partial, and an exact-hit key is never re-saved, so saving it
-      poisons the key (#559). On `failure` the dependency layers (cook base,
+      poisons the key (#559). Both statuses also suppress verdict writes,
+      job manifest publication and verdict pruning, including in lazy mode.
+      On `failure` the dependency layers (cook base,
       cargo registry, toolchain) still save, since they are finalized before
       the workspace build; on `cancelled` nothing saves (#626). Empty (the
       default) keeps the old Actions save behaviour and skips publishing
@@ -371,8 +373,9 @@ inputs:
     default: ""
   save-on-failure:
     description: >
-      "true" saves every layer, build outputs included, even when the job
-      failed or was cancelled (the behaviour before #559). Default "false".
+      "true" permits saves and verdict pruning even on failure or cancellation,
+      including build outputs, verdicts and the job manifest. Publisher trust
+      rules still apply. Default "false".
     required: false
     default: "false"
   zstd-level:
@@ -1135,8 +1138,9 @@ inputs:
       `test --doc`, ... keyed on its exact inputs and replays it instead of
       re-running. "auto" (default) restores the verdicts this job's previous
       trusted run predicts, publishes new ones from a push, schedule or
-      dispatch run on the default branch (all other runs only read; only
-      save-cache-remote=false changes that), and when every check this job runs already passed skips the
+      dispatch run on the default branch subject to job-status and
+      save-cache-remote (all other runs only read), and when every check this
+      job runs already passed skips the
       toolchain install and build-cache layers ("lazy"). "restore" does the
       same without lazy mode. "off" leaves the ledger machine-local.
     required: false

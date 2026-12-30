@@ -30,7 +30,7 @@ import * as cache from "@actions/cache";
 // The local-runner signal lives with the cache profile it also drives;
 // re-exported so existing callers keep importing it from here.
 import { isLocalRunner } from "./local-profile.js";
-import { readDependencyLayerSaveGate } from "./failed-job-save.js";
+import { readBuildOutputSaveGate, readDependencyLayerSaveGate } from "./failed-job-save.js";
 import { EnvKey, getEnv, parseFlag } from "./env.js";
 import { activePersistentRoot } from "./persistent-root.js";
 export { isLocalRunner };
@@ -219,8 +219,17 @@ const VERDICT_EVENTS = new Set(["push", "schedule", "workflow_dispatch", "reposi
  */
 export function currentVerdictSaveDecision(env: NodeJS.ProcessEnv = process.env): SaveDecision {
   const base = currentSaveDecision(env, "auto");
-  if (!base.save || isLocalRunner(env)) return base;
+  if (!base.save) return base;
   const refuse = (reason: string): SaveDecision => ({ save: false, mode: "auto", reason });
+  // Both lazy and normal post steps reach this gate before publishing or
+  // pruning. A failed job can leave a partial manifest even on a trusted ref.
+  try {
+    const job = readBuildOutputSaveGate(env);
+    if (!job.save) return refuse(job.reason);
+  } catch (err) {
+    return refuse(err instanceof Error ? err.message : String(err));
+  }
+  if (isLocalRunner(env)) return base;
   const event = (env["GITHUB_EVENT_NAME"] ?? "").trim();
   if (!VERDICT_EVENTS.has(event)) return refuse(`${event || "unknown"} event may not publish verdicts`);
   // A schedule always runs on the default branch, and its payload may not name it.
@@ -235,7 +244,7 @@ export function currentVerdictSaveDecision(env: NodeJS.ProcessEnv = process.env)
  * The verdict ledger's gate (setup-soldr#597). `save-cache` governs build
  * output layers; a lint-only job sets it to `false` precisely so it never
  * uploads a build cache, and those are the jobs the ledger exists for.
- * Verdicts (~230 B) therefore follow only the trust policy below.
+ * Verdicts still require an eligible job status and a trusted publisher.
  */
 export function allowVerdictSave(log: (msg: string) => void = console.log): boolean {
   // Verdicts (~230 B) are proof of finished work, not files a persistent
