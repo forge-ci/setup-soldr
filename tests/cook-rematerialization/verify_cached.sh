@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Warm half of the compile-cache rematerialization proof.
-#
-# Wipes the soldr home (compile cache included), the registry and the
-# workspace, restores all three from the archives the seed wrote to
-# /artifact, then builds with the cache ENABLED and asserts that no
-# third-party crate compiles with a MISS.
+# Exercise the compiler snapshot before the separate cooked-closure proof.
 set -euo pipefail
 # shellcheck source=tests/cook-rematerialization/wipe_caches.sh
 . /repo/tests/cook-rematerialization/wipe_caches.sh
@@ -30,12 +25,28 @@ assert_caches_empty || { echo "refusing to verify against a surviving cache" >&2
 
 soldr hydrate --archive "$artifact/registry.tar.zst" --cache-dir "$CARGO_HOME/registry" --json
 soldr hydrate --archive "$artifact/zccache.tar.zst" --cache-dir "${ZCCACHE_CACHE_DIR%/zccache}" --json
+
+# Only the registry and compiler snapshot are available. Use a new target
+# even if a caller provided CARGO_TARGET_DIR or the fixture included target/.
+empty_target="$(mktemp -d)"
+soldr cargo build --release --locked --target-dir "$empty_target" \
+  --message-format=json-render-diagnostics \
+  > "$artifact/compiler-messages.jsonl" \
+  2> "$artifact/compiler-stderr.log"
+test "$("$empty_target/release/cook-rematerialization-fixture")" = '{"value":42}'
+python3 /repo/tests/cook-rematerialization/assert_cache_hits.py \
+  "$artifact/compiler-messages.jsonl" \
+  "$artifact/compiler-stderr.log" \
+  "$artifact/compiler-report.json"
+
+# The closure must still avoid all external rebuilds, even if the compiler
+# could satisfy them from cache. Keep its target and evidence separate.
 soldr hydrate --archive "$artifact/cook.tar.zst" --cache-dir target --workspace "$workspace" --json
 
 test -n "$(find target/release/build -type f -name 'build-script-build*' -print -quit)"
 
 started_ns="$(date +%s%N)"
-soldr cargo build --release --locked -vv \
+soldr cargo build --release --locked --target-dir target -vv \
   --message-format=json-render-diagnostics \
   > "$artifact/warm-messages.jsonl" \
   2> "$artifact/warm-stderr.log"
@@ -49,4 +60,4 @@ test "$(target/release/cook-rematerialization-fixture)" = '{"value":42}'
 python3 /repo/tests/cook-rematerialization/assert_cache_hits.py \
   "$artifact/warm-messages.jsonl" \
   "$artifact/warm-stderr.log" \
-  "$artifact/warm-report.json"
+  "$artifact/warm-report.json" --closure
