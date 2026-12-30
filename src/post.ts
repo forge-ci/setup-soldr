@@ -190,7 +190,7 @@ interface SoldrCacheReportSummary {
   soldr_version?: string;
   managed_zccache_version?: string;
   error?: string;
-  /** Verbatim copy of `soldr cache report --json` stdout, parsed. */
+  /** Parsed CLI report, scoped to the current job when a baseline is available. */
   report?: Record<string, unknown>;
 }
 
@@ -905,6 +905,51 @@ function collectSessionFileCandidates(
   return out;
 }
 
+function statsMtime(file: string): number | undefined {
+  try {
+    return Math.floor(fs.statSync(file).mtimeMs);
+  } catch {
+    return undefined;
+  }
+}
+
+// The CLI prefers workspace history, which can still point to a previous job
+// when the current build only wrote logs/last-session-stats.json (soldr#5892).
+// Never attach the old diagnoses, journal, or rollups to replacement counters.
+export function selectJobCacheReport(
+  summary: SoldrCacheReportSummary,
+  direct: ZccacheSessionSummary,
+  baseline: number | undefined,
+): SoldrCacheReportSummary {
+  const report = summary.report;
+  if (baseline === undefined || !report?.last_session || summary.status !== "ok") return summary;
+  const written = numberStat(report, "stats_written_at") ??
+    (typeof report.session_stats_path === "string" ? statsMtime(report.session_stats_path) : undefined);
+  if (written !== undefined && written >= baseline) return summary;
+
+  const mtime = statsMtime(direct.stats_path);
+  const stats = direct.status === "ok" && mtime !== undefined && mtime >= baseline ? direct.stats : undefined;
+  return {
+    ...summary,
+    report: {
+      schema_version: report.schema_version,
+      command: report.command,
+      soldr_version: report.soldr_version,
+      managed_zccache_version: report.managed_zccache_version,
+      session_source: stats ? "job-stats" : "unavailable",
+      session_stats_path: direct.stats_path,
+      session_stats_present: Boolean(stats),
+      stats_written_at: stats ? mtime : null,
+      session_id: stats?.session_id ?? null,
+      last_session: stats ?? null,
+      journal_present: false,
+      rollups: null,
+      diagnoses: [],
+      notes: ["Discarded cache report without current-job provenance."],
+    },
+  };
+}
+
 export function buildFinalCacheSummary(
   result: ResolveResult,
   state: RestoreState,
@@ -915,6 +960,9 @@ export function buildFinalCacheSummary(
   },
   passthrough = false,
 ): FinalCacheSummary {
+  const baseline = readBuildCacheBaselineMs();
+  const direct = readZccacheSessionSummary(result.buildCache.path);
+  const report = readSoldrCacheReport(getEnvTrimmed(EnvKey.SOLDR_BINARY) || undefined, passthrough);
   return {
     schema_version: 1,
     setup_cache: cacheLayerSummary({
@@ -945,15 +993,18 @@ export function buildFinalCacheSummary(
       matchedKey: state.cargoRegistryCacheMatchedKey,
       save: saves.cargoRegistryCache,
     }),
-    zccache_session: readZccacheSessionSummary(result.buildCache.path),
-    compile_cache_report: readSoldrCacheReport(getEnvTrimmed(EnvKey.SOLDR_BINARY) || undefined, passthrough),
+    zccache_session: baseline !== undefined && (statsMtime(direct.stats_path) ?? 0) < baseline
+      ? { stats_path: direct.stats_path, present: false, status: "missing" }
+      : direct,
+    compile_cache_report: selectJobCacheReport(report, direct, baseline),
     // PR4 — walk the per-session archive that soldr#379's
     // `cache shutdown --archive-logs` populates between cargo invocations
     // and roll the per-session stats up into a single job-wide aggregate.
     // Empty archive (no archival happened, or only one session ran) leaves
     // `sessionCount=0`, which makes the renderer / outputs no-op.
     multi_session_rollup: aggregateSessions(
-      collectArchivedSessionStats(path.join(result.buildCache.path, "logs", "archive")),
+      collectArchivedSessionStats(path.join(result.buildCache.path, "logs", "archive"),
+        (file) => baseline === undefined || (statsMtime(file) ?? 0) >= baseline),
     ),
   };
 }
@@ -1317,6 +1368,11 @@ function logFinalCacheSummary(summary: FinalCacheSummary, log: (msg: string) => 
   );
   log(`final zccache session stats: ${zccacheOneLine(summary.zccache_session)}`);
   log(`compile cache report: ${compileCacheReportOneLine(summary.compile_cache_report)}`);
+  const rollup = summary.multi_session_rollup;
+  if (rollup.sessionCount > 1) {
+    const rate = rollup.overallHitRate === null ? "n/a" : `${(rollup.overallHitRate * 100).toFixed(1)}%`;
+    log(`compile cache archives: sessions=${rollup.sessionCount} hits=${rollup.totalHits} misses=${rollup.totalMisses} hit_rate=${rate}`);
+  }
 }
 
 function compileCacheReportOneLine(report: SoldrCacheReportSummary): string {
@@ -1325,13 +1381,15 @@ function compileCacheReportOneLine(report: SoldrCacheReportSummary): string {
   }
   const lastSession = report.report["last_session"] as Record<string, unknown> | null;
   if (!lastSession) {
+    if (report.report.session_source === "unavailable") return "unavailable (discarded stale or undated CLI report)";
     return `ok (no last_session yet, soldr ${report.soldr_version ?? "?"})`;
   }
   const hits = numberStat(lastSession, "hits") ?? 0;
   const misses = numberStat(lastSession, "misses") ?? 0;
   const rate = numberStat(lastSession, "hit_rate");
   const rateText = rate === undefined ? "n/a" : `${(rate * 100).toFixed(1)}%`;
-  return `ok hits=${hits} misses=${misses} hit_rate=${rateText} soldr=${report.soldr_version ?? "?"}`;
+  const source = report.report.session_source === "job-stats" ? " source=job-stats (discarded stale or undated CLI report)" : "";
+  return `ok hits=${hits} misses=${misses} hit_rate=${rateText} soldr=${report.soldr_version ?? "?"}${source}`;
 }
 
 function writeCompileCacheReportFile(
@@ -3299,6 +3357,10 @@ async function runPost(): Promise<void> {
       if (last) {
         jobHits = numberStat(last, "hits") ?? null;
         jobMisses = numberStat(last, "misses") ?? null;
+      } else if (finalSummary.compile_cache_report.report.session_source === "unavailable") {
+        // A rejected report cannot satisfy or bypass the zero-count guard.
+        jobHits = 0;
+        jobMisses = 0;
       }
     }
   }

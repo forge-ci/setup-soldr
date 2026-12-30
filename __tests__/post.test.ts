@@ -969,3 +969,54 @@ test("main records a restored empty registry entry for replacement", async () =>
   const main = fs.readFileSync(path.join(process.cwd(), "src", "main.ts"), "utf8");
   assert.ok(main.includes("core.saveState(UNUSABLE_REGISTRY_STATE, matched);"));
 });
+
+test("post excludes stale workspace reports and archived sessions on a persistent runner (soldr#5892)", async () => {
+  const { buildFinalCacheSummary, selectJobCacheReport } = await import("../src/post.js");
+  const root = mkTmp("post-stale-cache-");
+  const original = process.env["STATE_buildCacheBaselineMs"];
+  try {
+    process.env["STATE_buildCacheBaselineMs"] = String(Date.now() - 10000);
+    const stats = { status: "ok", hits: 0, misses: 795, hit_rate: 0 };
+    const write = (dir: string, misses: number, stale = false): void => {
+      const file = path.join(root, "logs", dir, "last-session-stats.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ ...stats, misses }));
+      if (stale) fs.utimesSync(file, 1000, 1000);
+    };
+    write("archive/restored", 6, true);
+    write("archive/build", 255);
+    write("archive/test", 795);
+    write("", 795);
+    const layer = { key: "k" };
+    const summary = buildFinalCacheSummary(
+      { setupCache: layer, targetCache: layer, cargoRegistryCache: layer, buildCache: { ...layer, path: root } } as Parameters<typeof buildFinalCacheSummary>[0],
+      { setupCacheMatchedKey: "", targetCacheMatchedKey: "", cargoRegistryCacheMatchedKey: "", buildCacheMatchedKey: "" } as Parameters<typeof buildFinalCacheSummary>[1],
+      { buildCache: { status: "disabled" }, cargoRegistryCache: { status: "disabled" }, targetCache: { status: "disabled" } },
+    );
+    const baseline = Number(process.env["STATE_buildCacheBaselineMs"]);
+    const stale = {
+      status: "ok" as const,
+      report: {
+        stats_written_at: baseline - 1,
+        last_session: { hits: 268, misses: 6, hit_rate: 268 / 274 },
+        diagnoses: ["obsolete"],
+      },
+    };
+    const direct = summary.zccache_session;
+    const selected = selectJobCacheReport(stale, direct, baseline);
+    assert.deepEqual(selected.report?.last_session, stats);
+    assert.deepEqual(selected.report?.diagnoses, []);
+    assert.equal(selected.report?.session_source, "job-stats");
+    assert.equal(selectJobCacheReport(stale, direct, undefined), stale);
+    assert.equal(selectJobCacheReport(stale, direct, baseline - 1), stale);
+    fs.utimesSync(direct.stats_path, 1000, 1000);
+    assert.equal(selectJobCacheReport(stale, direct, baseline).report?.last_session, null);
+    assert.equal(summary.multi_session_rollup.totalMisses, 1050);
+    assert.equal(summary.multi_session_rollup.sessionCount, 2);
+    assert.equal(summary.multi_session_rollup.overallHitRate, 0);
+  } finally {
+    if (original === undefined) delete process.env["STATE_buildCacheBaselineMs"];
+    else process.env["STATE_buildCacheBaselineMs"] = original;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
