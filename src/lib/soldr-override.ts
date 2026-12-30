@@ -68,10 +68,10 @@ export function parseSoldrOverride(env: NodeJS.ProcessEnv = process.env): SoldrO
     return null;
   }
   if (!SHA256_RE.test(sha256)) {
-    throw new Error(`${OVERRIDE_URL_ENV} requires ${OVERRIDE_SHA256_ENV} (64 hex chars); got ${JSON.stringify(sha256)}`);
+    throw new Error(`${OVERRIDE_URL_ENV} requires ${OVERRIDE_SHA256_ENV} (64 hex chars)`);
   }
   if (version && !VERSION_RE.test(version)) {
-    throw new Error(`${OVERRIDE_VERSION_ENV} must be a semver version, got ${JSON.stringify(version)}`);
+    throw new Error(`${OVERRIDE_VERSION_ENV} must be a semver version`);
   }
   let localPath: string | null = null;
   let pathname: string;
@@ -84,12 +84,12 @@ export function parseSoldrOverride(env: NodeJS.ProcessEnv = process.env): SoldrO
     localPath = url;
     pathname = url;
   } else {
-    throw new Error(`${OVERRIDE_URL_ENV} must be an http(s):// or file:// URL or an absolute path, got ${JSON.stringify(url)}`);
+    throw new Error(`${OVERRIDE_URL_ENV} must be an http(s):// or file:// URL or an absolute path`);
   }
   const name = path.posix.basename(pathname.replaceAll("\\", "/"));
   const ext = archiveExt(name);
   if (!ext) {
-    throw new Error(`${OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive, got ${JSON.stringify(name)}`);
+    throw new Error(`${OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive`);
   }
   return {
     source: "operator override",
@@ -102,15 +102,25 @@ export function parseSoldrOverride(env: NodeJS.ProcessEnv = process.env): SoldrO
   };
 }
 
+/** Keep arbitrary inputs and binary output out of Markdown and annotations. */
+export function displayVersion(version: string): string {
+  return version.length <= 96 && (VERSION_RE.test(version) || /^dev-[0-9a-f]{40}$/i.test(version))
+    ? version : "unrecognized";
+}
+
 /** The one-line banner every override install prints. */
 export function overrideBanner(override: SoldrOverride, action: "installing" | "reusing"): string {
   const description = override.source === "built-in patch" ? "built-in patch" : `SOLDR OVERRIDE (${OVERRIDE_URL_ENV})`;
-  return `setup-soldr: ${description} ${action} soldr ${override.version} ` +
-    `from ${override.url} sha256=${override.sha256}`;
+  const label = override.version.startsWith("override-") ? "by digest" : displayVersion(override.version);
+  return `setup-soldr: ${description} ${action} soldr ${label} sha256=${override.sha256}`;
 }
 
 /** Copy a local override archive to `destination`. */
 export function copyLocalOverride(override: SoldrOverride, destination: string): void {
   if (!override.localPath) throw new Error("override is not a local file");
-  fs.copyFileSync(override.localPath, destination);
+  try {
+    fs.copyFileSync(override.localPath, destination);
+  } catch {
+    throw new Error("could not copy local soldr override archive");
+  }
 }

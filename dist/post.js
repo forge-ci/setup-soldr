@@ -57004,7 +57004,16 @@ async function retryMetadataRequest(request, retry = {}) {
         ...retry,
     }, message => core.info(`release lookup ${message}`));
 }
-async function downloadOnce(url, dest, headers, signal, now) {
+// A fetch error can include a signed URL in its message or its cause.
+// Preserve the retry classification without exposing either on private downloads.
+function downloadNetworkError(source, privateSource, error) {
+    const prefix = `download failed for ${source}: network error: `;
+    if (privateSource)
+        return new Error(prefix + "request failed");
+    return new Error(prefix + (error instanceof Error ? error.message : String(error)), { cause: error });
+}
+async function downloadOnce(url, dest, headers, signal, now, privateSource = false) {
+    const source = privateSource ? "soldr override" : url;
     // Never leave (or reuse) a stale/partial file from a previous attempt.
     fs.rmSync(dest, { force: true });
     let buffer;
@@ -57012,15 +57021,14 @@ async function downloadOnce(url, dest, headers, signal, now) {
         const response = await fetch(url, { headers, signal });
         if (!response.ok || !response.body) {
             await response.body?.cancel();
-            throw httpError(`download failed for ${url}: HTTP ${response.status}`, response, now);
+            throw httpError(`download failed for ${source}: HTTP ${response.status}`, response, now);
         }
         buffer = Buffer.from(await response.arrayBuffer());
     }
     catch (error) {
         if (error instanceof Error && error.message.startsWith("download failed for "))
             throw error;
-        const detail = error instanceof Error ? error.message : String(error);
-        throw new Error(`download failed for ${url}: network error: ${detail}`, { cause: error });
+        throw downloadNetworkError(source, privateSource, error);
     }
     signal.throwIfAborted();
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -57032,7 +57040,7 @@ async function downloadWithHeaders(url, dest, headers, retry = {}, signal) {
     // delay; integrity (SHA-256 / trust mode) is checked by callers afterwards
     // against the final, fully re-downloaded file. A caller's signal means one
     // bounded optional attempt (a mirror), never a retry.
-    await retryWithBackoff(timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)()), isRetryableDownloadError, {
+    await retryWithBackoff(timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)(), retry.privateSource), isRetryableDownloadError, {
         delayMs: DOWNLOAD_RETRY_DELAY_MS,
         totalMs: exports.DOWNLOAD_TOTAL_MS,
         attemptTimeoutMs: DOWNLOAD_ATTEMPT_TIMEOUT_MS,
@@ -57534,7 +57542,7 @@ async function installSoldrOverride(opts) {
         const current = await installedVersion(binaryPath);
         if (current !== null && expectVersion(current)) {
             exportBundledCargoChefIfPresent(installDir, binaryName);
-            notice(`${(0, soldr_override_js_1.overrideBanner)(override, "reusing")} (reports ${current}) at ${binaryPath}`);
+            notice(`${(0, soldr_override_js_1.overrideBanner)(override, "reusing")} (reports ${(0, soldr_override_js_1.displayVersion)(current)})`);
             setOutput("installed_version", current);
             return current;
         }
@@ -57548,14 +57556,14 @@ async function installSoldrOverride(opts) {
         }
         else {
             // No mirror: the override URL is already the fleet's local cache.
-            await (opts.download ?? downloadWithHeaders)(override.url, archivePath, { "User-Agent": "setup-soldr-action" });
+            await (opts.download ?? downloadWithHeaders)(override.url, archivePath, { "User-Agent": "setup-soldr-action" }, { privateSource: true });
         }
         verifyDownloadedAsset(archivePath, override.sha256);
         const tree = path.join(tmp, "extract");
         await extractBinary(archivePath, override.archiveExt, binaryName, tree);
         const sourceBinary = findFile(tree, binaryName);
         if (!sourceBinary)
-            throw new Error(`override archive ${override.name} did not contain ${binaryName}`);
+            throw new Error(`override archive did not contain ${binaryName}`);
         clearBundledReleasePayload(installDir, binaryName);
         fs.copyFileSync(sourceBinary, binaryPath);
         if (process.platform !== "win32")
@@ -57575,7 +57583,7 @@ async function installSoldrOverride(opts) {
     }
     const installed = await installedVersion(binaryPath);
     if (installed === null || !expectVersion(installed)) {
-        throw new Error(`SETUP_SOLDR_SOLDR_URL archive reports soldr ${installed ?? "(no valid version)"}, ` +
+        throw new Error(`SETUP_SOLDR_SOLDR_URL archive reports soldr ${installed ? (0, soldr_override_js_1.displayVersion)(installed) : "(no valid version)"}, ` +
             `expected ${override.version}`);
     }
     const sourceMetadata = sourceMetadataPath(installDir);
@@ -57588,7 +57596,7 @@ async function installSoldrOverride(opts) {
         asset_name: override.name,
         sha256: override.sha256,
     });
-    notice(`setup-soldr: SOLDR OVERRIDE installed soldr ${installed} at ${binaryPath} (sha256=${override.sha256})`);
+    notice(`setup-soldr: installed soldr ${(0, soldr_override_js_1.displayVersion)(installed)} (sha256=${override.sha256})`);
     setOutput("installed_version", installed);
     return installed;
 }
@@ -65030,6 +65038,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.OVERRIDE_VERSION_ENV = exports.OVERRIDE_SHA256_ENV = exports.OVERRIDE_URL_ENV = void 0;
 exports.parseSoldrOverride = parseSoldrOverride;
+exports.displayVersion = displayVersion;
 exports.overrideBanner = overrideBanner;
 exports.copyLocalOverride = copyLocalOverride;
 const fs = __importStar(__nccwpck_require__(73024));
@@ -65067,10 +65076,10 @@ function parseSoldrOverride(env = process.env) {
         return null;
     }
     if (!SHA256_RE.test(sha256)) {
-        throw new Error(`${exports.OVERRIDE_URL_ENV} requires ${exports.OVERRIDE_SHA256_ENV} (64 hex chars); got ${JSON.stringify(sha256)}`);
+        throw new Error(`${exports.OVERRIDE_URL_ENV} requires ${exports.OVERRIDE_SHA256_ENV} (64 hex chars)`);
     }
     if (version && !VERSION_RE.test(version)) {
-        throw new Error(`${exports.OVERRIDE_VERSION_ENV} must be a semver version, got ${JSON.stringify(version)}`);
+        throw new Error(`${exports.OVERRIDE_VERSION_ENV} must be a semver version`);
     }
     let localPath = null;
     let pathname;
@@ -65086,12 +65095,12 @@ function parseSoldrOverride(env = process.env) {
         pathname = url;
     }
     else {
-        throw new Error(`${exports.OVERRIDE_URL_ENV} must be an http(s):// or file:// URL or an absolute path, got ${JSON.stringify(url)}`);
+        throw new Error(`${exports.OVERRIDE_URL_ENV} must be an http(s):// or file:// URL or an absolute path`);
     }
     const name = path.posix.basename(pathname.replaceAll("\\", "/"));
     const ext = archiveExt(name);
     if (!ext) {
-        throw new Error(`${exports.OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive, got ${JSON.stringify(name)}`);
+        throw new Error(`${exports.OVERRIDE_URL_ENV} must name a .tar.zst, .tar.gz or .zip soldr archive`);
     }
     return {
         source: "operator override",
@@ -65103,17 +65112,27 @@ function parseSoldrOverride(env = process.env) {
         archiveExt: ext,
     };
 }
+/** Keep arbitrary inputs and binary output out of Markdown and annotations. */
+function displayVersion(version) {
+    return version.length <= 96 && (VERSION_RE.test(version) || /^dev-[0-9a-f]{40}$/i.test(version))
+        ? version : "unrecognized";
+}
 /** The one-line banner every override install prints. */
 function overrideBanner(override, action) {
     const description = override.source === "built-in patch" ? "built-in patch" : `SOLDR OVERRIDE (${exports.OVERRIDE_URL_ENV})`;
-    return `setup-soldr: ${description} ${action} soldr ${override.version} ` +
-        `from ${override.url} sha256=${override.sha256}`;
+    const label = override.version.startsWith("override-") ? "by digest" : displayVersion(override.version);
+    return `setup-soldr: ${description} ${action} soldr ${label} sha256=${override.sha256}`;
 }
 /** Copy a local override archive to `destination`. */
 function copyLocalOverride(override, destination) {
     if (!override.localPath)
         throw new Error("override is not a local file");
-    fs.copyFileSync(override.localPath, destination);
+    try {
+        fs.copyFileSync(override.localPath, destination);
+    }
+    catch {
+        throw new Error("could not copy local soldr override archive");
+    }
 }
 
 
@@ -68767,6 +68786,7 @@ async function finishLazySetup(opts) {
     core.saveState("soldrRuntimeVersion", verify.soldrVersion);
     opts.logger.log("setup-soldr: lazy verdict mode — every check this job ran last time already passed with these inputs; " +
         "toolchain and build caches were not restored (soldr provisions on demand if a check misses).");
+    return verify;
 }
 /** Post step: publish this run's verdicts and job manifest. */
 async function verdictPost(opts) {
@@ -69016,7 +69036,8 @@ async function verifySoldr(opts) {
     else if (!isTransientZccacheStatusFailure(status.combined)) {
         throw new Error(`soldr status --json failed (exit ${status.code}):\n${status.combined}`);
     }
-    return { soldrVersion };
+    const buildCommit = payload["build_commit"];
+    return typeof buildCommit === "string" ? { soldrVersion, buildCommit } : { soldrVersion };
 }
 
 

@@ -203,7 +203,7 @@
       ]
     },
     {
-      "why": "Cache layers: keys, eviction, ancestor/S3/verdict caches, zccache state, compile journal, mtime snapshots, stats.",
+      "why": "Cache layers: keys, eviction, ancestor/S3 caches, zccache state, compile journal, mtime snapshots, stats.",
       "paths": [
         "src/lib/ancestor-cache*.ts",
         "src/lib/cache-eviction.ts",
@@ -221,7 +221,6 @@
         "src/lib/snapshot-remote.ts",
         "src/lib/shutdown-cache.ts",
         "src/lib/stats-collector.ts",
-        "src/lib/verdict-*.ts",
         "src/lib/yank-audit.ts",
         "src/lib/yank-evict.ts",
         "src/lib/zccache-seed.ts",
@@ -235,7 +234,7 @@
       ]
     },
     {
-      "why": "soldr install / tool caches: read by both the cache tests (through post.ts) and the toolchain tests.",
+      "why": "soldr install, lazy verdict setup and tool caches: read by both the cache tests (through post.ts) and the toolchain tests.",
       "paths": [
         "src/lib/bundle-tool-cache.ts",
         "src/lib/cargo-registry-archive.ts",
@@ -250,6 +249,7 @@
         "src/lib/soldr-*.cjs",
         "src/lib/soldr-*.d.cts",
         "src/lib/tool-cache-store.ts",
+        "src/lib/verdict-*.ts",
         "src/lib/verify-soldr.ts",
         "src/lib/input-parsers.ts"
       ],

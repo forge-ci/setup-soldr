@@ -9,6 +9,7 @@ import { createLogger } from "./log-utils.js";
 
 export interface VerifyResult {
   soldrVersion: string;
+  buildCommit?: string;
 }
 
 interface VersionTuple {
@@ -190,5 +191,6 @@ export async function verifySoldr(opts: {
     throw new Error(`soldr status --json failed (exit ${status.code}):\n${status.combined}`);
   }
 
-  return { soldrVersion };
+  const buildCommit = payload["build_commit"];
+  return typeof buildCommit === "string" ? { soldrVersion, buildCommit } : { soldrVersion };
 }

@@ -1223,9 +1223,12 @@ build without editing workflows, by setting job (or runner) environment:
 | `SETUP_SOLDR_SOLDR_VERSION` | optional, e.g. `0.9.67+dell.0a6491f5abcd`; the installed binary must report exactly this |
 
 The override replaces the `version` input (and `latest`); an explicit `ref`
-or `source-path` still wins. The step prints a `SOLDR OVERRIDE` notice naming
-the version, URL and sha256, and the soldr-mini-cache is skipped. gh-runner
-injects these on the Dell runners (gh-runner#930).
+or `source-path` still wins. gh-runner injects these on Dell runners (gh-runner#930).
+After verification, an active override raises a `SOLDR OVERRIDE` warning.
+The job summary shows the original request, the installed version reported by
+`soldr version --json`, its source and, when available, the build commit and
+Dell runner identity. Cached installs and lazy verdict hits report the same
+information. The warning and summary omit the archive URL and local paths.
 
 ### Built-in patched soldr (default pin)
 
