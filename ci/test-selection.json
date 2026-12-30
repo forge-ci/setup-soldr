@@ -305,12 +305,21 @@
         ".github/workflows/update-v0-tag.yml",
         ".github/workflows/update-dev-tag.yml",
         ".github/workflows/cook-downstream-rematerialization.yml",
-        "scripts/delete-run-scoped-caches.mjs",
+        "scripts/delete-run-scoped-caches.mjs"
+      ],
+      "suites": [
+        "contract"
+      ]
+    },
+    {
+      "why": "Generated defaults are checked by release readiness and the bump tests.",
+      "paths": [
         "scripts/check-default-release-readiness.mjs",
         "scripts/check-default-release-readiness.d.mts"
       ],
       "suites": [
-        "contract"
+        "contract",
+        "toolchain"
       ]
     },
     {

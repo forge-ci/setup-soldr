@@ -16,6 +16,7 @@ import {
   resolveManifestWorkspace,
   resolveSetup,
 } from "../src/lib/resolve-setup.js";
+import { STABLE_SOLDR_VERSION } from "../src/lib/default-soldr-version.js";
 import { createLogger } from "../src/lib/log-utils.js";
 import { supportsLayeredCookCache } from "../src/lib/cook-cache.js";
 import { prepareDylint } from "../src/lib/prepare-dylint.js";
@@ -1377,6 +1378,36 @@ test("source-path bypasses release lookup and keys caches on the pinned checkout
   }
 });
 
+test("@dev selects only published GNU hosts for automatic inputs and never changes explicit pins", async () => {
+  const dev = `dev-${"a".repeat(40)}`;
+  const other = `dev-${"b".repeat(40)}`;
+  const { root, workspace, runnerTemp } = makeWorkspace({ withLockfile: true });
+  for (const arch of ["x86_64", "aarch64"]) {
+    for (const [suffix, libc, supported] of [
+      ["unknown-linux-gnu", "glibc", true],
+      ["unknown-linux-gnu", "musl", false],
+      ["pc-windows-msvc", "msvc", false],
+      ["apple-darwin", "darwin", false],
+    ] as const) {
+      const target = `${arch}-${suffix}`;
+      const automatic = supported ? dev : `v${STABLE_SOLDR_VERSION}`;
+      for (const [input, expected] of [
+        ["default", automatic], ["", automatic], [dev, dev], [other, other], ["0.9.69", "v0.9.69"],
+      ] as const) {
+        const ctx = makeContext(root, workspace, runnerTemp);
+        ctx.env = withInputs(ctx.env, { INPUT_VERSION: input, INPUT_REPO: "forge-ci/soldr", INPUT_TOOLCHAIN: "1.94.1" });
+        const result = await resolveSetup(ctx, readRawInputs(ctx.env), {
+          defaultVersion: dev,
+          releaseHost: () => ({ target, libc }),
+          fetchReleaseTag: async () => { throw new Error("pinned versions cannot query latest"); },
+          systemRustupOverride: async () => false,
+        });
+        assert.equal(result.soldrVersionResolved, expected, `${target} ${libc} input=${input}`);
+      }
+    }
+  }
+});
+
 test("dev-<40-hex> default isolates cache keys from stable releases and supports modern cache features", async () => {
   const devTag = `dev-${"c".repeat(40)}`;
   const { root, workspace, runnerTemp } = makeWorkspace({
@@ -1395,6 +1426,7 @@ test("dev-<40-hex> default isolates cache keys from stable releases and supports
     });
     const devResult = await resolveSetup(devCtx, readRawInputs(devCtx.env), {
       defaultVersion: devTag,
+      releaseHost: () => ({ target: "x86_64-unknown-linux-gnu", libc: "glibc" }),
       fetchReleaseTag: async () => {
         throw new Error("dev default must not query /releases/latest");
       },

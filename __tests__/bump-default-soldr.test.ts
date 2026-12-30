@@ -25,7 +25,7 @@ const knownTools = (dylint: string, link = dylint): string =>
     .join("\n");
 
 const BUMP_FILES: Record<string, string> = {
-  "src/lib/default-soldr-version.ts": 'export const DEFAULT_SOLDR_VERSION = "0.9.69";\n',
+  "src/lib/default-soldr-version.ts": 'export const DEFAULT_SOLDR_VERSION = "0.9.69";\nexport const STABLE_SOLDR_VERSION = "0.9.69";\n',
   "action.yml": 'inputs:\n  version:\n    default: "0.9.69"\n',
   "README.md": "The default Soldr version is `0.9.69`.\n",
   "tests/test_action_target_cache_wiring.py": 'EXPECTED_SOLDR_DEFAULT_VERSION = "0.9.69"\n',
@@ -45,6 +45,8 @@ async function bumpIn(
   try {
     const { bumpDefaultSoldr } = await import("../scripts/bump-default-soldr.mjs");
     result = await bumpDefaultSoldr(requested, { root, fetchKnownTools, ...options });
+    const { readActionDefaultVersion } = await import("../scripts/check-default-release-readiness.mjs");
+    assert.equal(readActionDefaultVersion(join(root, "action.yml")), requested.toLowerCase());
   } catch (err) {
     error = (err as Error).message;
   }
@@ -67,6 +69,7 @@ test("bump accepts a soldr release whose Dylint pin matches the table", async ()
   assert.equal(outcome.error, "");
   assert.equal(outcome.result, "bumped 0.9.69 -> 0.9.70");
   assert.deepEqual(asked, ["0.9.70"]);
+  assert.match(outcome.files["src/lib/default-soldr-version.ts"] ?? "", /STABLE_SOLDR_VERSION = "0.9.70"/);
 });
 
 test("bump refuses a stale Dylint pin table", async () => {
@@ -119,13 +122,13 @@ test("bump accepts dev-<40-hex> with channel=dev or allowDev=true and normalizes
     assert.deepEqual(asked, [canonicalTag]);
     assert.equal(
       outcome.files["src/lib/default-soldr-version.ts"],
-      `export const DEFAULT_SOLDR_VERSION = "${canonicalTag}";\n`,
+      `export const DEFAULT_SOLDR_VERSION = "${canonicalTag}";\nexport const STABLE_SOLDR_VERSION = "0.9.69";\n`,
     );
-    assert.match(outcome.files["action.yml"] ?? "", new RegExp(`default: "${canonicalTag}"`));
+    assert.match(outcome.files["action.yml"] ?? "", /default: "default"/);
     assert.equal(outcome.files["README.md"], `The default Soldr version is \`${canonicalTag}\`.\n`);
     assert.equal(
       outcome.files["tests/test_action_target_cache_wiring.py"],
-      `EXPECTED_SOLDR_DEFAULT_VERSION = "${canonicalTag}"\n`,
+      `EXPECTED_SOLDR_DEFAULT_VERSION = "default"\n`,
     );
   }
 });
