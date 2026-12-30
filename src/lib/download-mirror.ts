@@ -97,15 +97,16 @@ function runnerReleaseMirror(url: string, env: Env): string {
 export async function withMirror<T>(
   url: string,
   env: Env,
-  attempt: (url: string, viaMirror: boolean, signal?: AbortSignal) => Promise<T>,
+  attempt: (url: string, viaMirror: boolean, signal?: AbortSignal, progress?: () => void) => Promise<T>,
   warn: (message: string) => void = (m) => core.warning(m),
   budget = new OptionalAttemptBudget(),
+  transferMaxMs?: number,
 ): Promise<T> {
   const mirror = resolveDownloadMirror("", env) || runnerReleaseMirror(url, env);
   const target = mirrorUrl(url, mirror);
   if (target === url) return attempt(url, false);
   if (isMirrorStrict(env)) return attempt(target, true);
-  const result = await budget.run((signal) => attempt(target, true, signal));
+  const result = await budget.run((signal, _, progress) => attempt(target, true, signal, progress), undefined, transferMaxMs);
   if (result.kind === "completed") return result.value;
   const detail = result.error instanceof Error ? result.error.message : String(result.error);
   const origin = new URL(target).origin;

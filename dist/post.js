@@ -55870,14 +55870,14 @@ function runnerReleaseMirror(url, env) {
  * throws (unless strict). The attempt must verify integrity itself, so a
  * tampered mirror response fails here and is never accepted.
  */
-async function withMirror(url, env, attempt, warn = (m) => core.warning(m), budget = new optional_attempt_js_1.OptionalAttemptBudget()) {
+async function withMirror(url, env, attempt, warn = (m) => core.warning(m), budget = new optional_attempt_js_1.OptionalAttemptBudget(), transferMaxMs) {
     const mirror = resolveDownloadMirror("", env) || runnerReleaseMirror(url, env);
     const target = mirrorUrl(url, mirror);
     if (target === url)
         return attempt(url, false);
     if (isMirrorStrict(env))
         return attempt(target, true);
-    const result = await budget.run((signal) => attempt(target, true, signal));
+    const result = await budget.run((signal, _, progress) => attempt(target, true, signal, progress), undefined, transferMaxMs);
     if (result.kind === "completed")
         return result.value;
     const detail = result.error instanceof Error ? result.error.message : String(result.error);
@@ -57162,6 +57162,7 @@ const DOWNLOAD_RETRY_DELAY_MS = exports.DOWNLOAD_RETRY_BUDGET_MS / (2 ** (export
 // abandoned while there is still time to retry (setup-soldr#668).
 exports.DOWNLOAD_TOTAL_MS = 360_000;
 const DOWNLOAD_ATTEMPT_TIMEOUT_MS = 180_000;
+const MIRROR_TRANSFER_TIMEOUT_MS = 60_000;
 const METADATA_ATTEMPTS = 5;
 const METADATA_RETRY_DELAY_MS = 2_000;
 const METADATA_TOTAL_MS = 90_000;
@@ -57246,7 +57247,7 @@ function downloadNetworkError(source, privateSource, error) {
         return new Error(prefix + "request failed");
     return new Error(prefix + (error instanceof Error ? error.message : String(error)), { cause: error });
 }
-async function downloadOnce(url, dest, headers, signal, now, privateSource = false) {
+async function downloadOnce(url, dest, headers, signal, now, privateSource = false, progress) {
     const source = privateSource ? "soldr override" : url;
     // Never leave (or reuse) a stale/partial file from a previous attempt.
     fs.rmSync(dest, { force: true });
@@ -57257,7 +57258,19 @@ async function downloadOnce(url, dest, headers, signal, now, privateSource = fal
             await response.body?.cancel();
             throw httpError(`download failed for ${source}: HTTP ${response.status}`, response, now);
         }
-        buffer = Buffer.from(await response.arrayBuffer());
+        if (progress) {
+            const monitored = response.body.pipeThrough(new TransformStream({
+                transform(chunk, controller) {
+                    if (chunk.byteLength)
+                        progress();
+                    controller.enqueue(chunk);
+                },
+            }), { signal });
+            buffer = Buffer.from(await new Response(monitored).arrayBuffer());
+        }
+        else {
+            buffer = Buffer.from(await response.arrayBuffer());
+        }
     }
     catch (error) {
         if (error instanceof Error && error.message.startsWith("download failed for "))
@@ -57268,13 +57281,13 @@ async function downloadOnce(url, dest, headers, signal, now, privateSource = fal
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, buffer);
 }
-async function downloadWithHeaders(url, dest, headers, retry = {}, signal) {
+async function downloadWithHeaders(url, dest, headers, retry = {}, signal, progress) {
     // Manual fetch (not tc.downloadTool) for header parity with the Python
     // implementation. Transient GitHub CDN failures are retried with a bounded
     // delay; integrity (SHA-256 / trust mode) is checked by callers afterwards
     // against the final, fully re-downloaded file. A caller's signal means one
     // bounded optional attempt (a mirror), never a retry.
-    await retryWithBackoff(timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)(), retry.privateSource), isRetryableDownloadError, {
+    await retryWithBackoff(timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)(), retry.privateSource, progress), isRetryableDownloadError, {
         delayMs: DOWNLOAD_RETRY_DELAY_MS,
         totalMs: exports.DOWNLOAD_TOTAL_MS,
         attemptTimeoutMs: DOWNLOAD_ATTEMPT_TIMEOUT_MS,
@@ -57464,9 +57477,10 @@ async function downloadReleaseAsset(opts) {
             // #717: a mirror attempt carries no GitHub token, is not retried (a dead
             // mirror must not burn the backoff budget) and is digest-verified before
             // it is accepted; failure falls back to the direct URL once.
-            await (0, download_mirror_js_1.withMirror)(asset.url, env, async (url, viaMirror, signal) => {
+            await (0, download_mirror_js_1.withMirror)(asset.url, env, async (url, viaMirror, signal, progress) => {
+                const started = performance.now();
                 if (viaMirror) {
-                    await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal);
+                    await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal, progress);
                 }
                 else if ((0, pinned_soldr_release_cjs_1.isGitHubAssetUrl)(url)) {
                     await downloadReleaseArchive(asset, archivePath, githubToken, log, retry);
@@ -57475,7 +57489,8 @@ async function downloadReleaseAsset(opts) {
                     await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, retry);
                 }
                 verifyDownloadedAsset(archivePath, asset.expectedSha256);
-            }, log, opts.budget);
+                log(`Verified release archive from ${viaMirror ? "mirror" : "origin"} in ${Math.round(performance.now() - started)}ms`);
+            }, log, opts.budget, MIRROR_TRANSFER_TIMEOUT_MS);
             if (cached)
                 publishNodeArchive(archivePath, cached);
             log("soldr source: github-release");
@@ -60835,23 +60850,36 @@ class OptionalAttemptBudget {
      * Callers pass the signal through to I/O and wait for cancellation to settle
      * before falling back. This keeps a timed-out writer from racing the fallback.
      */
-    async run(operation, maxMs = this.attemptMs) {
+    async run(operation, maxMs = this.attemptMs, transferMaxMs) {
         const now = performance.now();
         this.deadline ??= now + this.totalMs;
         const timeoutMs = Math.ceil(Math.min(this.deadline - now, this.attemptMs, maxMs));
         if (timeoutMs <= 0) {
             return { kind: "timed-out", error: new Error("optional backend time budget exhausted") };
         }
-        const signal = AbortSignal.timeout(timeoutMs);
+        // A release archive must start inside the shared metadata budget. Once
+        // bytes arrive, use an inactivity limit and a non-renewable total cap.
+        const idle = new AbortController();
+        const timer = transferMaxMs === undefined ? undefined
+            : setTimeout(() => idle.abort(), timeoutMs);
+        const signal = transferMaxMs !== undefined
+            ? AbortSignal.any([idle.signal, AbortSignal.timeout(transferMaxMs)])
+            : AbortSignal.timeout(timeoutMs);
         const timeout = () => ({
-            kind: "timed-out", error: new Error(`optional backend timed out after ${timeoutMs}ms`),
+            kind: "timed-out",
+            error: new Error(timer && !idle.signal.aborted
+                ? `optional transfer timed out after ${transferMaxMs}ms`
+                : `optional backend timed out after ${timeoutMs}ms`),
         });
         try {
-            const value = await operation(signal, timeoutMs);
+            const value = await operation(signal, timeoutMs, timer ? () => timer.refresh() : undefined);
             return signal.aborted ? timeout() : { kind: "completed", value };
         }
         catch (error) {
             return signal.aborted ? timeout() : { kind: "failed", error };
+        }
+        finally {
+            clearTimeout(timer);
         }
     }
 }

@@ -1092,6 +1092,7 @@ const DOWNLOAD_RETRY_DELAY_MS = DOWNLOAD_RETRY_BUDGET_MS / (2 ** (DOWNLOAD_ATTEM
 // abandoned while there is still time to retry (setup-soldr#668).
 export const DOWNLOAD_TOTAL_MS = 360_000;
 const DOWNLOAD_ATTEMPT_TIMEOUT_MS = 180_000;
+const MIRROR_TRANSFER_TIMEOUT_MS = 60_000;
 const METADATA_ATTEMPTS = 5;
 const METADATA_RETRY_DELAY_MS = 2_000;
 const METADATA_TOTAL_MS = 90_000;
@@ -1202,7 +1203,7 @@ function downloadNetworkError(source: string, privateSource: boolean, error: unk
   return new Error(prefix + (error instanceof Error ? error.message : String(error)), { cause: error });
 }
 
-async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal: AbortSignal, now: number, privateSource = false): Promise<void> {
+async function downloadOnce(url: string, dest: string, headers: Record<string, string>, signal: AbortSignal, now: number, privateSource = false, progress?: () => void): Promise<void> {
   const source = privateSource ? "soldr override" : url;
   // Never leave (or reuse) a stale/partial file from a previous attempt.
   fs.rmSync(dest, { force: true });
@@ -1213,7 +1214,17 @@ async function downloadOnce(url: string, dest: string, headers: Record<string, s
       await response.body?.cancel();
       throw httpError(`download failed for ${source}: HTTP ${response.status}`, response, now);
     }
-    buffer = Buffer.from(await response.arrayBuffer());
+    if (progress) {
+      const monitored = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          if (chunk.byteLength) progress();
+          controller.enqueue(chunk);
+        },
+      }), { signal });
+      buffer = Buffer.from(await new Response(monitored).arrayBuffer());
+    } else {
+      buffer = Buffer.from(await response.arrayBuffer());
+    }
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("download failed for ")) throw error;
     throw downloadNetworkError(source, privateSource, error);
@@ -1229,6 +1240,7 @@ export async function downloadWithHeaders(
   headers: Record<string, string>,
   retry: RetryOptions & { privateSource?: boolean } = {},
   signal?: AbortSignal,
+  progress?: () => void,
 ): Promise<void> {
   // Manual fetch (not tc.downloadTool) for header parity with the Python
   // implementation. Transient GitHub CDN failures are retried with a bounded
@@ -1236,7 +1248,7 @@ export async function downloadWithHeaders(
   // against the final, fully re-downloaded file. A caller's signal means one
   // bounded optional attempt (a mirror), never a retry.
   await retryWithBackoff(
-    timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)(), retry.privateSource),
+    timeoutMs => downloadOnce(url, dest, headers, signal ?? AbortSignal.timeout(timeoutMs), (retry.now ?? Date.now)(), retry.privateSource, progress),
     isRetryableDownloadError,
     {
       delayMs: DOWNLOAD_RETRY_DELAY_MS,
@@ -1443,16 +1455,18 @@ export async function downloadReleaseAsset(opts: {
       // #717: a mirror attempt carries no GitHub token, is not retried (a dead
       // mirror must not burn the backoff budget) and is digest-verified before
       // it is accepted; failure falls back to the direct URL once.
-      await withMirror(asset.url, env, async (url, viaMirror, signal) => {
+      await withMirror(asset.url, env, async (url, viaMirror, signal, progress) => {
+        const started = performance.now();
         if (viaMirror) {
-          await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal);
+          await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, { ...retry, attempts: 1 }, signal, progress);
         } else if (isGitHubAssetUrl(url)) {
           await downloadReleaseArchive(asset, archivePath, githubToken, log, retry);
         } else {
           await downloadWithHeaders(url, archivePath, { "User-Agent": "setup-soldr-action" }, retry);
         }
         verifyDownloadedAsset(archivePath, asset.expectedSha256);
-      }, log, opts.budget);
+        log(`Verified release archive from ${viaMirror ? "mirror" : "origin"} in ${Math.round(performance.now() - started)}ms`);
+      }, log, opts.budget, MIRROR_TRANSFER_TIMEOUT_MS);
       if (cached) publishNodeArchive(archivePath, cached);
       log("soldr source: github-release");
       return { asset: opts.asset, archivePath };
