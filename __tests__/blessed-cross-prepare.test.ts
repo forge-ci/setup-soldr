@@ -109,6 +109,10 @@ test("prepare args use the installed binary and immutable archive mode", () => {
   );
   assert.throws(() => assertMinimumSoldrVersion("0.8.42"), /0.8.43/);
   assert.doesNotThrow(() => assertMinimumSoldrVersion("0.8.43"));
+  assert.doesNotThrow(() => assertMinimumSoldrVersion("0.9.70+dell.a1b2c3"));
+  for (const invalid of ["0.9", "1", "1.2.3bad", "0.8.43.1", "dev-" + "a".repeat(40)]) {
+    assert.throws(() => assertMinimumSoldrVersion(invalid), /invalid runtime/);
+  }
 });
 
 test("fallback prepare restores old assets, fills gaps, and promotes the exact key", () => {

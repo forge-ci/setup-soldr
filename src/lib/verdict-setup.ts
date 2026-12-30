@@ -29,6 +29,7 @@ import {
 } from "./verdict-cache.js";
 import { allowVerdictSave, gatedVerdictSave } from "./save-policy.js";
 import { ensureShims } from "./ensure-shims.js";
+import { MIN_CROSS_SOLDR_VERSION } from "./blessed-cross-prepare.js";
 import { verifySoldr, type VerifyResult } from "./verify-soldr.js";
 import { restoreCache } from "./symlinked-workspace.js";
 import type { ResolveResult } from "./types.js";
@@ -174,6 +175,7 @@ export async function finishLazySetup(opts: {
     soldrPath: result.soldrPath,
     buildCacheMode: result.buildCache.mode,
     requireRustPlan: false,
+    minimumVersion: result.blessedPrepareCache?.target ? MIN_CROSS_SOLDR_VERSION : undefined,
   });
   core.setOutput("soldr-version", verify.soldrVersion);
   core.setOutput("soldr_version", verify.soldrVersion);

@@ -49023,6 +49023,240 @@ function dagDistances(head, nodes) {
 
 /***/ }),
 
+/***/ 7946:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.MIN_CROSS_SOLDR_VERSION = void 0;
+exports.parseSingleCrossTarget = parseSingleCrossTarget;
+exports.parseDylintTargets = parseDylintTargets;
+exports.prepareTargetsFor = prepareTargetsFor;
+exports.mergeToolchainTargets = mergeToolchainTargets;
+exports.blessedPrepareCacheKey = blessedPrepareCacheKey;
+exports.planBlessedPrepareCache = planBlessedPrepareCache;
+exports.buildPrepareArgs = buildPrepareArgs;
+exports.decideBlessedPrepareCacheUse = decideBlessedPrepareCacheUse;
+exports.validateBlessedPrepareRestore = validateBlessedPrepareRestore;
+exports.assertMinimumSoldrVersion = assertMinimumSoldrVersion;
+exports.executeBlessedPrepare = executeBlessedPrepare;
+const fs = __importStar(__nccwpck_require__(73024));
+const path = __importStar(__nccwpck_require__(76760));
+const exec = __importStar(__nccwpck_require__(95236));
+const cache_keys_js_1 = __nccwpck_require__(15606);
+const TRIPLE = /^[a-z0-9]+(?:_[a-z0-9]+)*-[a-z0-9]+(?:-[a-z0-9]+)+$/;
+function parseSingleCrossTarget(raw) {
+    const values = [...new Set(raw.split(/[\s,]+/).map((v) => v.trim().toLowerCase()).filter(Boolean))].sort();
+    if (values.length === 0)
+        return null;
+    if (values.length > 1) {
+        throw new Error(`cross-targets accepts one target per job because soldr prepare exports one target environment; use a matrix for: ${values.join(", ")}`);
+    }
+    const target = values[0];
+    if (target === "all" || !TRIPLE.test(target) || target.split("-").length < 3) {
+        throw new Error(`cross-targets requires one canonical Rust target triple (for example x86_64-pc-windows-msvc); aliases such as '${target}' are not accepted`);
+    }
+    return target;
+}
+/**
+ * Dylint's `dylint-targets` input, unlike `cross-targets`, legitimately wants
+ * a matrix: one Dylint job type-checks the workspace against several target
+ * triples in a single pass (ci.yml#9). Validate and normalize the whole set;
+ * caller folds it into the Dylint cache identity so each declared target set
+ * gets its own cache generation.
+ */
+function parseDylintTargets(raw) {
+    const values = [...new Set(raw.split(/[\s,]+/).map((v) => v.trim().toLowerCase()).filter(Boolean))].sort();
+    for (const target of values) {
+        if (target === "all" || !TRIPLE.test(target) || target.split("-").length < 3) {
+            throw new Error(`dylint-targets requires canonical Rust target triples (for example x86_64-pc-windows-msvc); aliases such as '${target}' are not accepted`);
+        }
+    }
+    return values;
+}
+function prepareTargetsFor(crossTarget) {
+    return crossTarget === "universal2-apple-darwin"
+        ? ["x86_64-apple-darwin", "aarch64-apple-darwin"]
+        : crossTarget ? [crossTarget] : [];
+}
+function mergeToolchainTargets(existing, crossTarget) {
+    const expanded = prepareTargetsFor(crossTarget);
+    return [...new Set([...existing, ...expanded].map((v) => v.trim().toLowerCase()).filter(Boolean))].sort();
+}
+function blessedPrepareCacheKey(input) {
+    const base = blessedPrepareCacheBase(input);
+    const soldrHash = (0, cache_keys_js_1.shortJsonHash)({ soldr_version: input.soldrVersion.trim() });
+    // #513: honor `cache-key-suffix` like the other cache families so a
+    // run-scoped namespace can be found and deleted by its owner.
+    const suffix = input.keySuffix?.trim() ?? "";
+    return suffix ? `${base}-s${soldrHash}-x${(0, cache_keys_js_1.sanitizeFragment)(suffix)}` : `${base}-s${soldrHash}`;
+}
+function blessedPrepareCacheBase(input) {
+    const repoHash = (0, cache_keys_js_1.shortJsonHash)({ repo: input.soldrRepo.trim() });
+    return `setup-soldr-prepare-v3-${(0, cache_keys_js_1.sanitizeFragment)(input.runnerOs)}-${(0, cache_keys_js_1.sanitizeFragment)(input.runnerArch)}-${(0, cache_keys_js_1.sanitizeFragment)(input.target)}-r${repoHash}`;
+}
+function planBlessedPrepareCache(input) {
+    const target = input.target ?? "";
+    const enabled = input.enabled && input.cacheEnabled && !input.ref.trim() && Boolean(target);
+    // Keep the established archive path even though the key schema is v3:
+    // @actions/cache includes the path list in its internal cache version.
+    const archiveRoot = target
+        ? path.join(input.runnerTemp, "setup-soldr-prepare", "v2", (0, cache_keys_js_1.sanitizeFragment)(target))
+        : "";
+    const archivePaths = target === "universal2-apple-darwin"
+        ? prepareTargetsFor(target).map((realTarget) => path.join(archiveRoot, `${(0, cache_keys_js_1.sanitizeFragment)(realTarget)}.tar.zst`))
+        : target ? [path.join(archiveRoot, "prepared.tar.zst")] : [];
+    // A suffixed (namespaced) key never falls back to another namespace's
+    // entry: the namespace is the isolation boundary (#513).
+    const restoreKeys = enabled && !input.keySuffix?.trim()
+        ? [`${blessedPrepareCacheBase({ ...input, target })}-`]
+        : [];
+    return {
+        enabled,
+        schemaVersion: 3,
+        target,
+        key: enabled ? blessedPrepareCacheKey({ ...input, target }) : "",
+        restoreKeys,
+        archivePath: archivePaths[0] ?? "",
+        archivePaths,
+    };
+}
+function buildPrepareArgs(input) {
+    const args = ["prepare", "--target", input.target];
+    if (input.githubEnv?.trim())
+        args.push("--github-env", input.githubEnv.trim());
+    if (input.restore && input.archivePath)
+        args.push("--restore", input.archivePath);
+    if (input.save && input.archivePath)
+        args.push("--save", input.archivePath);
+    return args;
+}
+function decideBlessedPrepareCacheUse(input) {
+    const effectiveExactHit = input.enabled && input.exactHit && input.archivesExist;
+    const fallbackHit = input.enabled
+        && !input.exactHit
+        && Boolean(input.matchedKey)
+        && input.archivesExist;
+    return {
+        effectiveExactHit,
+        fallbackHit,
+        restore: effectiveExactHit || fallbackHit,
+        save: input.enabled && !effectiveExactHit,
+    };
+}
+/** A matched prepared cache is usable only when every expected archive is non-empty. */
+function validateBlessedPrepareRestore(input) {
+    const exists = input.exists ?? fs.existsSync;
+    const statSize = input.statSize ?? ((file) => fs.statSync(file).size);
+    let archiveBytes = 0;
+    let archivesUsable = input.archivePaths.length > 0;
+    for (const archivePath of input.archivePaths) {
+        try {
+            if (!exists(archivePath)) {
+                archivesUsable = false;
+                continue;
+            }
+            const bytes = statSize(archivePath);
+            archiveBytes += Math.max(0, bytes);
+            if (bytes <= 0)
+                archivesUsable = false;
+        }
+        catch {
+            archivesUsable = false;
+        }
+    }
+    if (input.matchedKey && !archivesUsable) {
+        input.warn?.(`blessed-prepare-cache: matched key=${input.matchedKey} archive=${archiveBytes}B ` +
+            "but one or more prepared archives are missing or empty; treating as miss");
+        return { hit: false, matchedKey: "", archiveBytes, archivesUsable: false };
+    }
+    return { hit: input.hit, matchedKey: input.matchedKey, archiveBytes, archivesUsable };
+}
+exports.MIN_CROSS_SOLDR_VERSION = "0.8.43";
+function parseRuntimeVersion(version) {
+    const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(version.trim());
+    if (!match)
+        return undefined;
+    const numbers = match.slice(1).map(Number);
+    return numbers.every(Number.isSafeInteger) ? numbers : undefined;
+}
+function assertMinimumSoldrVersion(version, minimum = exports.MIN_CROSS_SOLDR_VERSION) {
+    const actual = parseRuntimeVersion(version);
+    const required = parseRuntimeVersion(minimum);
+    if (actual && required) {
+        for (const index of [0, 1, 2]) {
+            if (actual[index] !== required[index]) {
+                if (actual[index] > required[index])
+                    return;
+                throw new Error(`cross-targets requires soldr ${minimum} or newer; installed ${version}`);
+            }
+        }
+        return;
+    }
+    throw new Error(`cross-targets requires soldr ${minimum} or newer; invalid runtime version`);
+}
+/** soldr's own report that every toolchain it used came from outside its
+ * writable roots (for example xwin served from the read-only
+ * `soldr-lower` layer), so `--save` deliberately wrote no archive (#5157). */
+const NOTHING_TO_SAVE_MARKER = "soldr prepare: nothing to save";
+async function executeBlessedPrepare(input) {
+    const run = input.execCommand ?? (async (command, args) => {
+        const result = await exec.getExecOutput(command, args);
+        return { exitCode: result.exitCode, output: `${result.stdout}\n${result.stderr}` };
+    });
+    const { output } = await run(input.soldrPath, buildPrepareArgs(input));
+    if (!input.save || !input.archivePath)
+        return { archiveSaved: false };
+    const exists = input.exists ?? fs.existsSync;
+    const size = input.statSize ?? ((file) => fs.statSync(file).size);
+    const archiveExists = exists(input.archivePath);
+    if (archiveExists && size(input.archivePath) > 0)
+        return { archiveSaved: true };
+    // Fail closed: only soldr's explicit report excuses a missing archive.
+    // A zero-byte file, or a silent miss, is still a broken prepare.
+    if (!archiveExists && output.includes(NOTHING_TO_SAVE_MARKER)) {
+        return { archiveSaved: false };
+    }
+    throw new Error(`soldr prepare completed without a non-empty archive at ${input.archivePath}`);
+}
+
+
+/***/ }),
+
 /***/ 45701:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -68728,6 +68962,7 @@ const env_js_1 = __nccwpck_require__(74996);
 const verdict_cache_js_1 = __nccwpck_require__(59033);
 const save_policy_js_1 = __nccwpck_require__(98097);
 const ensure_shims_js_1 = __nccwpck_require__(10202);
+const blessed_cross_prepare_js_1 = __nccwpck_require__(7946);
 const verify_soldr_js_1 = __nccwpck_require__(82947);
 const symlinked_workspace_js_1 = __nccwpck_require__(87721);
 function parseVerdictsInput(raw) {
@@ -68845,6 +69080,7 @@ async function finishLazySetup(opts) {
         soldrPath: result.soldrPath,
         buildCacheMode: result.buildCache.mode,
         requireRustPlan: false,
+        minimumVersion: result.blessedPrepareCache?.target ? blessed_cross_prepare_js_1.MIN_CROSS_SOLDR_VERSION : undefined,
     });
     core.setOutput("soldr-version", verify.soldrVersion);
     core.setOutput("soldr_version", verify.soldrVersion);
@@ -68954,6 +69190,7 @@ exports.parseVersionJsonOutput = parseVersionJsonOutput;
 exports.verifyManagedToolVersions = verifyManagedToolVersions;
 exports.verifySoldr = verifySoldr;
 const toolrunner_js_1 = __nccwpck_require__(6665);
+const blessed_cross_prepare_js_1 = __nccwpck_require__(7946);
 const log_utils_js_1 = __nccwpck_require__(28129);
 function versionTuple(value) {
     const cleaned = value.trim().replace(/^v/, "");
@@ -69069,17 +69306,12 @@ async function verifySoldr(opts) {
         throw new Error(`soldr version --json failed (exit ${code}):\n${combined}`);
     }
     const payload = parseVersionJsonOutput(stdout);
-    const soldrVersion = String(payload["soldr_version"] ?? "");
-    if (!soldrVersion) {
+    const soldrVersion = payload["soldr_version"];
+    if (typeof soldrVersion !== "string" || !soldrVersion) {
         throw new Error("soldr version --json missing soldr_version field");
     }
-    if (opts.minimumVersion) {
-        const parsed = versionTuple(soldrVersion);
-        const required = versionTuple(opts.minimumVersion);
-        if (!parsed || !required || parsed.major < required.major || (parsed.major === required.major && (parsed.minor < required.minor || (parsed.minor === required.minor && parsed.patch < required.patch)))) {
-            throw new Error(`cross-targets requires soldr ${opts.minimumVersion} or newer; installed ${soldrVersion}`);
-        }
-    }
+    if (opts.minimumVersion)
+        (0, blessed_cross_prepare_js_1.assertMinimumSoldrVersion)(soldrVersion, opts.minimumVersion);
     if (requireRustPlan) {
         const parsed = versionTuple(soldrVersion);
         const required = { major: 0, minor: 7, patch: 10 };

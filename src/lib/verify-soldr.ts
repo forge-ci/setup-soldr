@@ -5,6 +5,7 @@
 // the resolved version string for the action output.
 
 import { ToolRunner } from "@actions/exec/lib/toolrunner.js";
+import { assertMinimumSoldrVersion } from "./blessed-cross-prepare.js";
 import { createLogger } from "./log-utils.js";
 
 export interface VerifyResult {
@@ -154,17 +155,11 @@ export async function verifySoldr(opts: {
     throw new Error(`soldr version --json failed (exit ${code}):\n${combined}`);
   }
   const payload = parseVersionJsonOutput(stdout);
-  const soldrVersion = String(payload["soldr_version"] ?? "");
-  if (!soldrVersion) {
+  const soldrVersion = payload["soldr_version"];
+  if (typeof soldrVersion !== "string" || !soldrVersion) {
     throw new Error("soldr version --json missing soldr_version field");
   }
-  if (opts.minimumVersion) {
-    const parsed = versionTuple(soldrVersion);
-    const required = versionTuple(opts.minimumVersion);
-    if (!parsed || !required || parsed.major < required.major || (parsed.major === required.major && (parsed.minor < required.minor || (parsed.minor === required.minor && parsed.patch < required.patch)))) {
-      throw new Error(`cross-targets requires soldr ${opts.minimumVersion} or newer; installed ${soldrVersion}`);
-    }
-  }
+  if (opts.minimumVersion) assertMinimumSoldrVersion(soldrVersion, opts.minimumVersion);
 
   if (requireRustPlan) {
     const parsed = versionTuple(soldrVersion);
