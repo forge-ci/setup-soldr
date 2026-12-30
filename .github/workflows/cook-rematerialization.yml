@@ -38,12 +38,16 @@ jobs:
 
       - name: Stage isolated fixture
         shell: bash
-        run: |
+        run: &stage-fixture |
           set -euo pipefail
           fixture="$RUNNER_TEMP/cook-rematerialization-fixture"
           rm -rf "$fixture"
           cp -a "$GITHUB_WORKSPACE/$FIXTURE_SOURCE" "$fixture"
           python3 "$GITHUB_WORKSPACE/scripts/repair-yanked-chacha20-lock.py" "$fixture/Cargo.lock"
+          # The pinned 0.9.3 driver predates exclusive admission for SQLite.
+          # Its -O3 cc1 was killed in run 52766771504. Keep native compilation
+          # and all freshness checks, limiting this change to the fixture crate.
+          printf '\n[profile.release.package.libsqlite3-sys]\nopt-level = 1\n' >> "$fixture/Cargo.toml"
 
       - name: Build pinned development Soldr without caches
         uses: ./
@@ -139,12 +143,7 @@ jobs:
 
       - name: Stage isolated fixture
         shell: bash
-        run: |
-          set -euo pipefail
-          fixture="$RUNNER_TEMP/cook-rematerialization-fixture"
-          rm -rf "$fixture"
-          cp -a "$GITHUB_WORKSPACE/$FIXTURE_SOURCE" "$fixture"
-          python3 "$GITHUB_WORKSPACE/scripts/repair-yanked-chacha20-lock.py" "$fixture/Cargo.lock"
+        run: *stage-fixture
 
       - id: setup
         name: Seed dependency-rematerialization closure
@@ -224,12 +223,7 @@ jobs:
 
       - name: Stage isolated fixture
         shell: bash
-        run: |
-          set -euo pipefail
-          fixture="$RUNNER_TEMP/cook-rematerialization-fixture"
-          rm -rf "$fixture"
-          cp -a "$GITHUB_WORKSPACE/$FIXTURE_SOURCE" "$fixture"
-          python3 "$GITHUB_WORKSPACE/scripts/repair-yanked-chacha20-lock.py" "$fixture/Cargo.lock"
+        run: *stage-fixture
 
       - id: setup
         name: Seed compatible cook delta
@@ -286,12 +280,7 @@ jobs:
 
       - name: Stage isolated fixture
         shell: bash
-        run: |
-          set -euo pipefail
-          fixture="$RUNNER_TEMP/cook-rematerialization-fixture"
-          rm -rf "$fixture"
-          cp -a "$GITHUB_WORKSPACE/$FIXTURE_SOURCE" "$fixture"
-          python3 "$GITHUB_WORKSPACE/scripts/repair-yanked-chacha20-lock.py" "$fixture/Cargo.lock"
+        run: *stage-fixture
 
       - id: setup
         name: Restore dependency-rematerialization closure

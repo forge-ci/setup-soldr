@@ -187,3 +187,15 @@ def test_warm_gate_requires_usable_transports_and_zero_external_work() -> None:
     assert 'if report["external_build_script_runs"]' in assertion_source
     assert '"speedup":' in assertion_source
     assert "warm_ms * 10" not in assertion_source
+
+
+def test_sqlite_profile_is_scoped_and_identical_across_stages() -> None:
+    jobs = _load()["jobs"]
+    staging = {
+        _step(jobs[name], "Stage isolated fixture")["run"] for name in PIPELINE_JOBS
+    }
+    assert len(staging) == 1
+    script = staging.pop()
+    assert "[profile.release.package.libsqlite3-sys]" in script
+    assert "opt-level = 1" in script
+    assert "[profile.release]" not in script
