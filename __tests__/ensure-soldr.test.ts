@@ -545,6 +545,8 @@ chmod +x "$CARGO_TARGET_DIR/$last/debug/soldr"
   const old = process.env.SOURCE_BUILD_MARKER;
   const oldWrapper = process.env.SOLDR_RUSTC_WRAPPER;
   const oldCache = process.env.SOLDR_CACHE_DIR;
+  const oldAutospawn = process.env.SOLDR_BROKER_AUTOSPAWN;
+  delete process.env.SOLDR_BROKER_AUTOSPAWN;
   process.env.SOLDR_CACHE_DIR = root;
   process.env.SOURCE_BUILD_MARKER = marker;
   process.env.SOLDR_RUSTC_WRAPPER = "existing-wrapper";
@@ -567,6 +569,7 @@ chmod +x "$CARGO_TARGET_DIR/$last/debug/soldr"
     else process.env.SOURCE_BUILD_MARKER = old;
     if (oldCache === undefined) delete process.env.SOLDR_CACHE_DIR;
     else process.env.SOLDR_CACHE_DIR = oldCache;
+    if (oldAutospawn !== undefined) process.env.SOLDR_BROKER_AUTOSPAWN = oldAutospawn;
     if (oldWrapper === undefined) delete process.env.SOLDR_RUSTC_WRAPPER;
     else process.env.SOLDR_RUSTC_WRAPPER = oldWrapper;
   }
