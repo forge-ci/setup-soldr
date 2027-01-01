@@ -75,6 +75,10 @@ jobs:
         run: python3 scripts/verify-v0-promotion.py
 
       - name: Verify the default release is ready
+        # An anonymous lookup shares the runner's per-IP rate limit and can
+        # fail with HTTP 403 (run 53096252363).
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/check-default-release-readiness.mjs
 
       - name: Smoke-install the default release from this checkout

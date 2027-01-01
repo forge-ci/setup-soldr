@@ -406,3 +406,22 @@ test("check-default-release-readiness CLI runs under bare node without custom lo
   assert.notEqual(rejectedSemverOnDev.status, 0);
   assert.match(rejectedSemverOnDev.stderr, /dev-<40-hex>/);
 });
+
+test("a refused release lookup reports the API's reason and rate limit", async () => {
+  const { checkDefaultReleaseReadiness } = await import(
+    "../scripts/check-default-release-readiness.mjs"
+  );
+  await assert.rejects(
+    checkDefaultReleaseReadiness({
+      requestedVersion: "0.9.70",
+      env: {},
+      log: () => undefined,
+      fetchImpl: async () =>
+        new Response('{"message":"API rate limit exceeded"}', {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "0" },
+        }),
+    }),
+    /HTTP 403; x-ratelimit-remaining=0; \{"message":"API rate limit exceeded"\}/,
+  );
+});
