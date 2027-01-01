@@ -4,94 +4,46 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
+from ci import ci_summary
 from ci.comparison_cluster_plan import (
     ComparisonDeployPlan,
     compute_comparison_deploy_plan,
 )
-from ci.contract_plan import (
-    ContractPlan,
-    WheelSmokeExcludeRunner,
-    compute_contract_plan,
-    parse_pr_labels_json,
-)
+from ci.contract_plan import ContractPlan, compute_contract_plan
 from ci.rust_ci_plan import RustCiPlan, compute_rust_ci_plan
 from ci.test_command import run_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_contract_plan_pr_ordinary_excludes_macos_and_selects_affected() -> None:
-    plan = compute_contract_plan(
-        event_name="pull_request",
-        pr_labels=(),
-        diff_touches_install_paths=False,
-    )
+@pytest.mark.parametrize(
+    ("event_name", "selects_affected"),
+    [
+        ("pull_request", True),
+        ("push", False),
+        ("merge_group", False),
+        ("schedule", False),
+        ("workflow_dispatch", False),
+    ],
+)
+def test_contract_plan_narrows_tests_for_pull_requests_only(
+    event_name: str, selects_affected: bool
+) -> None:
+    plan = compute_contract_plan(event_name=event_name)
     assert plan == ContractPlan(
-        run_obs_public_install_smoke=False,
-        select_affected_tests=True,
-        event_name="pull_request",
-        wheel_smoke_exclude_runner=WheelSmokeExcludeRunner.MACOS_INTEL,
+        select_affected_tests=selects_affected, event_name=event_name
     )
-    decoded = json.loads(plan.to_json())
-    assert decoded == {
-        "event_name": "pull_request",
-        "run_obs_public_install_smoke": False,
-        "select_affected_tests": True,
-        "wheel_smoke_exclude_runner": "macos-15-intel",
+    assert json.loads(plan.to_json()) == {
+        "event_name": event_name,
+        "select_affected_tests": selects_affected,
     }
-
-
-def test_contract_plan_pr_with_ci_full_and_install_diff() -> None:
-    plan = compute_contract_plan(
-        event_name="pull_request",
-        pr_labels=("bug", "ci-full"),
-        diff_touches_install_paths=True,
-    )
-    assert plan.run_obs_public_install_smoke is True
-    assert plan.select_affected_tests is True
-    assert plan.wheel_smoke_exclude_runner is WheelSmokeExcludeRunner.NONE
-
-
-@pytest.mark.parametrize("event_name", ["schedule", "workflow_dispatch"])
-def test_contract_plan_schedule_and_dispatch_enable_full_smoke(
-    event_name: str,
-) -> None:
-    plan = compute_contract_plan(
-        event_name=event_name,
-        pr_labels=(),
-        diff_touches_install_paths=False,
-    )
-    assert plan.run_obs_public_install_smoke is True
-    assert plan.select_affected_tests is False
-    assert plan.wheel_smoke_exclude_runner is WheelSmokeExcludeRunner.NONE
-
-
-@pytest.mark.parametrize("event_name", ["push", "merge_group"])
-def test_contract_plan_main_and_merge_group_skip_macos_and_obs_smoke(
-    event_name: str,
-) -> None:
-    plan = compute_contract_plan(
-        event_name=event_name,
-        pr_labels=(),
-        diff_touches_install_paths=True,
-    )
-    assert plan.run_obs_public_install_smoke is False
-    assert plan.select_affected_tests is False
-    assert plan.wheel_smoke_exclude_runner is WheelSmokeExcludeRunner.MACOS_INTEL
-
-
-def test_parse_pr_labels_json_handles_empty_null_and_lists() -> None:
-    assert parse_pr_labels_json("") == ()
-    assert parse_pr_labels_json("null") == ()
-    assert parse_pr_labels_json("[]") == ()
-    assert parse_pr_labels_json("not-json") == ()
-    assert parse_pr_labels_json('["ci-full", "docs"]') == ("ci-full", "docs")
 
 
 def test_contract_plan_cli_writes_github_output(tmp_path: Path) -> None:
@@ -99,8 +51,6 @@ def test_contract_plan_cli_writes_github_output(tmp_path: Path) -> None:
     env = {
         **os.environ,
         "GITHUB_EVENT_NAME": "merge_group",
-        "CONTRACT_BASE_SHA": "",
-        "CONTRACT_PR_LABELS_JSON": "null",
         "GITHUB_OUTPUT": str(out),
     }
     res = run_fixture(
@@ -113,9 +63,7 @@ def test_contract_plan_cli_writes_github_output(tmp_path: Path) -> None:
     assert len(lines) == 1 and lines[0].startswith("plan=")
     assert json.loads(lines[0].removeprefix("plan=")) == {
         "event_name": "merge_group",
-        "run_obs_public_install_smoke": False,
         "select_affected_tests": False,
-        "wheel_smoke_exclude_runner": "macos-15-intel",
     }
 
 
@@ -213,3 +161,51 @@ def test_comparison_deploy_plan(
     )
     assert res.returncode == 0, res.stderr
     assert out.read_text(encoding="utf-8").strip() == f"plan={plan.to_json()}"
+
+
+# Owner decision 2026-12-31 (GEN-050): hosted macOS and Windows runners run
+# nightly or by dispatch only, never on a pull request, queue entry or push.
+NIGHTLY_ONLY_IF = "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}"
+NIGHTLY_MATRIX_GUARD = (
+    "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+)
+ROUTINE_EVENTS = {"pull_request", "pull_request_target", "merge_group", "push"}
+# A hosted runner label, not a target triple such as x86_64-pc-windows-msvc.
+NATIVE_LABEL = re.compile(r"""(?<![\w-])(macos|windows)-(\d|latest)""")
+
+
+def _workflows() -> dict[str, dict]:
+    return {
+        path.name: yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml"))
+    }
+
+
+def test_no_routine_event_reaches_a_native_runner() -> None:
+    offenders = []
+    for name, workflow in _workflows().items():
+        # PyYAML reads the `on:` key as the boolean True.
+        if not ROUTINE_EVENTS & set(workflow[True]):
+            continue
+        for job_id, job in workflow["jobs"].items():
+            runner = json.dumps([job.get("runs-on"), job.get("strategy")])
+            if not NATIVE_LABEL.search(runner):
+                continue
+            matrix = json.dumps(job.get("strategy"))
+            if job.get("if") != NIGHTLY_ONLY_IF and NIGHTLY_MATRIX_GUARD not in matrix:
+                offenders.append(f"{name}#{job_id}")
+    assert offenders == []
+
+
+def test_every_required_native_job_is_scheduled_in_the_contract_workflow() -> None:
+    workflow = _workflows()["setup-soldr-contract.yml"]
+    assert "schedule" in workflow[True]
+    declared = set()
+    for job in workflow["jobs"].values():
+        matrix = (job.get("strategy") or {}).get("matrix", {}).get("runner")
+        if isinstance(matrix, str):
+            nightly = matrix.split("'")
+            matrix = json.loads(next(part for part in nightly if part.startswith("[")))
+        for runner in matrix or [None]:
+            declared.add(job["name"].replace("${{ matrix.runner }}", str(runner)))
+    assert set(ci_summary.NIGHTLY_JOBS) | set(ci_summary.ROUTINE_JOBS) <= declared

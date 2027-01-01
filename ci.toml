@@ -14,7 +14,8 @@ linter  = "forge-ci/ci.yml@788865a5f41a6394bf3923ed4e38e2444c9b5be3"
 
 # -- Platforms -----------------------------------------------------------------
 # The action's own logic runs on ubuntu-24.04. setup-soldr-contract.yml's
-# `wheel-fallback-smoke` matrix exercises the action on these four runners.
+# `wheel-fallback-smoke` matrix exercises the action on these four runners:
+# Linux on every event, macOS and Windows on schedule and dispatch only.
 [platforms]
 linux-x64     = { target = "x86_64-unknown-linux-gnu",  runs-on = "ubuntu-24.04",     group = "linux" }
 linux-arm64   = { target = "aarch64-unknown-linux-gnu", runs-on = "ubuntu-24.04-arm", group = "linux" }

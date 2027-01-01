@@ -32,6 +32,9 @@ def evidence(
     full_job_status="success",
     contract_repository_id=101,
     alias_repository_id=101,
+    native_event="schedule",
+    native_conclusion="success",
+    missing_native_job=None,
 ):
     run = {
         "id": 42,
@@ -68,6 +71,13 @@ def evidence(
     with zipfile.ZipFile(stream, "w") as archive:
         archive.writestr("job.txt", blob)
 
+    native = {**run, "id": 45, "event": native_event}
+    native_jobs = [
+        {"name": name, "status": "completed", "conclusion": native_conclusion}
+        for name in promotion.NATIVE_JOBS
+        if name != missing_native_job
+    ]
+
     def fake_api(path, *, archive=False) -> Any:
         if path == promotion.SETUP_REPO:
             return {"id": alias_repository_id, "full_name": "forge-ci/setup-soldr"}
@@ -75,8 +85,12 @@ def evidence(
             return {"object": {"sha": SHA}}
         if "/actions/runs?" in path:
             return {"workflow_runs": [canary], "total_count": 1}
+        if "/workflows/" in path and "status=completed" in path:
+            return {"workflow_runs": [native]}
         if "/workflows/" in path:
             return {"workflow_runs": [run] if contract else []}
+        if path.startswith(f"{promotion.SETUP_REPO}/actions/runs/45/jobs?"):
+            return {"jobs": native_jobs, "total_count": len(native_jobs)}
         if "/jobs?" in path:
             return {
                 "total_count": 2,
@@ -111,6 +125,13 @@ def evidence(
         (evidence(canary_path=".github/workflows/trivial.yml"), "expected successful"),
         (evidence(full_job_status="skipped"), "lacks successful"),
         (evidence(pinned_sha="b" * 40), "do not prove"),
+        (evidence(native_event="push"), "no native macOS and Windows run"),
+        (evidence(native_conclusion="skipped"), "no native macOS and Windows run"),
+        (evidence(native_conclusion="cancelled"), "no native macOS and Windows run"),
+        (
+            evidence(missing_native_job="Wheel fallback smoke (windows-11-arm)"),
+            "no native macOS and Windows run",
+        ),
     ],
 )
 def test_bad_evidence_fails_closed(api, error):

@@ -1575,3 +1575,30 @@ test("dev sidecar never retries a permanent failure, unsafe redirect, malformed 
   await assert.rejects(devChecksum(), /sidecar content does not match/);
   assert.equal(requests, 4);
 });
+
+// GEN-050: macOS and Windows runners are nightly-only, so pull requests prove
+// the host mapping here by injecting process.platform and process.arch.
+test("detectTarget maps every supported host to its release target and binary name", () => {
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const originalArch = Object.getOwnPropertyDescriptor(process, "arch")!;
+  const hosts = [
+    ["linux", "x64", "x86_64-unknown-linux-gnu", "soldr"],
+    ["linux", "arm64", "aarch64-unknown-linux-gnu", "soldr"],
+    ["darwin", "x64", "x86_64-apple-darwin", "soldr"],
+    ["darwin", "arm64", "aarch64-apple-darwin", "soldr"],
+    ["win32", "x64", "x86_64-pc-windows-msvc", "soldr.exe"],
+    ["win32", "arm64", "aarch64-pc-windows-msvc", "soldr.exe"],
+  ] as const;
+  try {
+    for (const [platform, arch, target, binaryName] of hosts) {
+      Object.defineProperty(process, "platform", { value: platform, configurable: true });
+      Object.defineProperty(process, "arch", { value: arch, configurable: true });
+      assert.deepEqual(_internal.detectTarget(), { target, binaryName });
+    }
+    Object.defineProperty(process, "platform", { value: "freebsd", configurable: true });
+    assert.throws(() => _internal.detectTarget(), /unsupported operating system/);
+  } finally {
+    Object.defineProperty(process, "platform", originalPlatform);
+    Object.defineProperty(process, "arch", originalArch);
+  }
+});
