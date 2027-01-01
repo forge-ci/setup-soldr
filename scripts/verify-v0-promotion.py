@@ -318,8 +318,7 @@ def _successful_jobs(repo: str, run_id: int) -> set[str]:
     found: set[str] = set()
     for page in range(1, 34):
         result = api(
-            f"{repo}/actions/runs/{run_id}/jobs"
-            f"?filter=latest&per_page=30&page={page}"
+            f"{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=30&page={page}"
         )
         found.update(
             job.name

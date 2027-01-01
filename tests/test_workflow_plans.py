@@ -165,7 +165,9 @@ def test_comparison_deploy_plan(
 
 # Owner decision 2026-12-31 (GEN-050): hosted macOS and Windows runners run
 # nightly or by dispatch only, never on a pull request, queue entry or push.
-NIGHTLY_ONLY_IF = "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}"
+NIGHTLY_ONLY_IF = (
+    "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}"
+)
 NIGHTLY_MATRIX_GUARD = (
     "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
 )

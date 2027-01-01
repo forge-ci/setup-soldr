@@ -17,6 +17,7 @@ from typing import TypedDict
 
 from ci._env import EnvKey, get_env_nonempty, get_env_path
 
+
 class TriggerEvent(Enum):
     """Parsed GitHub Actions trigger event category."""
 
