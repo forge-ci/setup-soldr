@@ -469,6 +469,30 @@ test("#743/#744: prepareDylint uses per-slot soldrRoot by default and nodeSoldrR
 
 // --- pruning inputs ---
 
+test("the solo cache alone archives a Dylint toolchain it owns", async () => {
+  const resolveNightly = async () => ({
+    channel: "nightly-2026-03-26",
+    rustVersion: "1.96.0-nightly",
+    rustcRelease: "1.96.0-nightly",
+    rustcCommitHash: "abcdef0123456789",
+  });
+  const archivesToolchain = async (toolchain: string, solo: string): Promise<boolean> => {
+    const { result } = await run({}, {
+      INPUT_TOOLCHAIN: toolchain,
+      INPUT_DYLINT: "true",
+      "INPUT_DYLINT-TOOLCHAIN": "nightly-2026-03-26",
+      "INPUT_SOLO-TOOLCHAIN-CACHE": solo,
+      // A caller-provided RUSTUP_HOME disables the solo cache.
+      RUSTUP_HOME: "",
+    }, undefined, resolveNightly);
+    return result.dylintCache.paths.some((p) => path.basename(path.dirname(p)) === "toolchains");
+  };
+
+  assert.equal(await archivesToolchain("nightly-2026-03-26", "true"), false);
+  assert.equal(await archivesToolchain("nightly-2026-03-26", "false"), true);
+  assert.equal(await archivesToolchain("1.88.0", "true"), true);
+});
+
 test("defaults do not export pruning env vars", async () => {
   const { result } = await run();
   assert.equal(result.envExports["SOLDR_TARGET_CACHE_STRIP_DEBUGINFO"], undefined);

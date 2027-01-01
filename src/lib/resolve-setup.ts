@@ -1481,11 +1481,18 @@ export async function resolveSetup(
     : path.join(runnerTemp, "dylint-drivers");
   // Soldr prepares and version-probes the node driver itself. Keep the
   // hosted foundation archive from overwriting it and the shared nightly.
+  // When the solo cache owns this same toolchain, archiving it here too lets
+  // one restore overwrite the other's `lib/rustlib/components`: rustc-dev's
+  // files stay behind unregistered, and `rustup component add` then fails with
+  // "detected conflict".
+  const soloOwnsDylintToolchain = cacheUmbrellaEnabled && isTruthy(inputs.soloToolchainCache)
+    && rustupStrategy === "managed" && dylintToolchain === toolchain.channel;
   const dylintCachePaths = customDylintPaths.length > 0
     ? customDylintPaths
     : [
         ...defaultDylintCachePaths(cargoHome, nodeDylintRoot ? undefined : dylintDriverPath),
-        ...(dylintModeEnabled && !nodeDylintRoot ? [dylintToolchainPath, dylintUpdateHashPath] : []),
+        ...(dylintModeEnabled && !nodeDylintRoot && !soloOwnsDylintToolchain
+          ? [dylintToolchainPath, dylintUpdateHashPath] : []),
       ];
   const dylintOutputRestoreKeys = [`${dylintOutputKeyPrefix}-`];
   const dylintOutputKey = `${dylintOutputKeyPrefix}-${cargoLockHash}`;
