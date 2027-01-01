@@ -128,5 +128,6 @@ of skipping is a whole job, and this repository skips steps.
 - No audit sample. The fleet re-runs 1 PR in 10 remotely to check that the gate
   and CI agree; here the `main` push run after every merge is the only catch.
 - Only the `linux-x86_64` host is attested. The `wheel-fallback-smoke` matrix
-  (Linux arm64, macOS x64, Windows arm64) is remote-only by design and is never
-  skipped.
+  is remote-only by design and is never skipped. Its Linux cells run on every
+  event; macOS x64 and Windows arm64 run on schedule and dispatch only, and
+  `v0` promotion requires them on the exact SHA.

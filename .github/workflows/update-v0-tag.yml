@@ -2,6 +2,12 @@ name: Update v0 tag
 
 # Manual promotion only. A successful local contract cannot move v0 until a
 # downstream run proves it executed this action at the exact candidate SHA.
+#
+# Pull requests and main pushes run no macOS or Windows job (GEN-050), so v0
+# also needs a scheduled or dispatched Setup Soldr Contract run at that SHA whose
+# native jobs all succeeded. To get one before the nightly:
+#   gh workflow run setup-soldr-contract.yml --ref main
+# Immutable release tags are pushed by hand; apply the same rule before tagging.
 
 on:
   workflow_dispatch:

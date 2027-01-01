@@ -120,7 +120,7 @@ def test_install_smoke_runs_every_platform_that_uses_the_default_wheel_fallback(
         "macos-15-intel",
         "windows-11-arm",
     ):
-        assert f"- {runner}" in workflow
+        assert f'"{runner}"' in workflow
     parsed = yaml.safe_load(workflow)
     smoke_runs_on = str(parsed["jobs"]["wheel-fallback-smoke"]["runs-on"])
     assert "matrix.runner == 'ubuntu-24.04'" in smoke_runs_on

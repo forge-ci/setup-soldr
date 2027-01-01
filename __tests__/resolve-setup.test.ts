@@ -2076,6 +2076,26 @@ test("enable=false flips enabled to false and points soldrPath at the stub file"
   );
 });
 
+test("soldrPath uses the host's executable name on macOS and Windows", async () => {
+  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const cases = [
+    ["darwin", "true", "soldr"],
+    ["darwin", "false", "soldr"],
+    ["win32", "true", "soldr.exe"],
+    // Windows cannot spawn a script named .exe, so passthrough uses .cmd.
+    ["win32", "false", "soldr.cmd"],
+  ] as const;
+  try {
+    for (const [platform, enable, expected] of cases) {
+      Object.defineProperty(process, "platform", { value: platform, configurable: true });
+      const { result } = await run({}, { INPUT_ENABLE: enable });
+      assert.equal(path.basename(result.soldrPath), expected, `${platform} enable=${enable}`);
+    }
+  } finally {
+    Object.defineProperty(process, "platform", original);
+  }
+});
+
 test("enable invalid value rejects with helpful message", async () => {
   await assert.rejects(
     () => run({}, { INPUT_ENABLE: "maybe" }),

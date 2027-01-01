@@ -22,6 +22,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from ci._env import EnvKey, get_env_nonempty, require_env, require_env_path
+from ci.ci_summary import NATIVE_JOBS
 
 SETUP_REPO = "zackees/setup-soldr"
 CANARY_REPO = "FastLED/fbuild"
@@ -60,11 +61,12 @@ class WorkflowEvent(Enum):
     PULL_REQUEST = "pull_request"
     PUSH = "push"
     WORKFLOW_DISPATCH = "workflow_dispatch"
+    SCHEDULE = "schedule"
     OTHER = "other"
 
     @classmethod
     def parse(cls, raw: str | None) -> "WorkflowEvent":
-        for member in (cls.PULL_REQUEST, cls.PUSH, cls.WORKFLOW_DISPATCH):
+        for member in (cls.PULL_REQUEST, cls.PUSH, cls.WORKFLOW_DISPATCH, cls.SCHEDULE):
             if raw == member.value:
                 return member
         return cls.OTHER
@@ -95,6 +97,15 @@ class WorkflowJobPayload(TypedDict, total=False):
     name: Required[str]
     status: str
     conclusion: str | None
+
+
+class WorkflowRunListPayload(TypedDict):
+    workflow_runs: list[WorkflowRunPayload]
+
+
+class WorkflowJobPagePayload(TypedDict):
+    jobs: list[WorkflowJobPayload]
+    total_count: int
 
 
 @dataclass(frozen=True)
@@ -312,12 +323,61 @@ def _find_contract_run(target: str, repository_id: int) -> WorkflowRun:
     return max(contracts, key=lambda run: run.id)
 
 
+def _successful_jobs(repo: str, run_id: int) -> set[str]:
+    found: set[str] = set()
+    for page in range(1, 34):
+        result = api(
+            f"{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=30&page={page}"
+        )
+        found.update(
+            job.name
+            for job in (WorkflowJob.from_api(item) for item in result["jobs"])
+            if job.succeeded
+        )
+        if page * 30 >= result["total_count"]:
+            break
+    return found
+
+
+def _find_native_run(target: str, repository_id: int) -> WorkflowRun:
+    """A nightly or dispatched contract run that passed every native job.
+
+    Push runs skip macOS and Windows, so the contract run alone proves neither.
+    The run's own conclusion is not read: only the native jobs are evidence.
+    """
+    listing: WorkflowRunListPayload = api(
+        f"{SETUP_REPO}/actions/workflows/setup-soldr-contract.yml/runs"
+        f"?head_sha={target}&branch=main&status=completed&per_page=100"
+    )
+    candidates = sorted(
+        (
+            run
+            for run in (WorkflowRun.from_api(item) for item in listing["workflow_runs"])
+            if run.head_sha == target
+            and run.head_branch == "main"
+            and run.status is RunStatus.COMPLETED
+            and run.event in (WorkflowEvent.SCHEDULE, WorkflowEvent.WORKFLOW_DISPATCH)
+            and run.path.lstrip("/") == CONTRACT_WORKFLOW_PATH
+            and run.repository_id == repository_id
+        ),
+        key=lambda run: run.id,
+        reverse=True,
+    )
+    for run in candidates:
+        if set(NATIVE_JOBS) <= _successful_jobs(SETUP_REPO, run.id):
+            return run
+    raise ValueError(
+        "no native macOS and Windows run for exact main SHA; dispatch "
+        "setup-soldr-contract.yml on main and wait for it"
+    )
+
+
 def _verify_canary_jobs(canary_id: str) -> None:
     successful_jobs: set[str] = set()
     # 30 per page: on a re-run canary (116 jobs) the API answers
     # `per_page=100` with a deterministic 502 Bad Gateway.
     for page in range(1, 34):
-        result = api(
+        result: WorkflowJobPagePayload = api(
             f"{CANARY_REPO}/actions/runs/{canary_id}/jobs"
             f"?filter=latest&per_page=30&page={page}"
         )
@@ -364,6 +424,7 @@ def _verify_canary_logs(canary: WorkflowRun, target: str) -> None:
 def verify(target: str, canary_id: str) -> int:
     repository_id = _validate_target_and_repo(target, canary_id)
     contract = _find_contract_run(target, repository_id)
+    native = _find_native_run(target, repository_id)
 
     seed = WorkflowRun.from_api(api(f"{CANARY_REPO}/actions/runs/{canary_id}"))
     if seed.id != int(canary_id):
@@ -375,6 +436,7 @@ def verify(target: str, canary_id: str) -> int:
     _verify_canary_logs(canary, target)
 
     print(f"Contract: {contract.html_url}")
+    print(f"Native: {native.html_url}")
     print(f"Canary: {canary.html_url}")
     runner_temp = require_env_path(EnvKey.RUNNER_TEMP)
     (runner_temp / "v0-contract-run-id").write_text(str(contract.id))

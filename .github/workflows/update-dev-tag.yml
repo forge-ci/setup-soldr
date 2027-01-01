@@ -9,6 +9,9 @@ name: Update dev tag
 #
 # NEVER modifies `refs/heads/main` or `refs/tags/v0`.
 
+# @dev is the fast channel and is NOT evidence for macOS or Windows: this
+# workflow smoke-installs on Linux only and does not require the nightly native
+# jobs. Only v0 promotion does (update-v0-tag.yml).
 on:
   workflow_dispatch:
     inputs:

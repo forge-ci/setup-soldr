@@ -161,3 +161,40 @@ def test_sparse_checkout_scripts_run_in_isolation(tmp_path: Path) -> None:
             f"{job_id} sparse-checkout {paths!r} cannot import {script_rel}: "
             f"{res.stderr or res.stdout}"
         )
+
+
+def planned(event):
+    names = list(ci_summary.ROUTINE_JOBS)
+    if event in ("schedule", "workflow_dispatch"):
+        names += ci_summary.NIGHTLY_JOBS
+    return [job(name, "success") for name in names]
+
+
+EVENTS = ("pull_request", "merge_group", "push", "schedule", "workflow_dispatch")
+
+
+def test_each_event_passes_with_exactly_its_planned_jobs():
+    for event in EVENTS:
+        assert ci_summary.unmet(planned(event), event) == [], event
+
+
+def test_each_event_blocks_a_planned_job_that_is_absent_or_skipped():
+    for event in EVENTS:
+        jobs = planned(event)
+        for index, victim in enumerate(jobs):
+            rest = jobs[:index] + jobs[index + 1 :]
+            name = victim["name"]
+            assert ci_summary.unmet(rest, event) == [(name, "planned, not run")]
+            skipped = rest + [job(name, "skipped")]
+            assert ci_summary.unmet(skipped, event) == [(name, "planned, skipped")]
+
+
+def test_native_jobs_are_planned_for_nightly_and_dispatch_only():
+    for event in ("schedule", "workflow_dispatch"):
+        blocked = [name for name, _ in ci_summary.unmet(planned("push"), event)]
+        assert blocked == list(ci_summary.NIGHTLY_JOBS)
+    assert not any(
+        label in name
+        for name in ci_summary.ROUTINE_JOBS
+        for label in ("macos", "macOS", "windows")
+    )

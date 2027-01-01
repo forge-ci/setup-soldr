@@ -51,11 +51,9 @@ jobs:
       fail-fast: false
       matrix:
         os:
+          # The macOS cell is `native-dylint-map-smoke` in
+          # setup-soldr-contract.yml: nightly and dispatch only (GEN-050).
           - ubuntu-latest
-          - macos-15-intel
-        # soldr#4395: the macOS cell runs on dispatch or a `ci-full` PR only.
-        exclude:
-          - os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full')) && 'none' || 'macos-15-intel' }}
     runs-on: ${{ (matrix.os == 'ubuntu-24.04' || matrix.os == 'ubuntu-latest') && vars.FORGE_POOL_MODE != 'hosted' && vars.FORGE_POOL_LABELS != '' && github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) && needs.pool-status.outputs.pool-unavailable != 'true' && fromJSON(vars.FORGE_POOL_LABELS) || matrix.os }}
     timeout-minutes: 20
     steps:

@@ -8,6 +8,10 @@ with actions: read). It reads the attempt's full job list from the API rather
 than `needs.*.result`, because a job reached through a reusable workflow can
 end `cancelled` while its caller reports success.
 
+Every job planned for the event must also be present and successful: a job that
+`if:` or a matrix expression dropped by mistake blocks instead of passing as
+"skipped" (GEN-050 moved the native jobs to schedule and workflow_dispatch).
+
 Exempt jobs (by exact name, never by pattern):
   - CI summary                    this job; it is still running.
   - Cancel superseded queue runs  housekeeping; cancels other runs, not code.
@@ -36,6 +40,32 @@ BLOCKING = frozenset(
     {"failure", "cancelled", "timed_out", "startup_failure", "action_required"}
 )
 ATTEMPTS = 6
+
+# Jobs every event must run. The attested lanes (JS/Python static checks and
+# release readiness) may be skipped by `ci-mode`, so they are not listed.
+ROUTINE_JOBS = (
+    "CI mode",
+    "JS Build and Tests",
+    "Contract Tests",
+    "Wheel fallback smoke (ubuntu-24.04)",
+    "Wheel fallback smoke (ubuntu-24.04-arm)",
+)
+# Runs this checkout's action on macOS and Windows. `v0` promotion requires
+# these on the exact candidate SHA (scripts/verify-v0-promotion.py).
+NATIVE_JOBS = (
+    "Wheel fallback smoke (macos-15-intel)",
+    "Wheel fallback smoke (windows-11-arm)",
+    "macOS managed toolchain keeps runner components",
+    "Dylint map smoke (macos-15-intel)",
+)
+# The OBS cells install the released `v0` tag, so they prove nothing about a
+# candidate and are not promotion evidence.
+NIGHTLY_JOBS = NATIVE_JOBS + (
+    "OBS pinned public install (ubuntu-24.04)",
+    "OBS pinned public install (macos-15)",
+    "OBS pinned public install (windows-2025)",
+)
+NIGHTLY_EVENTS = frozenset({"schedule", "workflow_dispatch"})
 
 
 class Job(TypedDict):
@@ -132,12 +162,26 @@ def blockers(job_list: list[Job]) -> list[Blocker]:
     return blocked
 
 
+def unmet(job_list: list[Job], event: str) -> list[Blocker]:
+    """(name, reason) for every job planned for `event` that did not run."""
+    planned = ROUTINE_JOBS + (NIGHTLY_JOBS if event in NIGHTLY_EVENTS else ())
+    ran = {job["name"]: job.get("conclusion") for job in job_list}
+    missing = []
+    for name in planned:
+        if name not in ran:
+            missing.append(Blocker(name, "planned, not run"))
+        elif ran[name] == "skipped":
+            missing.append(Blocker(name, "planned, skipped"))
+    return missing
+
+
 def main() -> int:
+    event = require_env(EnvKey.GITHUB_EVENT_NAME)
     job_list = jobs()
     for job in job_list:
         tag = " (exempt)" if job["name"] in EXEMPT else ""
         print(f"{job.get('conclusion') or job.get('status')}: {job['name']}{tag}")
-    blocked = blockers(job_list)
+    blocked = blockers(job_list) + unmet(job_list, event)
     if blocked:
         print(f"\n{SELF}: {len(blocked)} job(s) blocked the gate:")
         for name, reason in blocked:
