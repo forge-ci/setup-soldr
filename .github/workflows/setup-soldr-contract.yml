@@ -59,7 +59,7 @@ jobs:
       - name: Select the merge-queue priority lane
         id: priority
         if: vars.FORGE_POOL_MODE != 'hosted'
-        uses: forge-ci/ci.yml/actions/pool-select@2986ca4e4eec04d8d3a698856c963c20b8e2fc9f
+        uses: forge-ci/ci.yml/actions/pool-select@9cef2535f7d5a0aff07d9604ea07e2ab6e242c3a
         with:
           labels: ${{ vars.FORGE_POOL_LABELS }}
           onboarded-labels: ${{ vars.FORGE_POOL_LABELS }}
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: forge-ci/ci.yml
-          ref: 2986ca4e4eec04d8d3a698856c963c20b8e2fc9f
+          ref: 9cef2535f7d5a0aff07d9604ea07e2ab6e242c3a
           path: .ci-lint
           sparse-checkout: ci_lint
           persist-credentials: false

@@ -10,7 +10,7 @@
 # disagree, the YAML is right and this file is the bug.
 schema  = 3
 profile = "github-action"
-linter  = "forge-ci/ci.yml@2986ca4e4eec04d8d3a698856c963c20b8e2fc9f"
+linter  = "forge-ci/ci.yml@9cef2535f7d5a0aff07d9604ea07e2ab6e242c3a"
 
 # -- Platforms -----------------------------------------------------------------
 # The action's own logic runs on ubuntu-24.04. setup-soldr-contract.yml's
