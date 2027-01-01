@@ -50,6 +50,16 @@ function isDevTag(value) {
   return DEV_TAG_RE.test(value);
 }
 
+/** HTTP failure with the API's own reason; a bare 403 cannot tell a rate limit from a refusal. */
+async function httpFailure(response) {
+  const limits = ["x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-used", "x-ratelimit-reset", "x-ratelimit-resource", "retry-after"]
+    .filter((name) => response.headers.get(name) !== null)
+    .map((name) => `${name}=${response.headers.get(name)}`)
+    .join(" ");
+  const body = (await response.text().catch(() => "")).slice(0, 300);
+  return [`HTTP ${response.status}`, limits, body].filter(Boolean).join("; ");
+}
+
 function parseSidecarDigest(content, filename) {
   for (const line of content.split(/\r?\n/)) {
     const match = /^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line.trim());
@@ -121,7 +131,7 @@ async function verifyDevRelease({
   const tag = `dev-${requestedVersion.slice(4).toLowerCase()}`;
   const releaseEndpoint = `${apiBase}/repos/${repo}/releases/tags/${tag}`;
   const response = await fetchImpl(releaseEndpoint, { headers });
-  if (!response.ok) throw new Error(`dev release ${tag} returned HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`dev release ${tag} returned ${await httpFailure(response)}`);
   const release = await response.json();
   const actualTag = typeof release?.tag_name === "string" ? release.tag_name.trim() : "";
   if (actualTag !== tag) throw new Error(`dev release tag mismatch: expected ${tag}, got ${actualTag || "(empty)"}`);
@@ -250,7 +260,7 @@ export async function checkDefaultReleaseReadiness({
         ? `${apiBase}/repos/${repo}/releases/latest`
         : `${apiBase}/repos/${repo}/releases/tags/${targetVersion.startsWith("v") ? targetVersion : `v${targetVersion}`}`;
     const response = await fetchImpl(releaseEndpoint, { headers });
-    if (!response.ok) throw new Error(`default release ${targetVersion} returned HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`default release ${targetVersion} returned ${await httpFailure(response)}`);
     release = await response.json();
   }
   const tag = typeof release.tag_name === "string" ? release.tag_name.trim() : "";
