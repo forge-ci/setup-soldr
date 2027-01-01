@@ -797,6 +797,22 @@ function hasNestedMount(dir: string, mounts: readonly string[]): boolean {
   return mounts.some((m) => isStrictDescendant(dir, m));
 }
 
+/**
+ * True when `entry` holds nothing of its own: it is a host mount point, or a
+ * real directory on the way to one with nothing else in it. A host binds shared
+ * caches into an empty root, which creates those directories before the job.
+ */
+function isMountScaffolding(entry: string, mounts: readonly string[]): boolean {
+  if (mounts.includes(entry)) return true;
+  if (!hasNestedMount(entry, mounts)) return false;
+  try {
+    if (!fs.lstatSync(entry).isDirectory()) return false;
+    return fs.readdirSync(entry).every((child) => isMountScaffolding(path.join(entry, child), mounts));
+  } catch {
+    return false;
+  }
+}
+
 type QuarantineOutcome =
   | { kind: "moved" | "left-in-place" }
   | { kind: "retained-trash"; code: "EACCES" | "EPERM" };
@@ -984,6 +1000,9 @@ export function openPersistentSession(
     } else if (entries.length === 0) {
       outcome = "fresh";
       detail = "empty root";
+    } else if (!previous && entries.every((name) => isMountScaffolding(path.join(resolvedRoot, name), rootMounts))) {
+      outcome = "fresh";
+      detail = "only host mount points";
     } else if (sessionClosed) {
       outcome = "recovered";
       detail = "previous boot checkpoint is ineligible";

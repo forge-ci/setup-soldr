@@ -350,6 +350,41 @@ test("a host mount point in the root (EBUSY) is kept in place and the root still
   assert.equal(openPersistentSession(root, identity("dell-1", "3"), { rename }).outcome, "clean");
 });
 
+test("a fresh root that holds only host mount points is fresh, not recovered", () => {
+  // gh-runner#1953: each job gets an empty root, into which the host binds
+  // the shared catalogue and overlays rustup. Nothing is there to distrust.
+  const root = path.join(mkTmp(), "root");
+  const catalogue = path.join(root, "setup-soldr-soldr", "cache", "catalogue-v2");
+  fs.mkdirSync(path.join(root, "rustup"), { recursive: true });
+  fs.mkdirSync(catalogue, { recursive: true });
+  fs.writeFileSync(path.join(catalogue, "shared-entry"), "shared");
+  const real = fs.realpathSync(root);
+  const mounts = [path.join(real, "rustup"), path.join(real, "setup-soldr-soldr", "cache", "catalogue-v2")];
+  const opened = openPersistentSession(root, identity("dell-1", "1"), { mountPoints: () => mounts });
+  assert.equal(opened.outcome, "fresh");
+  assert.deepEqual(opened.quarantined, []);
+  assert.equal(fs.readFileSync(path.join(catalogue, "shared-entry"), "utf8"), "shared");
+});
+
+test("anything beside a host mount point still makes an unmarked root recover", () => {
+  for (const [name, plant] of [
+    ["file", (p: string) => fs.writeFileSync(p, "half-written")],
+    ["empty directory", (p: string) => fs.mkdirSync(p)],
+    ["symlink", (p: string) => fs.symlinkSync("catalogue-v2", p)],
+  ] as const) {
+    const root = path.join(mkTmp(), "root");
+    const cache = path.join(root, "setup-soldr-soldr", "cache");
+    fs.mkdirSync(path.join(cache, "catalogue-v2"), { recursive: true });
+    const stray = path.join(cache, "stray");
+    plant(stray);
+    const mounts = [path.join(fs.realpathSync(root), "setup-soldr-soldr", "cache", "catalogue-v2")];
+    const opened = openPersistentSession(root, identity("dell-1", "1"), { mountPoints: () => mounts });
+    assert.equal(opened.outcome, "recovered", name);
+    assert.deepEqual(opened.quarantined, ["setup-soldr-soldr"], name);
+    assert.throws(() => fs.lstatSync(stray), name);
+  }
+});
+
 test("parseMountInfo extracts resolved mount paths and unescapes octal escapes (#755)", () => {
   const sample = [
     "312 100 259:1 / /opt/forge/soldr rw,noatime - xfs /dev/nvme0n1 rw",

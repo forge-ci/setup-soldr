@@ -61663,6 +61663,25 @@ function isStrictDescendant(parent, child) {
 function hasNestedMount(dir, mounts) {
     return mounts.some((m) => isStrictDescendant(dir, m));
 }
+/**
+ * True when `entry` holds nothing of its own: it is a host mount point, or a
+ * real directory on the way to one with nothing else in it. A host binds shared
+ * caches into an empty root, which creates those directories before the job.
+ */
+function isMountScaffolding(entry, mounts) {
+    if (mounts.includes(entry))
+        return true;
+    if (!hasNestedMount(entry, mounts))
+        return false;
+    try {
+        if (!fs.lstatSync(entry).isDirectory())
+            return false;
+        return fs.readdirSync(entry).every((child) => isMountScaffolding(path.join(entry, child), mounts));
+    }
+    catch {
+        return false;
+    }
+}
 function quarantineEntry(rootResolved, relPath, quarantineDir, mounts, rename, kept) {
     const src = path.join(rootResolved, relPath);
     if (mounts.includes(src)) {
@@ -61816,6 +61835,10 @@ function openPersistentSession(root, identity, opts = {}) {
         else if (entries.length === 0) {
             outcome = "fresh";
             detail = "empty root";
+        }
+        else if (!previous && entries.every((name) => isMountScaffolding(path.join(resolvedRoot, name), rootMounts))) {
+            outcome = "fresh";
+            detail = "only host mount points";
         }
         else if (sessionClosed) {
             outcome = "recovered";
