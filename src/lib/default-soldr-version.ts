@@ -3,5 +3,5 @@
 // selection from an explicit dev pin, including a pin to the same commit.
 // scripts/bump-default-soldr.mjs retains the last stable pin for hosts
 // outside the verified development release matrix.
-export const DEFAULT_SOLDR_VERSION = "0.9.70";
-export const STABLE_SOLDR_VERSION = "0.9.70";
+export const DEFAULT_SOLDR_VERSION = "0.9.71";
+export const STABLE_SOLDR_VERSION = "0.9.71";
