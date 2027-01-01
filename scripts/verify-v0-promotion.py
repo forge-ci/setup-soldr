@@ -99,6 +99,15 @@ class WorkflowJobPayload(TypedDict, total=False):
     conclusion: str | None
 
 
+class WorkflowRunListPayload(TypedDict):
+    workflow_runs: list[WorkflowRunPayload]
+
+
+class WorkflowJobPagePayload(TypedDict):
+    jobs: list[WorkflowJobPayload]
+    total_count: int
+
+
 @dataclass(frozen=True)
 class WorkflowRun:
     id: int
@@ -336,14 +345,14 @@ def _find_native_run(target: str, repository_id: int) -> WorkflowRun:
     Push runs skip macOS and Windows, so the contract run alone proves neither.
     The run's own conclusion is not read: only the native jobs are evidence.
     """
-    raw_runs = api(
+    listing: WorkflowRunListPayload = api(
         f"{SETUP_REPO}/actions/workflows/setup-soldr-contract.yml/runs"
         f"?head_sha={target}&branch=main&status=completed&per_page=100"
-    )["workflow_runs"]
+    )
     candidates = sorted(
         (
             run
-            for run in (WorkflowRun.from_api(item) for item in raw_runs)
+            for run in (WorkflowRun.from_api(item) for item in listing["workflow_runs"])
             if run.head_sha == target
             and run.head_branch == "main"
             and run.status is RunStatus.COMPLETED
@@ -368,7 +377,7 @@ def _verify_canary_jobs(canary_id: str) -> None:
     # 30 per page: on a re-run canary (116 jobs) the API answers
     # `per_page=100` with a deterministic 502 Bad Gateway.
     for page in range(1, 34):
-        result = api(
+        result: WorkflowJobPagePayload = api(
             f"{CANARY_REPO}/actions/runs/{canary_id}/jobs"
             f"?filter=latest&per_page=30&page={page}"
         )
