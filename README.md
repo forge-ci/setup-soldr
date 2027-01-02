@@ -242,8 +242,8 @@ release lane below when a job needs a strict build-and-upload contract.
 | `clippy` | boolean | `true` | `soldr lint rust --check --only clippy`. |
 | `test` | boolean | `true` | `soldr cargo test --workspace`. |
 | `dylint` | boolean | `false` | `soldr lint rust --check --only dylint --host-only`. setup-soldr first runs `soldr dylint prepare`, which materializes the pinned prebuilt tools, nightly components, and driver. Opt-in: needs a consumer-provided `dylint.toml`. |
-| `cargo-dylint-version` | string | `""` | Exact catalogued `cargo-dylint` version required from Soldr. Empty uses the release the installed soldr ships (6.6.0 for soldr 0.9.68+, 6.2.0 before). |
-| `dylint-link-version` | string | `""` | Exact catalogued `dylint-link` version required from Soldr. Empty uses the release the installed soldr ships (6.6.0 for soldr 0.9.68+, 6.2.0 before). |
+| `cargo-dylint-version` | string | `""` | Exact catalogued `cargo-dylint` version required from Soldr. Empty uses the release the installed soldr ships (6.8.0 for soldr 0.9.72+, 6.6.0 from 0.9.68, 6.2.0 before). |
+| `dylint-link-version` | string | `""` | Exact catalogued `dylint-link` version required from Soldr. Empty uses the release the installed soldr ships (6.8.0 for soldr 0.9.72+, 6.6.0 from 0.9.68, 6.2.0 before). |
 
 #### Default cross-compile consumer
 
@@ -696,7 +696,7 @@ cache-only mode for workflows that manage their own Dylint installation. It
 does not prepare or install anything on a cold run. New workflows should use
 `dylint: true`, whose Soldr-owned prebuilt flow does not compile Dylint tools
 or the driver from source. The Dylint pins default to the release the installed
-soldr materializes (6.6.0 for soldr 0.9.68 and later, 6.2.0 before). Set
+soldr materializes (6.8.0 for soldr 0.9.72 and later, 6.6.0 from 0.9.68, 6.2.0 before). Set
 `dylint-driver-rev` only when a consumer builds a custom driver whose source
 revision is not already identified by the selected Dylint release/toolchain;
 that revision becomes part of the cache key.

@@ -9,6 +9,7 @@
 // materializes in `soldr dylint prepare` (setup-soldr#812).
 // Newest first: a release uses the first row it is at or above.
 const SOLDR_DYLINT_PINS: ReadonlyArray<{ since: readonly [number, number, number]; dylint: string }> = [
+  { since: [0, 9, 72], dylint: "6.8.0" },
   { since: [0, 9, 68], dylint: "6.6.0" },
   { since: [0, 0, 0], dylint: "6.2.0" },
 ];

@@ -829,14 +829,14 @@ inputs:
     description: >
       cargo-dylint version materialized by Soldr in Dylint mode. Included in the
       Dylint cache key. Empty (default) uses the release the installed soldr
-      ships (6.6.0 for soldr 0.9.68 and later, 6.2.0 before).
+      ships (6.8.0 for soldr 0.9.72 and later, 6.6.0 from 0.9.68, 6.2.0 before).
     required: false
     default: ""
   dylint-link-version:
     description: >
       dylint-link version materialized by Soldr in Dylint mode. Included in the
       Dylint cache key. Empty (default) uses the release the installed soldr
-      ships (6.6.0 for soldr 0.9.68 and later, 6.2.0 before).
+      ships (6.8.0 for soldr 0.9.72 and later, 6.6.0 from 0.9.68, 6.2.0 before).
     required: false
     default: ""
   dylint-cache-paths:

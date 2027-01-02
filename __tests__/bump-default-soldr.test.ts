@@ -112,7 +112,7 @@ test("bump accepts dev-<40-hex> with channel=dev or allowDev=true and normalizes
     const outcome = await bumpIn(
       async (version) => {
         asked.push(version);
-        return knownTools("6.6.0");
+        return knownTools("6.8.0");
       },
       upperTag,
       options,
