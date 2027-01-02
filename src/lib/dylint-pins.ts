@@ -41,6 +41,16 @@ function atLeast(a: readonly number[], b: readonly number[]): boolean {
 }
 
 /**
+ * Whether soldr keeps its Dylint drivers only in `<soldr root>/dylint/drivers/v<version>`.
+ * From 0.9.72 it reads a caller's `DYLINT_DRIVER_PATH` but never fills it
+ * (forge-ci/soldr#6026). A source-built version counts as new.
+ */
+export function soldrOwnsDylintDrivers(version: string): boolean {
+  const parsed = parseSoldrVersion(version);
+  return !parsed || atLeast(parsed, [0, 9, 72]);
+}
+
+/**
  * Offline fallback: the Dylint release the given soldr version materializes.
  * An empty, `latest`, or source-built version uses the newest catalogued pin.
  */

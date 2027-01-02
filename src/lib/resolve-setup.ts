@@ -1,3 +1,4 @@
+import { soldrOwnsDylintDrivers } from "./dylint-pins.js";
 import { resolveDylintPins, SOLDR_TOOLCHAIN_CHANNEL_SHA256_ENV } from "./toolchain-channels.js";
 import { forgeNodeMount } from "./forge-node-cache.js";
 import { detectTarget, forgeNodeCacheRoot } from "./ensure-soldr.js";
@@ -1476,9 +1477,13 @@ export async function resolveSetup(
   // created matching entry, so this can only ever resolve to a previous
   // generation that shares every other input.
   const nodeDylintRoot = dylintModeEnabled ? forgeNodeCacheRoot(env) : undefined;
-  const dylintDriverPath = nodeDylintRoot
-    ? path.join(nodeDylintRoot, "dylint-drivers", dylintCacheHash)
-    : path.join(runnerTemp, "dylint-drivers");
+  // Later steps read the driver from the exported directory, so it must be the
+  // one soldr fills.
+  const dylintDriverPath = soldrOwnsDylintDrivers(soldrVersionResolved || soldrVersionRequested)
+    ? path.join(soldrRoot, "dylint", "drivers", `v${cargoDylintVersion}`)
+    : nodeDylintRoot
+      ? path.join(nodeDylintRoot, "dylint-drivers", dylintCacheHash)
+      : path.join(runnerTemp, "dylint-drivers");
   // Soldr prepares and version-probes the node driver itself. Keep the
   // hosted foundation archive from overwriting it and the shared nightly.
   // When the solo cache owns this same toolchain, archiving it here too lets

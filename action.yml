@@ -845,7 +845,7 @@ inputs:
       dylint-cache. Relative paths are resolved from the workspace. Empty uses
       $CARGO_HOME/bin/cargo-dylint*, $CARGO_HOME/bin/dylint-link*,
       $CARGO_HOME/.crates.toml, $CARGO_HOME/.crates2.json, and
-      $RUNNER_TEMP/dylint-drivers.
+      the Dylint driver directory (see the dylint-driver-path output).
     required: false
     default: ""
   shims:
@@ -1369,7 +1369,9 @@ outputs:
   dylint-cache-restore-status:
     description: Diagnostic restore status for the opt-in Dylint tool/driver cache.
   dylint-driver-path:
-    description: Dylint driver directory exported as DYLINT_DRIVER_PATH when dylint-cache is enabled.
+    description: >-
+      Dylint driver directory exported as DYLINT_DRIVER_PATH when dylint-cache is enabled.
+      From soldr 0.9.72 this is soldr's own directory, because soldr no longer fills another one.
   dylint-toolchain:
     description: Selected dated nightly scoped to Dylint mode.
   dylint-rustc-release:
