@@ -29,7 +29,7 @@ inputs:
       or default selects the verified development commit on Linux GNU x64 and
       arm64, and the snapshot’s stable release on other hosts.
     required: false
-    default: "0.9.70"
+    default: "0.9.73"
   repo:
     description: Internal override for the Soldr source repository used by integration branches.
     required: false
