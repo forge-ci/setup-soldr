@@ -15,6 +15,11 @@ verify-exempt = [
   "fleet-cache-integration.yml",
   "release-lane-smoke.yml",
   "setup-soldr-action.yml",
+  # Nightly and manual runs only, never a pull request head. Their literal event
+  # conditions let GEN-050 prove that.
+  "obs-public-install-smoke",
+  "macos-runner-components",
+  "native-dylint-map-smoke",
 ]
 
 [gate.lanes.lint]
