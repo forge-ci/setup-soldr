@@ -20,6 +20,7 @@ extra = [
     "--baselinemode",
     "lock",
   ],
+  ["python3", "ci/check_no_std_pathbuf.py"],
 ]
 
 # The 0.9.70 release runs its legacy checker even when the locked Pyrighter

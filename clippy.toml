@@ -1,0 +1,19 @@
+# Preventive ban on raw std::path::PathBuf and inferred PathBuf producers
+# (forge-ci/soldr#5846, #5836, #5818).
+
+disallowed-types = [
+    { path = "std::path::PathBuf", reason = "use NormalizedPath instead of std::path::PathBuf (forge-ci/soldr#5846)" },
+]
+
+disallowed-methods = [
+    { path = "std::path::Path::to_path_buf", reason = "use NormalizedPath instead of Path::to_path_buf (forge-ci/soldr#5846)" },
+    { path = "std::path::Path::join", reason = "use NormalizedPath instead of Path::join (forge-ci/soldr#5846)" },
+    { path = "std::path::Path::with_extension", reason = "use NormalizedPath instead of Path::with_extension (forge-ci/soldr#5846)" },
+    { path = "std::path::Path::with_file_name", reason = "use NormalizedPath instead of Path::with_file_name (forge-ci/soldr#5846)" },
+    { path = "std::fs::DirEntry::path", reason = "use NormalizedPath instead of DirEntry::path (forge-ci/soldr#5846)" },
+    { path = "std::env::current_dir", reason = "use NormalizedPath instead of env::current_dir (forge-ci/soldr#5846)" },
+    { path = "std::env::current_exe", reason = "use NormalizedPath instead of env::current_exe (forge-ci/soldr#5846)" },
+    { path = "std::env::temp_dir", reason = "use NormalizedPath instead of env::temp_dir (forge-ci/soldr#5846)" },
+    { path = "std::fs::canonicalize", reason = "use NormalizedPath instead of fs::canonicalize (forge-ci/soldr#5846)" },
+    { path = "std::fs::read_link", reason = "use NormalizedPath instead of fs::read_link (forge-ci/soldr#5846)" },
+]
