@@ -2,7 +2,7 @@
 
 [![Setup Soldr Action](https://github.com/zackees/setup-soldr/actions/workflows/setup-soldr-action.yml/badge.svg)](https://github.com/zackees/setup-soldr/actions/workflows/setup-soldr-action.yml)
 
-Public GitHub Action for installing one released `soldr` binary, provisioning the resolved Rust toolchain, and restoring cacheable Soldr/zccache state without rehydrating large Cargo or toolchain homes by default. The default Soldr version is `0.9.70`.
+Public GitHub Action for installing one released `soldr` binary, provisioning the resolved Rust toolchain, and restoring cacheable Soldr/zccache state without rehydrating large Cargo or toolchain homes by default. The default Soldr version is `0.9.73`.
 
 This repository is intended to be generated from `zackees/soldr`. The source-of-truth contract and release process still live in `soldr` issue #137 and `docs/SETUP_SOLDR_PUBLIC_ACTION.md`.
 
@@ -242,8 +242,8 @@ release lane below when a job needs a strict build-and-upload contract.
 | `clippy` | boolean | `true` | `soldr lint rust --check --only clippy`. |
 | `test` | boolean | `true` | `soldr cargo test --workspace`. |
 | `dylint` | boolean | `false` | `soldr lint rust --check --only dylint --host-only`. setup-soldr first runs `soldr dylint prepare`, which materializes the pinned prebuilt tools, nightly components, and driver. Opt-in: needs a consumer-provided `dylint.toml`. |
-| `cargo-dylint-version` | string | `""` | Exact catalogued `cargo-dylint` version required from Soldr. Empty uses the release the installed soldr ships (6.6.0 for soldr 0.9.68+, 6.2.0 before). |
-| `dylint-link-version` | string | `""` | Exact catalogued `dylint-link` version required from Soldr. Empty uses the release the installed soldr ships (6.6.0 for soldr 0.9.68+, 6.2.0 before). |
+| `cargo-dylint-version` | string | `""` | Exact catalogued `cargo-dylint` version required from Soldr. Empty uses the release the installed soldr ships (6.8.0 for soldr 0.9.72+, 6.6.0 from 0.9.68, 6.2.0 before). |
+| `dylint-link-version` | string | `""` | Exact catalogued `dylint-link` version required from Soldr. Empty uses the release the installed soldr ships (6.8.0 for soldr 0.9.72+, 6.6.0 from 0.9.68, 6.2.0 before). |
 
 #### Default cross-compile consumer
 
@@ -493,7 +493,7 @@ preferred for new workflows.
 | `dylint-driver-rev` | Git revision or version identity for the compatible Dylint driver source. Included in the Dylint cache key. |
 | `cargo-dylint-version` | `cargo-dylint` version materialized and verified by Soldr. Defaults to the release the installed soldr ships; included in the Dylint cache key. |
 | `dylint-link-version` | `dylint-link` version materialized and verified by Soldr. Defaults to the release the installed soldr ships; included in the Dylint cache key. |
-| `dylint-cache-paths` | Optional newline- or comma-separated path override for the Dylint cache. Empty uses `$CARGO_HOME/bin/cargo-dylint*`, `$CARGO_HOME/bin/dylint-link*`, `$CARGO_HOME/.crates.toml`, `$CARGO_HOME/.crates2.json`, and `$RUNNER_TEMP/dylint-drivers`. |
+| `dylint-cache-paths` | Optional newline- or comma-separated path override for the Dylint cache. Empty uses `$CARGO_HOME/bin/cargo-dylint*`, `$CARGO_HOME/bin/dylint-link*`, `$CARGO_HOME/.crates.toml`, `$CARGO_HOME/.crates2.json`, and the Dylint driver directory. |
 | `verdicts` | Carry soldr's verdict ledger ([soldr#3894](https://github.com/zackees/soldr/issues/3894)) across runs. `auto` (default) restores the verdicts this job's previous trusted run predicts, publishes new ones from a `push`, `schedule` or dispatch run on the default branch (every other run, including pull requests and the merge queue, only reads), and goes *lazy* — no toolchain install, no build-cache restores — when every check the job runs already passed with these inputs. `restore` does the same without lazy mode; `off` keeps verdicts machine-local. Needs a soldr with `soldr verdict`; older soldr is detected and the layer is skipped. |
 | `compile-cache-stats` | Controls compile-cache (zccache) diagnostic output. `none` suppresses all compile-cache info. `summarize` (default) renders a per-session totals table into `$GITHUB_STEP_SUMMARY` and emits scalar action outputs (hit rate, hits, misses, total). `detailed` adds per-extension and per-tool rollup tables and sets `compile-cache-rollups-json`. Requires soldr `>=0.7.22` for the typed `soldr cache report --json` payload; older releases fall back to a single-line note in the summary. |
 
@@ -547,7 +547,7 @@ preferred for new workflows.
 | `dylint-cache-hit` | Whether the opt-in Dylint tool/driver cache restored an exact key hit. |
 | `dylint-cache-key` | Primary key used by the opt-in Dylint tool/driver cache. |
 | `dylint-cache-restore-status` | Diagnostic restore status for the opt-in Dylint tool/driver cache. |
-| `dylint-driver-path` | Dylint driver directory exported as `DYLINT_DRIVER_PATH` when `dylint-cache` is enabled. |
+| `dylint-driver-path` | Dylint driver directory exported as `DYLINT_DRIVER_PATH` when `dylint-cache` is enabled. From soldr 0.9.72 this is soldr's own directory. |
 | `toolchain` | Exact Rust toolchain channel configured for the action. |
 | `compile-cache-session-status` | Compile-cache report status: `ok`, `missing-binary`, `unsupported`, or `error`. Surfaces version skew between setup-soldr and the installed soldr binary. |
 | `compile-cache-hit-rate` | Compile-cache hit rate for the last session as a decimal in `[0, 1]`. Empty when the report status is not `ok` or the field is missing from the payload. |
@@ -696,7 +696,7 @@ cache-only mode for workflows that manage their own Dylint installation. It
 does not prepare or install anything on a cold run. New workflows should use
 `dylint: true`, whose Soldr-owned prebuilt flow does not compile Dylint tools
 or the driver from source. The Dylint pins default to the release the installed
-soldr materializes (6.6.0 for soldr 0.9.68 and later, 6.2.0 before). Set
+soldr materializes (6.8.0 for soldr 0.9.72 and later, 6.6.0 from 0.9.68, 6.2.0 before). Set
 `dylint-driver-rev` only when a consumer builds a custom driver whose source
 revision is not already identified by the selected Dylint release/toolchain;
 that revision becomes part of the cache key.

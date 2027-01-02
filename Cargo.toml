@@ -5,6 +5,11 @@ members = []
 exclude = ["scripts/bench-workloads/demo-small", "tests/fixtures/release-lane"]
 resolver = "3"
 
+# soldr 0.9.71 and later refuse to lint any workspace whose compiler differs from
+# the Dylint nightly, even one with no Rust to lint.
+[workspace.metadata.soldr.toolchain]
+pin = "nightly-2026-11-13"
+
 [workspace.metadata.soldr.lint]
 steps = ["python", "shell"]
 extra = [

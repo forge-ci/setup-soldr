@@ -610,6 +610,25 @@ test("dylint cache is opt-in and exports driver path plus exact-key material", a
   assert.equal(outputs["dylint-driver-path"], result.dylintCache.driverPath);
 });
 
+test("DYLINT_DRIVER_PATH names the directory soldr fills (soldr#6026)", async () => {
+  const driverPath = async (version: string) => {
+    const { result } = await run({}, {
+      "INPUT_DYLINT-CACHE": "true",
+      "INPUT_DYLINT-TOOLCHAIN": "nightly-2026-03-26",
+      "INPUT_CARGO-DYLINT-VERSION": "99.98.97",
+      INPUT_VERSION: version,
+    });
+    const own = path.join(result.soldrRoot, "dylint", "drivers", "v99.98.97");
+    assert.equal(result.envExports["DYLINT_DRIVER_PATH"], result.dylintCache.driverPath);
+    return { path: result.dylintCache.driverPath, own };
+  };
+  const owned = await driverPath("0.9.72");
+  assert.equal(owned.path, owned.own);
+  // Earlier releases fill whatever directory the caller names.
+  const older = await driverPath("0.9.71");
+  assert.equal(path.basename(older.path), "dylint-drivers");
+});
+
 test("dylint cache key changes when driver revision changes", async () => {
   const first = await run({}, {
     "INPUT_DYLINT-CACHE": "true",

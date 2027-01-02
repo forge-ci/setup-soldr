@@ -6,7 +6,9 @@ import json
 import os
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -176,38 +178,78 @@ ROUTINE_EVENTS = {"pull_request", "pull_request_target", "merge_group", "push"}
 NATIVE_LABEL = re.compile(r"""(?<![\w-])(macos|windows)-(\d|latest)""")
 
 
-def _workflows() -> dict[str, dict]:
-    return {
-        path.name: yaml.safe_load(path.read_text(encoding="utf-8"))
-        for path in sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml"))
-    }
+@dataclass(frozen=True)
+class _Job:
+    """The parts of a workflow job that decide where and when it runs."""
+
+    job_id: str
+    name: str
+    condition: str | None
+    # JSON text of `runs-on` and `strategy`, for the label searches below.
+    runner: str
+    strategy: str
+    matrix_runner: str | tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _Workflow:
+    name: str
+    triggers: frozenset[str]
+    jobs: tuple[_Job, ...]
+
+
+def _job(job_id: str, raw: Any) -> _Job:
+    strategy = raw.get("strategy")
+    matrix = (strategy or {}).get("matrix")
+    # A whole matrix can also be one `fromJSON` expression.
+    runner = (matrix.get("runner") if isinstance(matrix, dict) else None) or ()
+    return _Job(
+        job_id=job_id,
+        name=raw.get("name", job_id),
+        condition=raw.get("if"),
+        runner=json.dumps([raw.get("runs-on"), strategy]),
+        strategy=json.dumps(strategy),
+        matrix_runner=runner if isinstance(runner, str) else tuple(runner),
+    )
+
+
+def _workflows() -> list[_Workflow]:
+    found: list[_Workflow] = []
+    for path in sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml")):
+        raw: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
+        found.append(
+            _Workflow(
+                name=path.name,
+                # PyYAML reads the `on:` key as the boolean True.
+                triggers=frozenset(raw[True]),
+                jobs=tuple(_job(key, job) for key, job in raw["jobs"].items()),
+            )
+        )
+    return found
 
 
 def test_no_routine_event_reaches_a_native_runner() -> None:
-    offenders = []
-    for name, workflow in _workflows().items():
-        # PyYAML reads the `on:` key as the boolean True.
-        if not ROUTINE_EVENTS & set(workflow[True]):
-            continue
-        for job_id, job in workflow["jobs"].items():
-            runner = json.dumps([job.get("runs-on"), job.get("strategy")])
-            if not NATIVE_LABEL.search(runner):
-                continue
-            matrix = json.dumps(job.get("strategy"))
-            if job.get("if") != NIGHTLY_ONLY_IF and NIGHTLY_MATRIX_GUARD not in matrix:
-                offenders.append(f"{name}#{job_id}")
+    offenders = [
+        f"{workflow.name}#{job.job_id}"
+        for workflow in _workflows()
+        if ROUTINE_EVENTS & workflow.triggers
+        for job in workflow.jobs
+        if NATIVE_LABEL.search(job.runner)
+        and job.condition != NIGHTLY_ONLY_IF
+        and NIGHTLY_MATRIX_GUARD not in job.strategy
+    ]
     assert offenders == []
 
 
 def test_every_required_native_job_is_scheduled_in_the_contract_workflow() -> None:
-    workflow = _workflows()["setup-soldr-contract.yml"]
-    assert "schedule" in workflow[True]
-    declared = set()
-    for job in workflow["jobs"].values():
-        matrix = (job.get("strategy") or {}).get("matrix", {}).get("runner")
-        if isinstance(matrix, str):
-            nightly = matrix.split("'")
-            matrix = json.loads(next(part for part in nightly if part.startswith("[")))
-        for runner in matrix or [None]:
-            declared.add(job["name"].replace("${{ matrix.runner }}", str(runner)))
+    (workflow,) = (w for w in _workflows() if w.name == "setup-soldr-contract.yml")
+    assert "schedule" in workflow.triggers
+    declared: set[str] = set()
+    for job in workflow.jobs:
+        runners = job.matrix_runner
+        if isinstance(runners, str):
+            parts = runners.split("'")
+            runners = tuple(json.loads(next(p for p in parts if p.startswith("["))))
+        for runner in runners or ("None",):
+            declared.add(job.name.replace("${{ matrix.runner }}", runner))
     assert set(ci_summary.NIGHTLY_JOBS) | set(ci_summary.ROUTINE_JOBS) <= declared
