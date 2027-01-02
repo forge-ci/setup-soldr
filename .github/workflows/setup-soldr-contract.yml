@@ -425,6 +425,8 @@ jobs:
           # Dylint step.
           printf '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n\n[workspace.metadata.soldr.lint]\nsteps = ["fmt", "clippy"]\n' > "$GITHUB_WORKSPACE/probe/Cargo.toml"
           printf 'pub fn add(a: u32, b: u32) -> u32 {\n    a + b\n}\n' > "$GITHUB_WORKSPACE/probe/src/lib.rs"
+          # soldr reads the project's own declaration, not RUSTUP_TOOLCHAIN.
+          printf '[toolchain]\nchannel = "nightly-2026-11-13"\ncomponents = ["clippy", "rustfmt"]\n' > "$GITHUB_WORKSPACE/probe/rust-toolchain.toml"
 
       - id: setup
         name: Setup Soldr
