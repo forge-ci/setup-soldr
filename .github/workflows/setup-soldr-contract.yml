@@ -412,7 +412,8 @@ jobs:
       - name: Install Rust with clippy into the runner toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: stable
+          # soldr 0.9.71 and later refuse to lint with any other compiler.
+          toolchain: nightly-2026-11-13
           components: clippy, rustfmt
 
       - name: Create probe crate
@@ -420,17 +421,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/probe/src"
-          # This probe is about the clippy and rustfmt components. Dylint is left
-          # out: it needs a nightly mapping for whatever "stable" is today, and
-          # had none for Rust 1.101 (run 53079095279).
+          # This probe is about the clippy and rustfmt components, so it has no
+          # Dylint step.
           printf '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n\n[workspace.metadata.soldr.lint]\nsteps = ["fmt", "clippy"]\n' > "$GITHUB_WORKSPACE/probe/Cargo.toml"
           printf 'pub fn add(a: u32, b: u32) -> u32 {\n    a + b\n}\n' > "$GITHUB_WORKSPACE/probe/src/lib.rs"
+          # soldr reads the project's own declaration, not RUSTUP_TOOLCHAIN.
+          printf '[toolchain]\nchannel = "nightly-2026-11-13"\ncomponents = ["clippy", "rustfmt"]\n' > "$GITHUB_WORKSPACE/probe/rust-toolchain.toml"
 
       - id: setup
         name: Setup Soldr
         uses: ./setup-soldr
         with:
           prebuild-deps: none
+          toolchain: nightly-2026-11-13
           job-status: ${{ job.status }}
 
       - name: Managed toolchain carries clippy and rustfmt
